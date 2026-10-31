@@ -451,7 +451,7 @@ func runBoss(kind bossKind) {
 			bossRemountOne(boss, rest, &outOfPower)
 			if outOfPower && time.Since(lastNoPowerSayAt) > 30*time.Second {
 				lastNoPowerSayAt = time.Now()
-				bossSay(boss, kind.name+" is out of power. It cannot rebuild yet.")
+				bossSay(boss, kind.name+" is out of aura. It cannot rebuild yet.")
 			}
 		}
 		alive := countBossShieldGenerators(boss, generators)
@@ -482,7 +482,7 @@ func runBoss(kind bossKind) {
 						if !boss.SpendPower(bossRebuildCost) {
 							if time.Since(lastNoPowerSayAt) > 30*time.Second {
 								lastNoPowerSayAt = time.Now()
-								bossSay(boss, kind.name+" is out of power. It cannot rebuild the shield yet.")
+								bossSay(boss, kind.name+" is out of aura. It cannot rebuild the shield yet.")
 							}
 							break
 						}
@@ -548,5 +548,5 @@ func awardBossKill(killer *Player, victim *Player) {
 	if OnBossKill != nil {
 		go OnBossKill(killer) // saves the kill and broadcasts the tag (set by the network package)
 	}
-	TriggerChatMessageEvent(victim.ID, []byte(fmt.Sprintf("%s slayed %s: +%d boss points, +%d repair points, +%d power. BOSS SLAYER!", getPlayerName(killer), getPlayerName(victim), reward, repairPoints, powerBonus)))
+	TriggerChatMessageEvent(victim.ID, []byte(fmt.Sprintf("%s slayed %s: +%d boss points, +%d repair points, +%d aura. BOSS SLAYER!", getPlayerName(killer), getPlayerName(victim), reward, repairPoints, powerBonus)))
 }

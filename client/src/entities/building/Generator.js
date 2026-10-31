@@ -74,7 +74,7 @@ export default class Generator extends Building {
         // Second, thinner ring marks the upgraded plant
         context.save();
         context.globalAlpha = 0.5;
-        this._drawPolygon(context, Shapes.getOctagonPoints(this.size * 0.8), "rgba(0,0,0,0)", this._tone("#60EAFF", 0.7), 1.5);
+        this._drawPolygon(context, Shapes.getOctagonPoints(this.size * 0.8), "rgba(0,0,0,0)", this._accent(0.7), 1.5);
         context.restore();
         this._drawEnergyCore(context, 0.62, true);
     }
@@ -82,12 +82,12 @@ export default class Generator extends Building {
     _drawEnergyCore (context, glowScale, strong) {
         context.save();
         context.globalAlpha = strong ? 0.42 : 0.3;
-        context.fillStyle = "#60EAFF";
+        context.fillStyle = this._accent();
         context.beginPath();
         context.arc(0, 0, this.size * (glowScale + 0.2), 0, Math.PI * 2);
         context.fill();
         context.restore();
-        this._drawPolygon(context, this.points[1], "#8ff4ff", "#60EAFF", 2);
+        this._drawPolygon(context, this.points[1], this._accentLight(), this._accent(), 2);
         // Owner-coloured centre keeps the team readable
         context.beginPath();
         context.arc(0, 0, this.size * 0.17, 0, Math.PI * 2);

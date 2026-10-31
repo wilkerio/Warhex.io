@@ -58,6 +58,13 @@ func bossProgressDB() *sql.DB {
 			wallet_key text PRIMARY KEY,
 			points integer NOT NULL DEFAULT 0,
 			updated_at timestamptz NOT NULL DEFAULT now())`)
+		_, _ = db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS public.user_achievements (
+			progress_user_id text PRIMARY KEY,
+			done jsonb NOT NULL DEFAULT '[]'::jsonb,
+			updated_at timestamptz NOT NULL DEFAULT now())`)
+		_, _ = db.ExecContext(ctx, `ALTER TABLE public.user_achievements ENABLE ROW LEVEL SECURITY`)
+		// Privacy: wallets keyed by a guest IP are deleted after 30 days without use.
+		_, _ = db.ExecContext(ctx, `DELETE FROM public.boss_wallet WHERE wallet_key LIKE 'ip:%' AND updated_at < now() - interval '30 days'`)
 		bossDB = db
 		log.Println("boss progress: database connected")
 	})

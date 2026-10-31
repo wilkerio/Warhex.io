@@ -2,6 +2,7 @@ import Network from "../../network/Network.js";
 import Message from "../../network/Message.js";
 import { BuildingPlacementFailReasons, BuildingTypes, BuildingVariantTypes, ErrorCodes, MessageTypes, PLAYER_NAME_MAX_BYTES, UnitTypes, UnitVariantTypes, X1DuelModes, getBulletDetails } from "../../network/constants.js";
 import Player from "../../entities/Player.js";
+import { getAchievements } from "../Achievements.js";
 import NeutralBase from "../../entities/objective/NeutralBase.js";
 import { QueueType } from "../Renderer.js";
 import Particle from "../../entities/effects/Particle.js";
@@ -1418,9 +1419,15 @@ export default class NetworkManager {
                 this.core.camera.enableControls(true);
                 this.core.miniMap.minimize();
                 this.handleDiscordOnboardingNotice();
+                this.sendClan({ a: "list" });
+                this.announceLocalProgress();
             }],
             [MessageTypes.RESOURCE_UPDATE, () => this.handleResourceUpdate(payload)],
             [MessageTypes.PLAYER_BOSS_TAG, () => this.handleBossTag(payload)],
+            [MessageTypes.CLAN_STATE, () => this.handleClanState(payload)],
+            [MessageTypes.CLAN_CHAT, () => this.handleClanChat(payload)],
+            [MessageTypes.CLAN_TAG, () => this.handleClanTag(payload)],
+            [MessageTypes.PLAYER_LEVEL, () => this.handlePlayerLevel(payload)],
             [MessageTypes.UNITS_POSITION_UPDATE, () => this.handleUnitsPositionUpdate(payload)],
             [MessageTypes.UNITS_ROTATION_UPDATE, () => this.handleUnitsRotationUpdate(payload)],
             [MessageTypes.REMOVE_UNIT, () => this.handleRemoveUnit(payload)],
@@ -1583,6 +1590,7 @@ export default class NetworkManager {
         if (typeof message === "string" && (message.includes(" is awake.") || message.includes("BOSS SLAYER!"))) {
             this.core.uiManager.showBossBanner(message);
         }
+        if (typeof message === "string") this.core.uiManager.onBossChatLine?.(message);
         if (!player) return;
         this.core.uiManager.addChatMessage(player.name, message, player.color, player);
     }
@@ -1808,6 +1816,53 @@ export default class NetworkManager {
             kills,
             slayerUntil: slayerSeconds > 0 ? Date.now() + slayerSeconds * 1000 : 0
         });
+    }
+
+    handlePlayerLevel (payload) {
+        const { playerID, level } = payload;
+        if (level > 0) Player.levelTags.set(playerID, level);
+    }
+
+    // After joining: tell the server our level (used only without a database) and the achievements we already unlocked.
+    announceLocalProgress () {
+        try {
+            const info = this.core.uiManager?.getMyLevelInfo?.();
+            if (info) this.sendMessage(Message.createLevelMessage(info.level));
+            this.sendAchievements();
+        } catch (error) {}
+    }
+
+    sendAchievements () {
+        try {
+            if (!this.loggedIn) return;
+            const ids = getAchievements().filter((a) => a.done).map((a) => a.id);
+            if (ids.length) this.sendMessage(Message.createAchievementsMessage(ids));
+        } catch (error) {}
+    }
+
+    sendClan (obj) {
+        this.sendMessage(Message.createClanMessage(obj));
+    }
+
+    handleClanState (payload) {
+        if (!payload || typeof payload !== "object") return;
+        const ui = this.core.uiManager;
+        ui.clanState = payload;
+        ui.renderClanPanel();
+    }
+
+    handleClanChat (payload) {
+        if (!payload || typeof payload.t !== "string") return;
+        const ui = this.core.uiManager;
+        ui.addChatMessage("[CLAN] " + String(payload.name || ""), payload.t, "#60eaff");
+        ui.flashClanButton();
+    }
+
+    handleClanTag (payload) {
+        if (!payload || payload.id === undefined) return;
+        if (payload.tag) Player.clanTags.set(payload.id, String(payload.tag));
+        else Player.clanTags.delete(payload.id);
+        this.core.leaderboard?.renderEntries?.();
     }
 
     handleResourceUpdate (payload) {
@@ -3242,6 +3297,10 @@ export default class NetworkManager {
     sendBuyRelocateBase (position = null) {
         const message = Message.createBuyRelocateBaseMessage(position);
         this.sendMessage(message);
+    }
+
+    sendSetRally (barracksID, set, position = null) {
+        this.sendMessage(Message.createSetRallyMessage(barracksID, set, position));
     }
 
     sendChatMessage (text) {

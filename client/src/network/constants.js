@@ -76,6 +76,13 @@ export const MessageTypes = {
     BUY_REPAIR: 38,
     SPEND_BOSS_POINT: 70,
     PLAYER_BOSS_TAG: 71,
+    CLIENT_CLAN: 72,
+    CLAN_STATE: 73,
+    CLAN_CHAT: 74,
+    CLAN_TAG: 75,
+    PLAYER_LEVEL: 76,
+    CLIENT_ACHIEVEMENTS: 77,
+    CLIENT_SET_RALLY: 78,
     BUY_COMMANDER: 39,
     CLIENT_REQUEST_SKIN_DATA: 40,
     SKIN_DATA: 41,
@@ -252,7 +259,7 @@ export const BuildingDetails = {
         MICRO_GENERATOR: {
             variant: BuildingVariantTypes.WALL.MICRO_GENERATOR,
             name: "Micro Generator",
-            description: "Generates power slowly over time.",
+            description: "Generates aura slowly over time.",
             cost: 30,
             size: BuildingSizes.WALL.size,
             next: []
@@ -538,14 +545,14 @@ export const BuildingDetails = {
         BASIC: {
             variant: BuildingVariantTypes.GENERATOR.BASIC,
             name: "Generator",
-            description: "Basic power supply.",
+            description: "Basic aura supply.",
             cost: 50,
             size: BuildingSizes.GENERATOR.size,
             next: [BuildingVariantTypes.GENERATOR.POWER_PLANT]
         },
         POWER_PLANT: {
             variant: BuildingVariantTypes.GENERATOR.POWER_PLANT,
-            name: "Power Plant",
+            name: "Aura Plant",
             description: "Increased energy output.",
             cost: 100,
             size: BuildingSizes.GENERATOR.size,

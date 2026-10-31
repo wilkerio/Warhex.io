@@ -113,18 +113,18 @@ export default class Wall extends Building {
     _renderMicroGenerator (context) {
         // Same round body as the wall, but cyan: glowing rim, pulsing energy ring and a hex core
         const pulse = 0.5 + 0.5 * Math.sin(Date.now() * this.animationSpeed * 2 + this.animationOffset);
-        this._drawCircle(context, 0, 0, this.size, this._body(0.45), "#60EAFF", 3);
+        this._drawCircle(context, 0, 0, this.size, this._body(0.45), this._accent(), 3);
 
         context.save();
         context.globalAlpha = 0.18 + 0.22 * pulse;
-        context.fillStyle = "#60EAFF";
+        context.fillStyle = this._accent();
         context.beginPath();
         context.arc(0, 0, this.size * 0.7, 0, Math.PI * 2);
         context.fill();
         context.restore();
 
         context.save();
-        context.strokeStyle = "#60EAFF";
+        context.strokeStyle = this._accent();
         context.globalAlpha = 0.5;
         context.lineWidth = 1.5;
         context.beginPath();
@@ -133,7 +133,7 @@ export default class Wall extends Building {
         context.restore();
 
         context.save();
-        this._drawPolygon(context, this.points[0], "#8ff4ff", "#60EAFF", 2);
+        this._drawPolygon(context, this.points[0], this._accentLight(), this._accent(), 2);
         context.restore();
     }
 

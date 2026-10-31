@@ -164,7 +164,12 @@ func (b *Base) TakeDamage(amount uint16) bool {
 	// World boss: the core is shielded while any shield generator is standing
 	if owner, ok := b.Owner.(*Player); ok && owner != nil && owner.IsBoss && owner.BossShieldAlive.Load() > 0 {
 		if divisor := owner.BossShieldDiv; divisor > 1 {
-			amount /= uint16(divisor)
+			// Keep the remainder: with plain integer division every hit smaller than the divisor
+			// became 0 damage and the boss could never be killed through its shield.
+			total := owner.bossShieldRem.Add(int32(amount))
+			dealt := total / divisor
+			owner.bossShieldRem.Add(-dealt * divisor)
+			amount = uint16(dealt)
 		}
 	}
 	b.Health.Decrement(amount)

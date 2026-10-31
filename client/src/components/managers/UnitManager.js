@@ -1202,7 +1202,7 @@ export default class UnitManager {
         if (!Number.isFinite(currentPower) || currentPower < commanderCost) {
             this.core?.uiManager?.addChatMessage?.(
                 "System",
-                "Defesa ativa. Falta Power para comprar Commander automaticamente.",
+                "Defesa ativa. Falta Aura para comprar Commander automaticamente.",
                 "#ffcc66"
             );
             return false;

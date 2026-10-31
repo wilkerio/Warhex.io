@@ -10,8 +10,10 @@ const {
   PermissionFlagsBits
 } = require("discord.js");
 const { config } = require("../config");
+const { notifyMention } = require("../notifyRoles");
 
 const MODAL_ID = "novidade_modal";
+const PING_MODES = ["cargo", "everyone", "nenhum"];
 const BRAND_COLOR = 0x8f6bff;
 const GAME_URL = "https://warhex.io";
 
@@ -25,7 +27,20 @@ const data = {
   name: "novidade",
   description: "Publica uma atualização em português, inglês e espanhol (só admins)",
   default_member_permissions: String(PermissionFlagsBits.Administrator),
-  dm_permission: false
+  dm_permission: false,
+  options: [
+    {
+      name: "ping",
+      description: "Quem marcar: cargo Avisos (padrão), @everyone (lançamentos) ou ninguém",
+      type: 3,
+      required: false,
+      choices: [
+        { name: "Cargo Avisos (padrão)", value: "cargo" },
+        { name: "@everyone (só lançamento)", value: "everyone" },
+        { name: "Ninguém", value: "nenhum" }
+      ]
+    }
+  ]
 };
 
 function normalize(value) {
@@ -97,7 +112,7 @@ async function execute(interaction) {
 
   const hint = "1ª linha = título. Depois, uma mudança por linha com '-'";
   const modal = new ModalBuilder()
-    .setCustomId(MODAL_ID)
+    .setCustomId(`${MODAL_ID}:${PING_MODES.includes(interaction.options?.getString?.("ping")) ? interaction.options.getString("ping") : "cargo"}`)
     .setTitle("Nova atualização (PT / EN / ES)")
     .addComponents(
       input("version", "Versão (opcional)", TextInputStyle.Short, "v1.4", false, 20),
@@ -110,7 +125,8 @@ async function execute(interaction) {
 }
 
 async function handleModal(interaction) {
-  if (interaction.customId !== MODAL_ID) return false;
+  if (!String(interaction.customId).startsWith(MODAL_ID)) return false;
+  const pingMode = String(interaction.customId).split(":")[1] || "cargo";
   await interaction.deferReply({ ephemeral: true });
 
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
@@ -139,7 +155,10 @@ async function handleModal(interaction) {
     new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Jogar · Play · Jugar").setURL(GAME_URL)
   );
 
-  const message = await channel.send({ embeds, components: [row] });
+  let mention = { content: "", allowedMentions: { parse: [] } };
+  if (pingMode === "everyone") mention = { content: "@everyone", allowedMentions: { parse: ["everyone"] } };
+  else if (pingMode === "cargo") mention = await notifyMention(interaction.guild, "updates");
+  const message = await channel.send({ ...mention, embeds, components: [row] });
   if (message.crosspostable) await message.crosspost().catch(() => {});
   await interaction.editReply(`Publicado em ${channel}: ${message.url}`);
   return true;

@@ -218,6 +218,23 @@ export default class Message {
         return new Message(MessageTypes.SEND_CHAT_MESSAGE, payload);
     }
 
+    // Local level (used by the server only when it has no database to ask).
+    static createLevelMessage (level) {
+        const bytes = new TextEncoder().encode(JSON.stringify({ lv: Math.max(1, Math.min(40, Math.floor(Number(level) || 1))) }));
+        return new Message(MessageTypes.PLAYER_LEVEL, bytes);
+    }
+
+    // Achievements the player has unlocked, so the server can save them for the Discord profile.
+    static createAchievementsMessage (ids) {
+        const bytes = new TextEncoder().encode(JSON.stringify({ done: Array.isArray(ids) ? ids.slice(0, 40) : [] }));
+        return new Message(MessageTypes.CLIENT_ACHIEVEMENTS, bytes);
+    }
+
+    static createClanMessage (obj) {
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+        return new Message(MessageTypes.CLIENT_CLAN, bytes);
+    }
+
     static createCameraUpdateMessage (cameraPosition, zoomLevel) {
         // Create a buffer to hold the payload
         // 2 bytes for x (Int16), 2 bytes for y (Int16), and 1 byte for zoom level (Int8)
@@ -260,6 +277,20 @@ export default class Message {
             dataView.setInt16(2, position.y);
         }
         return new Message(MessageTypes.BUY_RELOCATE_BASE, payload);
+    }
+
+    // Barracks rally point: [id][set][x int16][y int16]; clear needs only the first 2 bytes.
+    static createSetRallyMessage (barracksID, set, position = null) {
+        const withPos = Boolean(set) && position;
+        const payload = new Uint8Array(withPos ? 6 : 2);
+        payload[0] = barracksID;
+        payload[1] = set ? 1 : 0;
+        if (withPos) {
+            const dataView = new DataView(payload.buffer);
+            dataView.setInt16(2, position.x);
+            dataView.setInt16(4, position.y);
+        }
+        return new Message(MessageTypes.CLIENT_SET_RALLY, payload);
     }
 
     static createPlayerActivityMessage() {

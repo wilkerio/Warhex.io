@@ -16,7 +16,9 @@ type Building struct {
 	PlacedAt              time.Time
 	Polygon               Polygon
 	Health                Health
-	RemoveFlag            bool // Flag to mark unit for removal
+	RemoveFlag            bool          // Flag to mark unit for removal
+	HasRally              bool          // Barracks only: new units walk to RallyPoint right after spawning
+	RallyPoint            PositionFloat // Where this barracks sends its new units
 	sync.RWMutex
 }
 
@@ -58,14 +60,14 @@ type BuildingUpgrade struct {
 }
 
 var buildingTypes = map[BuildingType]map[BuildingVariant]BuildingUpgrade{
-		WALL: {
-			BASIC_BUILDING: {
-				Variant: BASIC_BUILDING,
-				Health:  Health{Current: 100, Max: 100},
-				Damage:  50,
-				Next:    []BuildingVariant{MICRO_GENERATOR, BOULDER},
-				Cost:    40,
-			},
+	WALL: {
+		BASIC_BUILDING: {
+			Variant: BASIC_BUILDING,
+			Health:  Health{Current: 100, Max: 100},
+			Damage:  50,
+			Next:    []BuildingVariant{MICRO_GENERATOR, BOULDER},
+			Cost:    40,
+		},
 		MICRO_GENERATOR: {
 			Variant: MICRO_GENERATOR,
 			Health:  Health{Current: 50, Max: 50},

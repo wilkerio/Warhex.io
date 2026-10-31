@@ -585,6 +585,14 @@ func startUnitSpawnLoop() {
 
 					player.AddUnitBulletSpawning(unit)
 
+					// Rally point: the unit leaves the barracks already heading to the chosen spot.
+					spawning.Barracks.RLock()
+					hasRally, rally := spawning.Barracks.HasRally, spawning.Barracks.RallyPoint
+					spawning.Barracks.RUnlock()
+					if hasRally {
+						unit.SetTargetPosition(rally)
+					}
+
 					TriggerUnitSpawnEvent(unit, spawning.Barracks)
 				}
 			}

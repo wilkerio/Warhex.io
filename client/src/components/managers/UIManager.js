@@ -10,6 +10,8 @@ import LanguageManager from "./LanguageManager.js";
 import Feedback from "../Feedback.js";
 import { addXp, getProgress, recordMatch, xpForMatch } from "../Progression.js";
 import { getMissions, reportMission, countCompleted, MISSION_BONUS_XP } from "../Missions.js";
+import { getAchievements, countAchievementsDone, reportAchievement, reportBossKill, titleKeyForLevel, BOSS_KINDS } from "../Achievements.js";
+import { getStarter, reportStarter, dismissStarter, isStarterVisible, STARTER_GOALS, STARTER_GOAL_XP, STARTER_FINISH_XP } from "../StarterGoals.js";
 
 const baseSnapshotLoader = (ids) => (typeof supabaseClientApi?.fetchBaseLayoutSnapshots === "function" ? supabaseClientApi.fetchBaseLayoutSnapshots(ids) : Promise.resolve(new Map()));
 
@@ -137,6 +139,7 @@ export default class UIManager {
         this.addContinueButtonListener();
         this.addPlayAgainListener();
         this.initMissionsUI();
+        this.initStarterCard();
         this.addMenuDialogButtonListener();
         this.core?.networkManager?.runStartupJoinBlockChecks?.();
         this.addTutorialButtonListener();
@@ -150,6 +153,7 @@ export default class UIManager {
         this.addSettingsPanelListener();
         this.initializeCustomizationSettingsUI();
         this.addChatButtonElementListener();
+        this.initClanPanel();
         this.addUnitControlsListener();
         this.addAutoBuildMenuButtons();
         this.renderMenuSocials();
@@ -2799,7 +2803,7 @@ export default class UIManager {
             `;
             if (upgrades.destroyButton) {
                 upgrades.destroyButton.style.display = "flex";
-                upgrades.destroyButton.innerHTML = `<p>${this.t("game.destroySell")}</p><p class="refund-amount">+500 Power</p>`;
+                upgrades.destroyButton.innerHTML = `<p>${this.t("game.destroySell")}</p><p class="refund-amount">+500 Aura</p>`;
             }
             upgrades.container.style.display = "flex";
         } else if (this.hudEditPreviewState) {
@@ -4110,7 +4114,7 @@ export default class UIManager {
         this.DOM.account.progression.progressIcon.textContent = level;
         this.DOM.account.progression.progressIcon.style.backgroundColor = progressBarColor;
         this.DOM.account.progression.progressText.textContent =
-            level < MAX_LEVEL ? `${userXP} / ${requiredXP} XP` : `Max Level`;
+            (level < MAX_LEVEL ? `${userXP} / ${requiredXP} XP` : `Max Level`) + ` \u00b7 ${this.t(`title.${titleKeyForLevel(level)}`)}`;
         this.DOM.account.progression.progressBar.style.setProperty("--progress", `${progressPercentage}%`);
         this.DOM.account.progression.progressBar.setAttribute("aria-valuenow", String(Math.round(progressPercentage)));
 
@@ -5671,7 +5675,7 @@ export default class UIManager {
                     totalRefund += Math.floor(buildingDetails.cost / 2);
                 }
             });
-            this.DOM.game.upgrades.destroyButton.innerHTML = `<p>${this.t("game.destroy")}</p><p class="refund-amount">+${totalRefund} Power</p>`;
+            this.DOM.game.upgrades.destroyButton.innerHTML = `<p>${this.t("game.destroy")}</p><p class="refund-amount">+${totalRefund} Aura</p>`;
             this._clearUpgradeTabsElement();
 
             // Show a summary of the multiple selection: total count and counts per building type
@@ -5979,7 +5983,7 @@ export default class UIManager {
             const buildingDetails = getBuildingDetails(building.type, building.variant);
             if (buildingDetails) {
                 const refundAmount = Math.floor(buildingDetails.cost * building.count / 2);
-                this.DOM.game.upgrades.destroyButton.innerHTML = `<p>${this.t("game.destroy")}</p><p class="refund-amount">+${refundAmount} Power</p>`;
+                this.DOM.game.upgrades.destroyButton.innerHTML = `<p>${this.t("game.destroy")}</p><p class="refund-amount">+${refundAmount} Aura</p>`;
             }
         }
 
@@ -6053,6 +6057,32 @@ export default class UIManager {
 
         tab.addEventListener("click", tabClickHandler);
         tabContainer.appendChild(tab);
+
+        // Rally point button
+        const barracks = building.buildings?.[0];
+        const bm = this.core.buildingManager;
+        if (!barracks) return;
+        const rallyTab = document.createElement("div");
+        rallyTab.classList.add("tab", "rally-tab");
+        rallyTab.setAttribute("data-type", "barracks-rally");
+        const hasRally = Boolean(this.core.gameManager.player?.rallies?.has(barracks.id));
+        rallyTab.classList.toggle("selected", hasRally || bm?.rallyPickId === barracks.id);
+        rallyTab.innerHTML = `<p class="text">${this.t(hasRally ? "rally.clear" : "rally.set")}</p>`;
+        rallyTab.addEventListener("click", () => {
+            if (!bm) return;
+            if (this.core.gameManager.player?.rallies?.has(barracks.id)) {
+                bm.clearRally(barracks);
+                rallyTab.classList.remove("selected");
+                rallyTab.firstElementChild.textContent = this.t("rally.set");
+            } else if (bm.rallyPickId === barracks.id) {
+                bm.cancelRallyMode(true);
+                rallyTab.classList.remove("selected");
+            } else {
+                bm.startRallyMode(barracks);
+                rallyTab.classList.add("selected");
+            }
+        });
+        tabContainer.appendChild(rallyTab);
     }
 
     _clearUpgradeTabsElement () {
@@ -6077,7 +6107,7 @@ export default class UIManager {
             element.closest(".upgrade-item")?.classList.toggle("unaffordable", !affordable);
             if (showMissing) {
                 element.textContent = affordable
-                    ? `${cost} Power`
+                    ? `${cost} Aura`
                     : this.t("hq.costMissing", { cost, missing: cost - current });
             }
         });
@@ -6888,6 +6918,12 @@ export default class UIManager {
             }
 
             this.DOM.chat.input.value = ""; // Clear input
+            const clanCmd = /^\/c\s+(.+)$/i.exec(message);
+            if (clanCmd) {
+                if (this.clanState?.me) this.core.networkManager.sendClan({ a: "chat", t: clanCmd[1].slice(0, 100) });
+                else this.addChatMessage("System", this.t("clan.none"));
+                return;
+            }
             this.core.networkManager.sendChatMessage(message);
             this.tutorialActionMarks.chatAt = now;
             this.lastSendMessage = normalized;
@@ -6901,6 +6937,189 @@ export default class UIManager {
                 this.DOM.chat.button.click(); // Trigger chat button click
             }
         });
+    }
+
+    initClanPanel () {
+        if (this.clanBtn) return;
+        this.clanState = this.clanState || { me: null, list: [], pending: 0 };
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "clan-button";
+        btn.className = "chat-move-button clan-button";
+        btn.addEventListener("click", () => {
+            this.clanPanelOpen = !this.clanPanelOpen;
+            btn.classList.remove("flash");
+            this.renderClanPanel();
+        });
+        document.body.appendChild(btn);
+        const panel = document.createElement("div");
+        panel.id = "clan-panel";
+        panel.hidden = true;
+        document.body.appendChild(panel);
+        this.clanBtn = btn;
+        this.clanPanel = panel;
+        this.clanPanelOpen = false;
+        btn.hidden = true;
+        const place = () => this.positionClanUi();
+        window.addEventListener("resize", place);
+        setInterval(() => {
+            const inGame = !!this.core?.gameManager?.player;
+            btn.hidden = !inGame;
+            if (!inGame && this.clanPanelOpen) { this.clanPanelOpen = false; this.renderClanPanel(); }
+            place();
+        }, 700);
+        this.renderClanPanel();
+    }
+
+    // Keeps the clan button right under the leaderboard (top right) and the panel under the button.
+    positionClanUi () {
+        try {
+            const board = document.querySelector("#leaderboard-container .leaderboard");
+            const btn = this.clanBtn;
+            const panel = this.clanPanel;
+            if (!btn || !board) return;
+            const r = board.getBoundingClientRect();
+            if (!r.width) return;
+            const right = Math.max(0, Math.round(window.innerWidth - r.right)) + 8;
+            btn.style.left = "auto";
+            btn.style.right = right + "px";
+            btn.style.top = Math.round(r.bottom + 6) + "px";
+            if (panel) {
+                panel.style.left = "auto";
+                panel.style.right = right + "px";
+                panel.style.top = Math.round(r.bottom + 38) + "px";
+                panel.style.maxHeight = Math.max(140, window.innerHeight - r.bottom - 38 - 90) + "px";
+            }
+        } catch (error) {}
+    }
+
+    flashClanButton () {
+        if (!this.clanBtn || this.clanPanelOpen) return;
+        this.clanBtn.classList.add("flash");
+        clearTimeout(this._clanFlashTimer);
+        this._clanFlashTimer = setTimeout(() => this.clanBtn.classList.remove("flash"), 4000);
+    }
+
+    renderClanPanel () {
+        const panel = this.clanPanel;
+        if (!panel) return;
+        const st = this.clanState || { me: null, list: [], pending: 0 };
+        const me = st.me;
+        this.clanBtn.textContent = me ? `[${me.name}]` : this.t("clan.clan");
+        // Owner sees how many players are waiting to join, on the button itself
+        const waiting = me && me.owner && Array.isArray(me.requests) ? me.requests.length : 0;
+        if (waiting > 0) {
+            const badge = document.createElement("span");
+            badge.className = "clan-badge";
+            badge.textContent = String(waiting);
+            this.clanBtn.appendChild(badge);
+            this.clanBtn.title = this.t("clan.waiting", { n: waiting });
+        } else {
+            this.clanBtn.removeAttribute("title");
+        }
+        this.clanBtn.classList.toggle("has-requests", waiting > 0);
+        if (waiting > (this._clanWaitingPrev || 0)) {
+            try { this.feedback.toast(this.t("clan.clan"), this.t("clan.waiting", { n: waiting })); } catch (error) {}
+        }
+        this._clanWaitingPrev = waiting;
+        panel.hidden = !this.clanPanelOpen;
+        if (!this.clanPanelOpen) return;
+        const net = this.core.networkManager;
+        const keepCreate = panel.querySelector(".clan-create-input")?.value || "";
+        const keepChat = panel.querySelector(".clan-chat-input")?.value || "";
+        const hadChatFocus = document.activeElement?.classList?.contains("clan-chat-input");
+        panel.textContent = "";
+        const el = (tag, cls, text) => {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        };
+        const btn = (label, cls, fn, disabled) => {
+            const b = el("button", "clan-btn " + (cls || ""), label);
+            b.type = "button";
+            if (disabled) b.disabled = true;
+            else b.addEventListener("click", fn);
+            return b;
+        };
+        const head = el("div", "clan-head");
+        head.appendChild(el("span", "clan-title", me ? `[${me.name}] ${me.members.length}/10` : this.t("clan.title")));
+        head.appendChild(btn("x", "clan-close", () => { this.clanPanelOpen = false; this.renderClanPanel(); }));
+        panel.appendChild(head);
+
+        if (!me) {
+            const list = el("div", "clan-list");
+            if (!st.list || !st.list.length) list.appendChild(el("div", "clan-empty", this.t("clan.none")));
+            (st.list || []).forEach((c) => {
+                const row = el("div", "clan-row");
+                row.appendChild(el("span", "clan-name", c.name));
+                row.appendChild(el("span", "clan-count", `${c.n}/10`));
+                if (st.pending === c.id) row.appendChild(btn(this.t("clan.cancel"), "", () => net.sendClan({ a: "cancel" })));
+                else row.appendChild(btn(c.n >= 10 ? this.t("clan.full") : this.t("clan.req"), "", () => net.sendClan({ a: "join", id: c.id }), c.n >= 10 || !!st.pending));
+                list.appendChild(row);
+            });
+            panel.appendChild(list);
+            const form = el("div", "clan-create");
+            const input = el("input", "clan-create-input");
+            input.type = "text";
+            input.maxLength = 6;
+            input.placeholder = this.t("clan.ph");
+            input.value = keepCreate;
+            const msg = el("div", "clan-msg");
+            const submit = () => {
+                const v = input.value.trim();
+                if (!/^[A-Za-z0-9]{2,6}$/.test(v)) { msg.textContent = this.t("clan.bad"); return; }
+                msg.textContent = "";
+                net.sendClan({ a: "create", n: v });
+            };
+            input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") submit(); });
+            input.addEventListener("keyup", (e) => e.stopPropagation());
+            form.appendChild(input);
+            form.appendChild(btn(this.t("clan.create"), "", submit));
+            panel.appendChild(form);
+            panel.appendChild(msg);
+            return;
+        }
+
+        if (me.owner && me.requests && me.requests.length) {
+            panel.appendChild(el("div", "clan-sub", this.t("clan.pending")));
+            me.requests.forEach((r) => {
+                const row = el("div", "clan-row");
+                row.appendChild(el("span", "clan-name", r.name));
+                row.appendChild(btn(this.t("clan.accept"), "ok", () => net.sendClan({ a: "accept", m: r.m })));
+                row.appendChild(btn(this.t("clan.reject"), "bad", () => net.sendClan({ a: "reject", m: r.m })));
+                panel.appendChild(row);
+            });
+        }
+        panel.appendChild(el("div", "clan-sub", this.t("clan.members")));
+        const members = el("div", "clan-list");
+        me.members.forEach((m) => {
+            const row = el("div", "clan-row");
+            row.appendChild(el("span", "clan-name", (m.owner ? "★ " : "") + m.name));
+            if (m.owner) row.appendChild(el("span", "clan-count", this.t("clan.owner")));
+            else if (me.owner) row.appendChild(btn(this.t("clan.kick"), "bad", () => net.sendClan({ a: "kick", m: m.m })));
+            members.appendChild(row);
+        });
+        panel.appendChild(members);
+        const chat = el("div", "clan-create");
+        const ci = el("input", "clan-chat-input");
+        ci.type = "text";
+        ci.maxLength = 100;
+        ci.placeholder = this.t("clan.chat");
+        ci.value = keepChat;
+        const send = () => {
+            const v = ci.value.trim();
+            if (!v) return;
+            ci.value = "";
+            net.sendClan({ a: "chat", t: v });
+        };
+        ci.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") send(); });
+        ci.addEventListener("keyup", (e) => e.stopPropagation());
+        chat.appendChild(ci);
+        chat.appendChild(btn(this.t("clan.send"), "", send));
+        panel.appendChild(chat);
+        panel.appendChild(btn(this.t("clan.leave"), "bad clan-leave", () => net.sendClan({ a: "leave" })));
+        if (hadChatFocus) ci.focus();
     }
 
     focusChatInput () {
@@ -7225,6 +7444,7 @@ export default class UIManager {
             foot.className = "daily-missions-foot";
             foot.textContent = `${this.t("missions.resets")} \u00b7 ${this.t("missions.bonus", { n: MISSION_BONUS_XP })}`;
             panel.appendChild(foot);
+            this.renderAchievements(panel);
         } catch (error) {}
     }
 
@@ -7270,12 +7490,209 @@ export default class UIManager {
         } catch (error) {}
     }
 
+    // Level, rank title and XP fill of the local player (drawn under the name on the core).
+    getMyLevelInfo () {
+        try {
+            const MAX_LEVEL = 40;
+            const nm = this.core?.networkManager;
+            const local = nm?.loggedIn ? null : getProgress();
+            let level = local ? local.level : (nm?.userData?.progression?.level || 1);
+            const xp = local ? local.xp : (nm?.userData?.progression?.xp || 0);
+            level = Math.max(1, Math.min(level, MAX_LEVEL));
+            const needed = local ? local.needed : (level < MAX_LEVEL ? calculateRequiredXP(level) : 0);
+            return {
+                level,
+                title: this.t(`title.${titleKeyForLevel(level)}`),
+                pct: needed ? Math.max(0, Math.min(1, xp / needed)) : 1
+            };
+        } catch (error) {
+            return null;
+        }
+    }
+
+    // Achievements: panel section, unlock toasts and the hooks fed by gameplay.
+    achievementLabel (ach) {
+        return this.t(`ach.${ach.id}`);
+    }
+
+    renderAchievements (panel) {
+        try {
+            const list = getAchievements();
+            const head = document.createElement("div");
+            head.className = "daily-missions-foot ach-head";
+            head.textContent = `${this.t("ach.title")} \u00b7 ${countAchievementsDone()}/${list.length}`;
+            panel.appendChild(head);
+            // Pending ones first (closest to done on top), finished ones at the end.
+            const sorted = list.slice().sort((a, b) => (a.done - b.done) || ((b.progress / b.target) - (a.progress / a.target)));
+            sorted.forEach((ach) => {
+                const row = document.createElement("div");
+                row.className = `daily-mission${ach.done ? " is-done" : ""}`;
+                const check = document.createElement("span");
+                check.className = "daily-mission-check";
+                check.textContent = ach.done ? "\u2713" : "";
+                const text = document.createElement("span");
+                text.className = "daily-mission-text";
+                text.textContent = this.achievementLabel(ach);
+                const prog = document.createElement("span");
+                prog.className = "daily-mission-progress";
+                prog.textContent = ach.done ? this.t("ach.xp", { n: ach.xp }) : `${Math.floor(ach.progress)}/${ach.target}`;
+                const bar = document.createElement("span");
+                bar.className = "daily-mission-bar";
+                bar.style.setProperty("--p", `${Math.min(100, (ach.progress / ach.target) * 100)}%`);
+                row.append(check, text, prog, bar);
+                panel.appendChild(row);
+            });
+        } catch (error) {}
+    }
+
+    handleCompletedAchievements (completed) {
+        if (!Array.isArray(completed) || completed.length === 0) return 0;
+        let bonus = 0;
+        completed.forEach((ach) => {
+            bonus += ach.xp;
+            this.feedback.toast(this.t("ach.unlocked"), `${this.achievementLabel(ach)} \u00b7 ${this.t("ach.xp", { n: ach.xp })}`);
+        });
+        this.feedback.play("mission");
+        this.renderMissions();
+        this.core?.networkManager?.sendAchievements?.();
+        return bonus;
+    }
+
+    onAchievementProgress (metric, value) {
+        try {
+            const bonus = this.handleCompletedAchievements(reportAchievement(metric, value));
+            if (bonus > 0) this.grantBonusXp(bonus);
+        } catch (error) {}
+    }
+
+    // Called with every chat line: finds the boss kill / assist lines that name the local player.
+    onBossChatLine (message) {
+        try {
+            const me = String(this.core?.gameManager?.player?.name || "");
+            const text = String(message || "");
+            if (!me || !text.startsWith(me)) return;
+            const kind = BOSS_KINDS.find((k) => text.includes(k));
+            if (text.startsWith(`${me} slayed `) && text.includes("BOSS SLAYER!")) {
+                const bonus = this.handleCompletedAchievements(reportBossKill(kind));
+                if (bonus > 0) this.grantBonusXp(bonus);
+            } else if (text.startsWith(`${me} helped bring down `)) {
+                this.onAchievementProgress("bossAssists", 1);
+            }
+        } catch (error) {}
+    }
+
+    onMatchAchievements (kills, score, timeMs) {
+        let bonus = 0;
+        bonus += this.handleCompletedAchievements(reportAchievement("matches", 1));
+        bonus += this.handleCompletedAchievements(reportAchievement("kills", kills));
+        bonus += this.handleCompletedAchievements(reportAchievement("score", score));
+        bonus += this.handleCompletedAchievements(reportAchievement("timeMin", Math.floor(timeMs / 60000)));
+        return bonus;
+    }
+
+    // First-steps card: three small building goals for new players, with an XP reward.
+    initStarterCard () {
+        try {
+            if (!isStarterVisible()) return;
+            let card = document.getElementById("starter-goals");
+            if (!card) {
+                card = document.createElement("div");
+                card.id = "starter-goals";
+                document.body.appendChild(card);
+                // Only visible during a match, never on the main menu
+                setInterval(() => {
+                    const el = document.getElementById("starter-goals");
+                    if (el) el.style.display = this.core?.gameManager?.player ? "" : "none";
+                }, 500);
+            }
+            card.style.display = "none";
+            this.renderStarterCard();
+        } catch (error) {}
+    }
+
+    renderStarterCard () {
+        try {
+            const card = document.getElementById("starter-goals");
+            if (!card) return;
+            if (!isStarterVisible()) {
+                card.remove();
+                return;
+            }
+            const state = getStarter();
+            card.textContent = "";
+            const head = document.createElement("div");
+            head.className = "starter-head";
+            const title = document.createElement("span");
+            title.textContent = this.t("starter.title");
+            const close = document.createElement("button");
+            close.type = "button";
+            close.className = "starter-close";
+            close.textContent = "\u00d7";
+            close.addEventListener("click", () => {
+                dismissStarter();
+                card.remove();
+            });
+            head.append(title, close);
+            card.appendChild(head);
+            STARTER_GOALS.forEach((goal) => {
+                const done = Boolean(state.done[goal.id]);
+                const row = document.createElement("div");
+                row.className = `starter-row${done ? " is-done" : ""}`;
+                const check = document.createElement("span");
+                check.className = "starter-check";
+                check.textContent = done ? "\u2713" : "";
+                const text = document.createElement("span");
+                text.className = "starter-text";
+                text.textContent = this.t(`starter.${goal.id}`);
+                const prog = document.createElement("span");
+                prog.className = "starter-progress";
+                prog.textContent = `${Math.min(goal.target, Number(state.progress[goal.id]) || 0)}/${goal.target}`;
+                row.append(check, text, prog);
+                card.appendChild(row);
+            });
+            const hint = document.createElement("div");
+            hint.className = "starter-hint";
+            hint.textContent = this.t("starter.hint", { n: STARTER_FINISH_XP });
+            card.appendChild(hint);
+        } catch (error) {}
+    }
+
+    onStarterProgress (id, amount = 1) {
+        try {
+            if (!isStarterVisible()) return;
+            const { completed, finished } = reportStarter(id, amount);
+            let bonus = 0;
+            completed.forEach(() => {
+                bonus += STARTER_GOAL_XP;
+                this.feedback.toast(this.t("starter.done"), this.t("starter.reward", { n: STARTER_GOAL_XP }));
+            });
+            if (finished) {
+                bonus += STARTER_FINISH_XP;
+                this.feedback.toast(this.t("starter.allDone"), this.t("starter.reward", { n: STARTER_FINISH_XP }));
+            }
+            if (completed.length) this.feedback.play("mission");
+            if (bonus > 0) {
+                this.feedback.floatText(this.t("go.xp", { n: bonus }));
+                this.grantBonusXp(bonus);
+            }
+            this.renderStarterCard();
+            if (finished) setTimeout(() => this.renderStarterCard(), 7000);
+        } catch (error) {}
+    }
+
     onBuildingPlaced (buildingType) {
         try {
             this.feedback.play("build");
             this.onMissionProgress("build", 1);
+            this.onAchievementProgress("builds", 1);
             if (buildingType === BuildingTypes.SIMPLE_TURRET || buildingType === BuildingTypes.SNIPER_TURRET) {
                 this.onMissionProgress("turret", 1);
+                this.onAchievementProgress("turrets", 1);
+                this.onStarterProgress("turrets", 1);
+            } else if (buildingType === BuildingTypes.GENERATOR) {
+                this.onStarterProgress("generator", 1);
+            } else if (buildingType === BuildingTypes.BARRACKS) {
+                this.onStarterProgress("barracks", 1);
             }
         } catch (error) {}
     }
@@ -7320,7 +7737,7 @@ export default class UIManager {
 
             if (kills > 0) this.feedback.play("kill");
 
-            const missionXp = this.handleCompletedMissionsForMatch(kills, safeScore, timeMs);
+            const missionXp = this.handleCompletedMissionsForMatch(kills, safeScore, timeMs) + this.onMatchAchievements(kills, safeScore, timeMs);
             const xpEl = document.getElementById("game-over-xp");
             let line = "";
             if (this.core?.networkManager?.loggedIn) {
@@ -7482,15 +7899,15 @@ export default class UIManager {
             },
             {
                 key: "power_info",
-                title: tt("Power (Recurso Principal)", "Power (Main Resource)", "Power (Recurso Principal)"),
+                title: tt("Aura (Recurso Principal)", "Aura (Main Resource)", "Aura (Recurso Principal)"),
                 content: tt(
-                    "Tudo no jogo consome Power: construir, expandir e fortalecer a base.",
-                    "Everything in the game consumes Power: building, expanding, and strengthening your base.",
-                    "Todo en el juego consume Power: construir, expandir y fortalecer tu base."
+                    "Tudo no jogo consome Aura: construir, expandir e fortalecer a base.",
+                    "Everything in the game consumes Aura: building, expanding, and strengthening your base.",
+                    "Todo en el juego consume Aura: construir, expandir y fortalecer tu base."
                 ),
-                action: tt("Objetivo: observe seu Power e clique em Proxima.", "Goal: check your Power and click Next.", "Objetivo: mira tu Power y haz clic en Siguiente."),
+                action: tt("Objetivo: observe sua Aura e clique em Proxima.", "Goal: check your Aura and click Next.", "Objetivo: mira tu Aura y haz clic en Siguiente."),
                 targetSelector: "#power",
-                pointerText: tt("Seu Power fica aqui", "Your Power is here", "Tu Power esta aqui")
+                pointerText: tt("Sua Aura fica aqui", "Your Aura is here", "Tu Aura esta aqui")
             },
             {
                 key: "select_generator",
@@ -7508,9 +7925,9 @@ export default class UIManager {
                 key: "generator",
                 title: tt("Construir Generator", "Build Generator", "Construir Generator"),
                 content: tt(
-                    "Com o Generator selecionado, posicione no mapa para aumentar geracao de Power.",
-                    "With Generator selected, place it on the map to increase Power generation.",
-                    "Con Generator seleccionado, colocarlo en el mapa para aumentar la generacion de Power."
+                    "Com o Generator selecionado, posicione no mapa para aumentar geracao de Aura.",
+                    "With Generator selected, place it on the map to increase Aura generation.",
+                    "Con Generator seleccionado, colocarlo en el mapa para aumentar la generacion de Aura."
                 ),
                 action: tt("Objetivo: coloque 1 Generator.", "Goal: place 1 Generator.", "Objetivo: coloca 1 Generator."),
                 targetBuildingType: BuildingTypes.GENERATOR,
@@ -7750,7 +8167,7 @@ export default class UIManager {
             {
                 key: "sell_any",
                 title: tt("Como Vender", "How to Sell", "Como Vender"),
-                content: tt("Selecione construcoes e use Destroy/Sell All para recuperar parte do Power.", "Select buildings and use Destroy/Sell All to recover part of your Power.", "Selecciona construcciones y usa Destroy/Sell All para recuperar parte del Power."),
+                content: tt("Selecione construcoes e use Destroy/Sell All para recuperar parte da Aura.", "Select buildings and use Destroy/Sell All to recover part of your Aura.", "Selecciona construcciones y usa Destroy/Sell All para recuperar parte del Aura."),
                 action: tt("Objetivo: venda 1 construcao com Destroy ou Sell All.", "Goal: sell 1 building with Destroy or Sell All.", "Objetivo: vende 1 construccion con Destroy o Sell All."),
                 targetSelector: "#destroy-button",
                 pointerText: tt("Use Destroy/Sell All", "Use Destroy/Sell All", "Usa Destroy/Sell All")
@@ -7796,6 +8213,13 @@ export default class UIManager {
                 pointerText: tt("Envie uma mensagem", "Send a message", "Envia un mensaje")
             },
             {
+                key: "boss_info",
+                title: this.t("tut.bossTitle"),
+                content: this.t("tut.bossText"),
+                action: this.t("tut.bossAction"),
+                pointerText: this.t("tut.bossTitle")
+            },
+            {
                 key: "finish",
                 title: tt("Tutorial Concluido", "Tutorial Completed", "Tutorial Completado"),
                 content: tt("Boa. Voce concluiu os fundamentos: economia, defesa, menu, tropas e controle.", "Nice. You completed the fundamentals: economy, defense, menus, troops and control.", "Bien. Completaste los fundamentos: economia, defensa, menus, tropas y control."),
@@ -7819,7 +8243,7 @@ export default class UIManager {
         this.tutorialQuickPending = false;
         if (this.tutorialQuickMode) {
             // Quick tour: build, Power, defend, units, group, upgrades.
-            const quickKeys = ["generator", "power_info", "turret", "unit_select", "group", "upgrade_any", "finish"];
+            const quickKeys = ["generator", "power_info", "turret", "unit_select", "group", "upgrade_any", "boss_info", "finish"];
             const filtered = this.tutorialSteps.filter((step) => quickKeys.includes(step?.key));
             if (filtered.length >= 5) {
                 this.tutorialSteps = quickKeys.map((key) => filtered.find((step) => step.key === key)).filter(Boolean);
@@ -8225,7 +8649,7 @@ export default class UIManager {
             return { complete, status };
         }
         case "power_info":
-            return { complete: true, status: tt("Power observado. Avance para construir.", "Power checked. Continue to building.", "Power revisado. Continua para construir.") };
+            return { complete: true, status: tt("Aura observada. Avance para construir.", "Aura checked. Continue to building.", "Aura revisada. Continua para construir.") };
         case "select_generator": {
             const complete = selectedPlacementType === Number(BuildingTypes.GENERATOR);
             const status = complete
@@ -9206,6 +9630,11 @@ export default class UIManager {
         banner.classList.remove("boss-banner-show");
         void banner.offsetWidth;
         banner.classList.add("boss-banner-show");
+        // Sound for the boss event: a rising cue when a boss falls, a softer one when it wakes
+        try { this.feedback.play(String(text).includes("BOSS SLAYER!") ? "levelup" : "mission"); } catch (error) {}
+        // A boss event also brings the boss panel back for a moment
+        this._bossPanelShowUntil = Date.now() + 12000;
+        this._bossPanelLastShow = Date.now();
         clearTimeout(this._bossBannerTimer);
         this._bossBannerTimer = setTimeout(() => banner.classList.remove("boss-banner-show"), 5000);
     }
@@ -9241,6 +9670,20 @@ export default class UIManager {
                 + `<em>LV ${b.lv}</em><b>${alive ? this.t("boss.alive") : this.t("boss.respawning")}</b></div>`;
         }).join("");
         panel.innerHTML = `<div class="boss-panel-title">${this.t("boss.panelTitle")}</div>${rows}`;
+
+        // The panel only shows from time to time: when a boss appears or falls, and for a few
+        // seconds every two minutes, so it does not sit over the screen all match.
+        const signature = bosses.map(isAlive).join();
+        if (signature !== this._bossPanelSig) {
+            this._bossPanelSig = signature;
+            this._bossPanelShowUntil = now + 12000;
+            this._bossPanelLastShow = now;
+        }
+        if (now - (this._bossPanelLastShow || 0) > 120000) {
+            this._bossPanelShowUntil = now + 8000;
+            this._bossPanelLastShow = now;
+        }
+        panel.classList.toggle("boss-panel-off", now > (this._bossPanelShowUntil || 0));
     }
 
     updateResources () {
@@ -9256,7 +9699,7 @@ export default class UIManager {
         const previewPct = max > 0 && previewCost > 0 ? Math.min(fillPct, (previewCost / max) * 100) : 0;
         const previewBlocked = previewCost > current;
         let powerText = `<div class="power-readout">`
-            + `<span class="power-label">Power</span>`
+            + `<span class="power-label">Aura</span>`
             + `<span class="power-value">${current}<small>/${max}</small></span>`
             + `<span class="power-rate">${gainLabel}</span>`
             + `</div>`
@@ -9288,7 +9731,7 @@ export default class UIManager {
         if (slayerLeft > 0) {
             const mm = Math.floor(slayerLeft / 60);
             const ss = String(slayerLeft % 60).padStart(2, "0");
-            powerText += `<div class="slayer-badge"><span class="slayer-tag">BOSS SLAYER</span><span class="slayer-note">+20% power</span><span class="slayer-time">${mm}:${ss}</span></div>`;
+            powerText += `<div class="slayer-badge"><span class="slayer-tag">BOSS SLAYER</span><span class="slayer-note">+20% aura</span><span class="slayer-time">${mm}:${ss}</span></div>`;
         }
 
         const x1PowerInfo = this.core?.gameManager?.x1PowerInfo;
@@ -9300,7 +9743,7 @@ export default class UIManager {
             const enemyPower = Number(x1PowerInfo?.opponentPower || 0);
             const enemyRate = Number(x1PowerInfo?.opponentGeneratingPower || 0);
             const enemyRateLabel = `+${enemyRate}/s`;
-            powerText += `<br><span style="color:#ff8f8f;">X1 Enemy Power: ${enemyPower} (${enemyRateLabel})</span>`;
+            powerText += `<br><span style="color:#ff8f8f;">X1 Enemy Aura: ${enemyPower} (${enemyRateLabel})</span>`;
         }
 
         this.DOM.game.resources.power.innerHTML = powerText;

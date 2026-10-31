@@ -33,6 +33,7 @@ export default class Player extends Renderable {
         this.buildingCache = null;
         this.buildingCacheTimestamp = 0;
         this.buildings = [];
+        this.rallies = new Map(); // barracksId -> {x, y} (the server does not echo it back)
         this.bullets = [];
         this.unitBullets = [];
         this.units = [];
@@ -280,6 +281,7 @@ export default class Player extends Renderable {
         if (index !== -1) {
             callback(this.buildings[index].type);
             this.buildings.splice(index, 1);
+            this.rallies.delete(buildingID);
         }
     }
 
@@ -315,6 +317,8 @@ export default class Player extends Renderable {
 
             if (!canRemove) {
                 remainingBuildings.push(building); // Keep the building if it can’t be removed
+            } else {
+                this.rallies.delete(building.id);
             }
             return remainingBuildings;
         }, []);
@@ -473,6 +477,29 @@ export default class Player extends Renderable {
             context.textBaseline = "middle";
             const nameY = screenY;
 
+            const clanTag = Player.clanTags.get(this.id);
+            if (clanTag) {
+                const ctSize = Math.max(fontSize * 0.5, 10);
+                const label = `[${clanTag}]`;
+                context.save();
+                context.font = `900 ${ctSize}px 'Ubuntu', sans-serif`;
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                const cW = context.measureText(label).width + ctSize * 1.2;
+                const cH = ctSize * 1.55;
+                const cY = nameY - fontSize * 0.95;
+                context.fillStyle = "rgba(13, 6, 32, 0.85)";
+                context.strokeStyle = this.color || "#60EAFF";
+                context.lineWidth = 1.5;
+                context.beginPath();
+                context.roundRect(screenX - cW / 2, cY - cH / 2, cW, cH, cH / 2);
+                context.fill();
+                context.stroke();
+                context.fillStyle = "#ffffff";
+                context.fillText(label, screenX, cY + 0.5);
+                context.restore();
+            }
+
             context.save();
             // Outer strong stroke for readability on any background.
             context.strokeStyle = "rgba(20, 24, 34, 0.95)";
@@ -527,6 +554,66 @@ export default class Player extends Renderable {
                 context.restore();
             }
 
+            // Other players: small level pill under the name (level comes from the server)
+            const otherLevel = !this.isClient && !bossLevel ? Player.levelTags.get(this.id) : 0;
+            if (otherLevel) {
+                const lvSize = Math.max(fontSize * 0.5, 11);
+                const lvLabel = `LV ${otherLevel}`;
+                context.save();
+                context.font = `900 ${lvSize}px 'Ubuntu', sans-serif`;
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                const lvW = context.measureText(lvLabel).width + lvSize * 1.4;
+                const lvH = lvSize * 1.6;
+                const lvY = nameY + fontSize * 0.95;
+                context.fillStyle = "rgba(13, 6, 32, 0.85)";
+                context.strokeStyle = "rgba(143, 107, 255, 0.9)";
+                context.lineWidth = 1.5;
+                context.beginPath();
+                context.roundRect(screenX - lvW / 2, lvY - lvH / 2, lvW, lvH, lvH / 2);
+                context.fill();
+                context.stroke();
+                context.fillStyle = "#ffffff";
+                context.fillText(lvLabel, screenX, lvY + 0.5);
+                context.restore();
+            }
+
+            // Local player: level, rank title and XP fill under the name
+            const myLevel = this.isClient && !bossLevel ? window.__warhexCore?.uiManager?.getMyLevelInfo?.() : null;
+            if (myLevel) {
+                const lvSize = Math.max(fontSize * 0.55, 12);
+                const lvLabel = `LV ${myLevel.level} · ${myLevel.title}`;
+                context.save();
+                context.font = `900 ${lvSize}px 'Ubuntu', sans-serif`;
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                const lvW = context.measureText(lvLabel).width + lvSize * 1.6;
+                const lvH = lvSize * 1.7;
+                const lvY = nameY + fontSize * 0.95;
+                context.fillStyle = "rgba(13, 6, 32, 0.85)";
+                context.strokeStyle = this.color || "#60EAFF";
+                context.lineWidth = 1.5;
+                context.shadowColor = this.color || "#60EAFF";
+                context.shadowBlur = 8;
+                context.beginPath();
+                context.roundRect(screenX - lvW / 2, lvY - lvH / 2, lvW, lvH, lvH / 2);
+                context.fill();
+                context.stroke();
+                context.shadowBlur = 0;
+                // XP fill along the bottom edge of the pill
+                context.save();
+                context.beginPath();
+                context.roundRect(screenX - lvW / 2, lvY - lvH / 2, lvW, lvH, lvH / 2);
+                context.clip();
+                context.globalAlpha = 0.4;
+                context.fillStyle = this.color || "#60EAFF";
+                context.fillRect(screenX - lvW / 2, lvY - lvH / 2, lvW * myLevel.pct, lvH);
+                context.restore();
+                context.fillStyle = "#ffffff";
+                context.fillText(lvLabel, screenX, lvY + 0.5);
+                context.restore();
+            }
+
             // Boss Slayer tag under the name: skull + kill count, glowing while the buff is active
             const bossTag = Player.bossTags.get(this.id);
             if (bossTag && bossTag.kills > 0) {
@@ -537,7 +624,7 @@ export default class Player extends Renderable {
                 context.font = `700 ${tagSize}px 'Ubuntu', sans-serif`;
                 context.textAlign = "center";
                 context.textBaseline = "middle";
-                const tagY = nameY + fontSize * (bossLevel ? 3.0 : 0.85);
+                const tagY = nameY + fontSize * (bossLevel ? 3.0 : ((myLevel || otherLevel) ? 1.95 : 0.85));
                 const tagW = context.measureText(label).width + tagSize * 1.2;
                 const tagH = tagSize * 1.5;
                 context.fillStyle = "rgba(13, 6, 32, 0.82)";
@@ -583,6 +670,35 @@ export default class Player extends Renderable {
 
         if (this.buildingCache) {
             this.buildingCache.render(context, camera, deltaTime);
+        }
+
+        // Rally point marker for the selected barracks
+        if (this.rallies.size > 0) {
+            const t = Date.now() / 1000;
+            this.buildings.forEach(building => {
+                const rally = this.rallies.get(building.id);
+                if (!rally || !building.selectionState) return;
+                const rx = rally.x - camera.x;
+                const ry = rally.y - camera.y;
+                context.save();
+                context.strokeStyle = "#35e6ff";
+                context.fillStyle = "#35e6ff";
+                context.lineWidth = 3;
+                context.globalAlpha = 0.85;
+                context.beginPath();
+                context.arc(rx, ry, 16 + Math.sin(t * 4) * 2, 0, Math.PI * 2);
+                context.stroke();
+                context.beginPath();
+                context.arc(rx, ry, 4, 0, Math.PI * 2);
+                context.fill();
+                context.beginPath();
+                context.moveTo(rx, ry);
+                context.lineTo(rx, ry - 34);
+                context.lineTo(rx + 20, ry - 28);
+                context.lineTo(rx, ry - 22);
+                context.stroke();
+                context.restore();
+            });
         }
 
         context.closePath();
@@ -635,3 +751,5 @@ export default class Player extends Renderable {
 
 // Boss Slayer tags by player id (filled by the server's tag messages)
 Player.bossTags = new Map();
+Player.clanTags = new Map(); // player id -> clan tag
+Player.levelTags = new Map(); // player id -> account level (sent by the server)

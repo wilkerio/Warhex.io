@@ -78,7 +78,7 @@ export default class Barracks extends Building {
         const half = this.size / 2;
         const s = this.size * 0.09;
         context.save();
-        context.strokeStyle = this.activated ? "#60EAFF" : this._tone("#60EAFF", 0.7);
+        context.strokeStyle = this.activated ? this._accent() : this._accent(0.7);
         context.globalAlpha = this.activated ? 0.95 : 0.35;
         context.lineWidth = 2.5;
         context.lineCap = "round";

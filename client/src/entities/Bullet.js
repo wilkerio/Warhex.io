@@ -124,6 +124,18 @@ export default class Bullet extends Renderable {
                     this.position.y += dy * invDistance * maxStep;
                 }
             }
+
+            // Safety net: a normal bullet that already reached its target and is still here
+            // (the server's remove message got lost, e.g. a throttled tab) fades out instead of freezing.
+            if (this.type !== BulletTypes.TRAPPER) {
+                const arrived = Math.hypot(this.targetPosition.x - this.position.x, this.targetPosition.y - this.position.y) < 0.5;
+                if (arrived) {
+                    if (!this.arrivedAt) this.arrivedAt = Date.now();
+                    else if (Date.now() - this.arrivedAt > 1200) this.markForRemoval();
+                } else {
+                    this.arrivedAt = 0;
+                }
+            }
         }
 
         return false; // Unit not marked for removal

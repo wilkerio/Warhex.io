@@ -1,99 +1,279 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Warhex.io Privacy Policy</title>
+  <title>Warhex.io - Política de Privacidade / Privacy Policy / Política de Privacidad</title>
   <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" type="text/css" href="styles.css">
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
-  <link rel="manifest" href="assets/site.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+  <link rel="manifest" href="/assets/site.webmanifest">
   <style>
-    body {
-      font-family: 'Ubuntu', sans-serif;
-      line-height: 1.6;
-      margin: 0;
-      padding: 0;
-      background-color: #f4f4f4;
-      color: #333;
-    }
-
-    .container {
-      max-width: 800px;
-      margin: 20px auto;
-      padding: 20px;
-      background-color: #fff;
-      border-radius: 10px;
-      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-    }
-
-    h1 {
-      font-size: 32px;
-      margin-bottom: 20px;
-      color: #333;
-    }
-
-    h2 {
-      font-size: 24px;
-      margin-bottom: 15px;
-      color: #555;
-    }
-
-    p {
-      margin-bottom: 15px;
-      color: #666;
-    }
-
-    .highlight {
-      background-color: #ffffcc;
-      padding: 5px 10px;
-      border-radius: 5px;
-    }
-
-    .contact-link {
-      color: #007bff;
-      text-decoration: none;
-    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Ubuntu', sans-serif; line-height: 1.6; margin: 0; padding: 0; background-color: #f4f4f4; color: #333; }
+    .container { max-width: 800px; margin: 20px auto; padding: 20px; background-color: #fff; border-radius: 10px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); }
+    h1 { font-size: 32px; margin-bottom: 20px; color: #333; }
+    h2 { font-size: 24px; margin: 28px 0 15px; color: #555; }
+    h3 { font-size: 18px; margin: 20px 0 10px; color: #555; }
+    p { margin-bottom: 15px; color: #666; }
+    ul { color: #666; margin-bottom: 15px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 15px; color: #666; font-size: 15px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #f0f0f0; }
+    mark { background-color: #ffff66; padding: 2px 6px; border-radius: 4px; }
+    .contact-link { color: #007bff; text-decoration: none; }
+    .langs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .langs a { color: #007bff; text-decoration: none; border: 1px solid #007bff; border-radius: 5px; padding: 3px 12px; font-size: 14px; }
+    section { scroll-margin-top: 20px; padding-top: 10px; }
+    section + section { border-top: 2px solid #eee; margin-top: 30px; }
+    .updated { font-size: 14px; color: #888; }
+    @media (max-width: 600px) { .container { margin: 10px; padding: 15px; } table { font-size: 13px; } }
   </style>
+  <script src="/consent.js" defer></script>
 </head>
 
 <body>
 
   <div class="container">
-    <h1>Warhex.io Privacy Policy</h1>
+    <nav class="langs" aria-label="Language">
+      <a href="#pt" hreflang="pt-BR">Português</a>
+      <a href="#en" hreflang="en">English</a>
+      <a href="#es" hreflang="es">Español</a>
+    </nav>
 
-    <h2>Information We Collect</h2>
-    <p>At Warhex.io, we are committed to protecting your privacy. This Privacy Policy outlines the types of information we collect and how it is used:</p>
-    <ul>
-      <li><strong>Game Data:</strong> We collect data related to your interactions with the game, such as gameplay progress, scores, and other in-game activity.</li>
-      <li><strong>Discord Data:</strong> If you choose to connect your Discord account, we collect relevant data such as your username, ID, and interaction details within our Discord community.</li>
-    </ul>
+    <!-- ============ PORTUGUÊS ============ -->
+    <section id="pt" lang="pt-BR">
+      <h1>Política de Privacidade do Warhex.io</h1>
+      <p class="updated">Última atualização: 31/10/2026</p>
 
-    <h2>How We Use Your Information</h2>
-    <p>The information we collect is used to improve your experience on Warhex.io and to provide essential services:</p>
-    <ul>
-      <li><strong>Improvement of Services:</strong> We analyze gameplay data to optimize game features and enhance user experience.</li>
-      <li><strong>Communication:</strong> We may use your information to send you important updates, notifications, or announcements related to Warhex.io.</li>
-    </ul>
+      <h2>1. Quem somos</h2>
+      <p><mark>Controlador: [NOME OU RAZÃO SOCIAL] — CNPJ/CPF [PREENCHER]</mark></p>
+      <p>O Warhex.io é um jogo multijogador de navegador. Esta política explica quais dados pessoais tratamos, por quê, por quanto tempo e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018). Encarregado (DPO) e contato de privacidade: <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a>.</p>
 
-    <h2>Data Security</h2>
-    <p>We prioritize the security of your personal information and employ industry-standard measures to protect it from unauthorized access, use, or disclosure.</p>
+      <h2>2. Dados que coletamos</h2>
+      <ul>
+        <li><strong>Dados de conta:</strong> ao entrar com o Discord pelo Supabase Auth, recebemos e-mail, nome de exibição, avatar e ID do provedor, além do ID de usuário do Discord quando a conta do Discord está vinculada.</li>
+        <li><strong>Dados de jogo:</strong> nome de jogador escolhido, skin, pontuações, abates, tempo de jogo, ranking, pontos e abates de chefes, bases salvas e configurações.</li>
+        <li><strong>Mensagens de chat:</strong> o que você escreve no chat do jogo é público para os jogadores da partida.</li>
+        <li><strong>Dados técnicos:</strong> endereço IP (usado para limites de conexão, prevenção de abuso e como chave da carteira de pontos de chefes de visitantes), dados do navegador/dispositivo e logs do servidor.</li>
+        <li><strong>Cookies de análise e anúncios, somente com o seu consentimento:</strong> Google Analytics (medição) e Google AdSense (anúncios).</li>
+        <li><strong>Comunidade no Discord:</strong> é uma plataforma separada, regida pela política do próprio Discord. O bot do Discord lê o ID de contas vinculadas para atribuir cargos de ranking global.</li>
+      </ul>
 
-    <h2>Sharing Your Information</h2>
-    <p>We do not share your personal information with third parties, except when required by law or in cases where third-party services are essential for the operation of Warhex.io (e.g., hosting, analytics services). In such cases, we ensure that the third parties comply with applicable privacy regulations.</p>
+      <h2>3. Para que usamos e em qual base legal (LGPD, art. 7)</h2>
+      <ul>
+        <li><strong>Execução de contrato:</strong> criar a conta, fazer o jogo funcionar e manter o ranking.</li>
+        <li><strong>Legítimo interesse:</strong> segurança, antitrapaça, prevenção de abuso e melhoria do serviço.</li>
+        <li><strong>Consentimento:</strong> cookies de análise e de anúncios. Você pode revogar a qualquer momento.</li>
+        <li><strong>Obrigação legal:</strong> guarda de registros de acesso por 6 meses, conforme o Marco Civil da Internet.</li>
+      </ul>
+      <p>Não vendemos dados pessoais.</p>
 
-    <h2>Children's Privacy</h2>
-    <p>Warhex.io is designed for a general audience and does not knowingly collect or solicit personal information from children under the age of 13. If we learn that we have inadvertently collected such information, we will take steps to delete it promptly.</p>
+      <h2>4. Com quem compartilhamos e transferência internacional</h2>
+      <p>Usamos prestadores de serviço que tratam dados em nosso nome:</p>
+      <ul>
+        <li><strong>Supabase:</strong> banco de dados e autenticação.</li>
+        <li><strong>DigitalOcean:</strong> hospedagem.</li>
+        <li><strong>Google:</strong> Analytics e AdSense.</li>
+        <li><strong>Discord:</strong> login e comunidade.</li>
+      </ul>
+      <p>Esses prestadores podem tratar dados fora do Brasil. As transferências (LGPD, art. 33) ocorrem com as garantias contratuais oferecidas por eles.</p>
 
-    <h2>Changes to This Privacy Policy</h2>
-    <p>We reserve the right to update or modify this Privacy Policy at any time. All changes will be posted on this page with the updated date. Continued use of Warhex.io after any changes to this policy constitutes your acceptance of the revised terms.</p>
+      <h2>5. Por quanto tempo guardamos</h2>
+      <ul>
+        <li><strong>Dados da conta:</strong> enquanto a conta existir e, se necessário, por até 5 anos depois, apenas para defesa em processos.</li>
+        <li><strong>IP e logs de acesso:</strong> 6 meses.</li>
+        <li><strong>Carteira de visitante ligada ao IP:</strong> apagada após 30 dias sem uso.</li>
+        <li><strong>Chat:</strong> não é armazenado a longo prazo, além dos logs de até 6 meses, salvo se for denunciado para moderação.</li>
+      </ul>
 
-    <h2>Contact Us</h2>
-    <p>If you have any questions or concerns about this Privacy Policy, please contact us at <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a>.</p>
+      <h2>6. Seus direitos (LGPD, art. 18)</h2>
+      <p>Você pode pedir: confirmação do tratamento, acesso, correção, anonimização ou eliminação, portabilidade, informação sobre compartilhamento e revogação do consentimento. Também pode reclamar à ANPD.</p>
+      <p>Como pedir: escreva para <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a> a partir do e-mail da conta. Respondemos em até 15 dias. Excluir a conta remove os dados da conta e o progresso.</p>
+
+      <h2>7. Crianças e adolescentes</h2>
+      <p>Tratamos os dados de crianças e adolescentes sempre no seu melhor interesse (LGPD, art. 14) e buscamos seguir a Lei 15.211/2025 (ECA Digital). Isso é um compromisso de conduta, não uma certificação.</p>
+      <ul>
+        <li>O serviço não é destinado a menores de 13 anos e é bloqueado para eles.</li>
+        <li>Adolescentes de 13 a 17 anos podem jogar com o conhecimento e o consentimento de pai, mãe ou responsável.</li>
+        <li>Para menores de 18 anos, desligamos cookies de análise e de publicidade e qualquer publicidade personalizada ou criação de perfil, e usamos as configurações mais protetoras por padrão.</li>
+        <li>Não há caixas de recompensa (loot boxes) nem prêmios pagos aleatórios. Qualquer compra paga futura exigirá autorização do responsável.</li>
+        <li>Responsáveis podem escrever para <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a> para revisar ou excluir os dados de um menor.</li>
+      </ul>
+      <p>Hoje a idade é confirmada por declaração. Adotaremos verificação mais forte conforme a regulamentação exigir.</p>
+
+      <h2>8. Cookies</h2>
+      <table>
+        <tr><th>Categoria</th><th>Para que serve</th><th>Consentimento</th></tr>
+        <tr><td>Essenciais</td><td>Guardam no localStorage o idioma, as configurações e a sua escolha de cookies.</td><td>Não exigido</td></tr>
+        <tr><td>Análise</td><td>Google Analytics: medir uso do site e do jogo.</td><td>Somente se você aceitar</td></tr>
+        <tr><td>Publicidade</td><td>Google AdSense: exibir anúncios.</td><td>Somente se você aceitar</td></tr>
+      </table>
+      <p>Para mudar sua escolha: <a href="javascript:window.warhexCookieSettings&&window.warhexCookieSettings()" class="contact-link">abrir configurações de cookies</a>.</p>
+
+      <h2>9. Segurança</h2>
+      <p>Usamos conexões criptografadas (HTTPS/WSS) e controle de acesso. Em caso de incidente de segurança relevante, avisaremos a ANPD e os titulares como a lei exige.</p>
+
+      <h2>10. Alterações e contato</h2>
+      <p>Podemos atualizar esta política. A versão vigente fica nesta página, com a data de atualização. Dúvidas: <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a>.</p>
+    </section>
+
+    <!-- ============ ENGLISH ============ -->
+    <section id="en" lang="en">
+      <h1>Warhex.io Privacy Policy</h1>
+      <p class="updated">Last updated: 31/10/2026</p>
+
+      <h2>1. Who we are</h2>
+      <p><mark>Controller: [NAME OR COMPANY NAME] — CNPJ/CPF [TO BE FILLED]</mark></p>
+      <p>Warhex.io is a multiplayer browser game. This policy explains which personal data we process, why, for how long, and what your rights are under the Brazilian General Data Protection Law (LGPD, Law 13,709/2018). Data Protection Officer (DPO) and privacy contact: <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a>.</p>
+
+      <h2>2. Data we collect</h2>
+      <ul>
+        <li><strong>Account data:</strong> when you sign in with Discord through Supabase Auth, we receive your e-mail, display name, avatar and provider ID, plus your Discord user ID when your Discord account is linked.</li>
+        <li><strong>Game data:</strong> chosen player name, skin, scores, kills, playtime, rank, boss points and boss kills, saved bases and settings.</li>
+        <li><strong>Chat messages:</strong> what you write in the in-game chat is public to the players in the match.</li>
+        <li><strong>Technical data:</strong> IP address (used for connection limits, anti-abuse and as the key of the boss-point wallet of guests), browser/device data and server logs.</li>
+        <li><strong>Analytics and advertising cookies, only with your consent:</strong> Google Analytics (measurement) and Google AdSense (ads).</li>
+        <li><strong>Discord community:</strong> a separate platform governed by Discord's own policy. The Discord bot reads the Discord ID of linked accounts to assign global-rank roles.</li>
+      </ul>
+
+      <h2>3. Purposes and legal bases (LGPD, art. 7)</h2>
+      <ul>
+        <li><strong>Contract execution:</strong> creating your account, running the game and keeping the ranking.</li>
+        <li><strong>Legitimate interest:</strong> security, anti-cheat, abuse prevention and service improvement.</li>
+        <li><strong>Consent:</strong> analytics and advertising cookies. You can revoke it at any time.</li>
+        <li><strong>Legal obligation:</strong> keeping access logs for 6 months under the Marco Civil da Internet.</li>
+      </ul>
+      <p>We do not sell personal data.</p>
+
+      <h2>4. Who we share data with and international transfers</h2>
+      <p>We use service providers that process data on our behalf:</p>
+      <ul>
+        <li><strong>Supabase:</strong> database and authentication.</li>
+        <li><strong>DigitalOcean:</strong> hosting.</li>
+        <li><strong>Google:</strong> Analytics and AdSense.</li>
+        <li><strong>Discord:</strong> sign-in and community.</li>
+      </ul>
+      <p>These providers may process data outside Brazil. Transfers (LGPD, art. 33) take place with the contractual safeguards those providers offer.</p>
+
+      <h2>5. How long we keep data</h2>
+      <ul>
+        <li><strong>Account data:</strong> while the account exists and, if needed, up to 5 years afterwards for legal defence only.</li>
+        <li><strong>IP and access logs:</strong> 6 months.</li>
+        <li><strong>Guest wallet keyed by IP:</strong> deleted after 30 days of inactivity.</li>
+        <li><strong>Chat:</strong> not stored long-term beyond logs of up to 6 months, unless reported for moderation.</li>
+      </ul>
+
+      <h2>6. Your rights (LGPD, art. 18)</h2>
+      <p>You may request: confirmation of processing, access, correction, anonymisation or deletion, portability, information about sharing, and revocation of consent. You may also complain to the ANPD (Brazilian data protection authority).</p>
+      <p>How: write to <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a> from your account e-mail. We reply within 15 days. Deleting your account removes your account data and progress.</p>
+
+      <h2>7. Children and teenagers</h2>
+      <p>We process data of children and teenagers always in their best interest (LGPD, art. 14) and aim to follow Law 15,211/2025 (ECA Digital). This is a commitment of conduct, not a certification.</p>
+      <ul>
+        <li>The service is not intended for children under 13 and is blocked for them.</li>
+        <li>Teenagers aged 13 to 17 may play with the knowledge and consent of a parent or guardian.</li>
+        <li>For users under 18, we turn off analytics and advertising cookies and any personalised advertising or profiling, and use the most protective defaults.</li>
+        <li>There are no loot boxes or random paid rewards. Any future paid purchase will require a guardian's authorisation.</li>
+        <li>Parents and guardians can write to <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a> to review or delete a minor's data.</li>
+      </ul>
+      <p>Age is currently confirmed by declaration. We will adopt stronger verification as regulation requires.</p>
+
+      <h2>8. Cookies</h2>
+      <table>
+        <tr><th>Category</th><th>Purpose</th><th>Consent</th></tr>
+        <tr><td>Essential</td><td>Store language, settings and your cookie choice in localStorage.</td><td>Not required</td></tr>
+        <tr><td>Analytics</td><td>Google Analytics: measuring site and game usage.</td><td>Only if you accept</td></tr>
+        <tr><td>Advertising</td><td>Google AdSense: showing ads.</td><td>Only if you accept</td></tr>
+      </table>
+      <p>To change your choice: <a href="javascript:window.warhexCookieSettings&&window.warhexCookieSettings()" class="contact-link">open cookie settings</a>.</p>
+
+      <h2>9. Security</h2>
+      <p>We use encrypted connections (HTTPS/WSS) and access control. In case of a relevant security incident, we will notify the ANPD and affected individuals as the law requires.</p>
+
+      <h2>10. Changes and contact</h2>
+      <p>We may update this policy. The current version is always on this page, with its update date. Questions: <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a>.</p>
+    </section>
+
+    <!-- ============ ESPAÑOL ============ -->
+    <section id="es" lang="es">
+      <h1>Política de Privacidad de Warhex.io</h1>
+      <p class="updated">Última actualización: 31/10/2026</p>
+
+      <h2>1. Quiénes somos</h2>
+      <p><mark>Responsable: [NOMBRE O RAZÓN SOCIAL] — CNPJ/CPF [COMPLETAR]</mark></p>
+      <p>Warhex.io es un juego multijugador de navegador. Esta política explica qué datos personales tratamos, por qué, durante cuánto tiempo y cuáles son tus derechos según la Ley General de Protección de Datos de Brasil (LGPD, Ley 13.709/2018). Delegado de protección de datos (DPO) y contacto de privacidad: <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a>.</p>
+
+      <h2>2. Datos que recopilamos</h2>
+      <ul>
+        <li><strong>Datos de cuenta:</strong> al iniciar sesión con Discord mediante Supabase Auth, recibimos tu correo, nombre visible, avatar e ID del proveedor, además del ID de usuario de Discord cuando la cuenta de Discord está vinculada.</li>
+        <li><strong>Datos de juego:</strong> nombre de jugador elegido, skin, puntuaciones, bajas, tiempo de juego, rango, puntos y bajas de jefes, bases guardadas y ajustes.</li>
+        <li><strong>Mensajes de chat:</strong> lo que escribes en el chat del juego es público para los jugadores de la partida.</li>
+        <li><strong>Datos técnicos:</strong> dirección IP (usada para límites de conexión, prevención de abuso y como clave de la cartera de puntos de jefes de los invitados), datos del navegador/dispositivo y registros del servidor.</li>
+        <li><strong>Cookies de análisis y publicidad, solo con tu consentimiento:</strong> Google Analytics (medición) y Google AdSense (anuncios).</li>
+        <li><strong>Comunidad de Discord:</strong> plataforma aparte, regida por la política de Discord. El bot de Discord lee el ID de las cuentas vinculadas para asignar roles de ranking global.</li>
+      </ul>
+
+      <h2>3. Finalidades y bases legales (LGPD, art. 7)</h2>
+      <ul>
+        <li><strong>Ejecución de contrato:</strong> crear la cuenta, hacer funcionar el juego y mantener el ranking.</li>
+        <li><strong>Interés legítimo:</strong> seguridad, antitrampas, prevención de abusos y mejora del servicio.</li>
+        <li><strong>Consentimiento:</strong> cookies de análisis y publicidad. Puedes revocarlo en cualquier momento.</li>
+        <li><strong>Obligación legal:</strong> conservar los registros de acceso durante 6 meses según el Marco Civil da Internet.</li>
+      </ul>
+      <p>No vendemos datos personales.</p>
+
+      <h2>4. Con quién compartimos y transferencias internacionales</h2>
+      <p>Usamos proveedores que tratan datos en nuestro nombre:</p>
+      <ul>
+        <li><strong>Supabase:</strong> base de datos y autenticación.</li>
+        <li><strong>DigitalOcean:</strong> alojamiento.</li>
+        <li><strong>Google:</strong> Analytics y AdSense.</li>
+        <li><strong>Discord:</strong> inicio de sesión y comunidad.</li>
+      </ul>
+      <p>Estos proveedores pueden tratar datos fuera de Brasil. Las transferencias (LGPD, art. 33) se realizan con las garantías contractuales que ofrecen.</p>
+
+      <h2>5. Cuánto tiempo conservamos los datos</h2>
+      <ul>
+        <li><strong>Datos de cuenta:</strong> mientras exista la cuenta y, si es necesario, hasta 5 años después, solo para defensa legal.</li>
+        <li><strong>IP y registros de acceso:</strong> 6 meses.</li>
+        <li><strong>Cartera de invitado vinculada a la IP:</strong> se elimina tras 30 días de inactividad.</li>
+        <li><strong>Chat:</strong> no se guarda a largo plazo más allá de los registros de hasta 6 meses, salvo que se denuncie para moderación.</li>
+      </ul>
+
+      <h2>6. Tus derechos (LGPD, art. 18)</h2>
+      <p>Puedes solicitar: confirmación del tratamiento, acceso, corrección, anonimización o eliminación, portabilidad, información sobre compartición y revocación del consentimiento. También puedes reclamar ante la ANPD (autoridad brasileña de protección de datos).</p>
+      <p>Cómo: escribe a <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a> desde el correo de tu cuenta. Respondemos en un plazo de 15 días. Eliminar la cuenta borra los datos de la cuenta y el progreso.</p>
+
+      <h2>7. Niños y adolescentes</h2>
+      <p>Tratamos los datos de niños y adolescentes siempre en su mejor interés (LGPD, art. 14) y buscamos cumplir la Ley 15.211/2025 (ECA Digital). Es un compromiso de conducta, no una certificación.</p>
+      <ul>
+        <li>El servicio no está destinado a menores de 13 años y está bloqueado para ellos.</li>
+        <li>Los adolescentes de 13 a 17 años pueden jugar con el conocimiento y el consentimiento de un padre, madre o tutor.</li>
+        <li>Para menores de 18 años, desactivamos las cookies de análisis y publicidad y cualquier publicidad personalizada o elaboración de perfiles, y usamos los ajustes más protectores por defecto.</li>
+        <li>No hay cajas de botín (loot boxes) ni premios pagados aleatorios. Cualquier compra de pago futura requerirá autorización del tutor.</li>
+        <li>Los tutores pueden escribir a <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a> para revisar o eliminar los datos de un menor.</li>
+      </ul>
+      <p>Actualmente la edad se confirma por declaración. Adoptaremos una verificación más sólida cuando la regulación lo exija.</p>
+
+      <h2>8. Cookies</h2>
+      <table>
+        <tr><th>Categoría</th><th>Finalidad</th><th>Consentimiento</th></tr>
+        <tr><td>Esenciales</td><td>Guardan en localStorage el idioma, los ajustes y tu elección de cookies.</td><td>No requerido</td></tr>
+        <tr><td>Análisis</td><td>Google Analytics: medir el uso del sitio y del juego.</td><td>Solo si aceptas</td></tr>
+        <tr><td>Publicidad</td><td>Google AdSense: mostrar anuncios.</td><td>Solo si aceptas</td></tr>
+      </table>
+      <p>Para cambiar tu elección: <a href="javascript:window.warhexCookieSettings&&window.warhexCookieSettings()" class="contact-link">abrir ajustes de cookies</a>.</p>
+
+      <h2>9. Seguridad</h2>
+      <p>Usamos conexiones cifradas (HTTPS/WSS) y control de acceso. Ante un incidente de seguridad relevante, avisaremos a la ANPD y a los titulares como exige la ley.</p>
+
+      <h2>10. Cambios y contacto</h2>
+      <p>Podemos actualizar esta política. La versión vigente está siempre en esta página, con su fecha de actualización. Consultas: <a href="mailto:contact@warhex.io" class="contact-link">contact@warhex.io</a>.</p>
+    </section>
   </div>
 
 </body>

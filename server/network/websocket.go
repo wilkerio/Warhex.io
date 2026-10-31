@@ -406,6 +406,7 @@ func removePlayerByConnection(conn *websocket.Conn) {
 
 	userData, userOk := GetUserDataByConn(conn)
 
+	clanOnConnClosed(conn)
 	playerID, playerScore, kills, playtime, ok := game.RemovePlayer(conn)
 
 	if ok {

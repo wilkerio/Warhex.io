@@ -85,6 +85,13 @@ const (
 	MessageTypeHeartbeat                   byte = 69
 	MessageTypeClientSpendBossPoint        byte = 70 // Spend 1 boss point (Load Base), no payload
 	MessageTypePlayerBossTag               byte = 71 // PlayerID: 1 byte, BossKills: 2 bytes, SlayerSeconds: 2 bytes
+	MessageTypeClientClan                  byte = 72 // JSON action: create/join/leave/accept/reject/kick/list/chat
+	MessageTypeClanState                   byte = 73 // JSON: own clan + list of clans
+	MessageTypeClanChat                    byte = 74 // JSON: {id, t}
+	MessageTypeClanTag                     byte = 75 // JSON: {id, tag}
+	MessageTypePlayerLevel                 byte = 76 // PlayerID: 1 byte, Level: 1 byte (server -> client); client -> server: JSON {lv}
+	MessageTypeClientAchievements          byte = 77 // JSON {done: [ids]}
+	MessageTypeClientSetRally              byte = 78 // BarracksID: 1 byte, Set: 1 byte (1 set / 0 clear), X: int16, Y: int16
 	MessageTypeServerVersion               byte = 98
 	MessageTypeRebootAlertMessage          byte = 99
 	MessageTypeError                       byte = 100 // Error message type (ErrorCode: 1 byte)

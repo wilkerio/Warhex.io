@@ -1,4 +1,5 @@
 //? Game Leaderboard 
+import Player from "../entities/Player.js";
 // Menu Leaderboard is handled in UIManager
 export default class Leaderboard {
     constructor(core) {
@@ -173,7 +174,8 @@ export default class Leaderboard {
 
             const nameSpan = document.createElement('span');
             nameSpan.classList.add('name');
-            nameSpan.textContent = player.name;
+            const clanTag = Player.clanTags.get(player.id);
+            nameSpan.textContent = clanTag ? `[${clanTag}] ${player.name}` : player.name;
             if (this.core?.networkManager?.isOwnerDisplayName?.(player.name)) {
                 playerContainer.classList.add("owner-entry");
                 nameSpan.classList.add("owner-name");

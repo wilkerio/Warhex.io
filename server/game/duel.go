@@ -238,6 +238,11 @@ func CanPlayersInteract(a *Player, b *Player) bool {
 		return false
 	}
 
+	// Clanmates are allies.
+	if clan := a.ClanID.Load(); clan != 0 && clan == b.ClanID.Load() {
+		return false
+	}
+
 	return true
 }
 

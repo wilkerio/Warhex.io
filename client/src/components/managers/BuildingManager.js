@@ -150,6 +150,7 @@ export class BuildingManager {
 
         this.core.inputManager.registerSelectionCircleOnRemoveHandler((selectionCircle) => {
             if (this.core.unitManager.hasSelectedUnits()) return;
+            if (this.rallyPickId != null) return;
 
             const firstBuilding = this.selectedBuildings[0];
             if (firstBuilding && firstBuilding.selectionState === SelectionState.HIGHLIGHT) {
@@ -421,7 +422,7 @@ export class BuildingManager {
     selectBuildings (selectionCircle) {
         // During relocation mode, ignore selection-circle flow completely.
         // Relocation is handled only by direct left-click + confirmation.
-        if (this.relocateBaseMode) {
+        if (this.relocateBaseMode || this.rallyPickId != null) {
             return;
         }
 
@@ -1143,8 +1144,56 @@ export class BuildingManager {
         this.core.toolbar?.setActiveBuildingType?.(null);
     }
 
+    startRallyMode (building) {
+        this.rallyPickId = building.id;
+        const ui = this.core.uiManager;
+        ui.addChatMessage("System", ui.t("rally.hint"), "#35e6ff");
+        if (!this._rallyKeyHandler) {
+            this._rallyKeyHandler = (event) => {
+                if (event.key === "Escape" && this.rallyPickId != null) {
+                    event.stopPropagation();
+                    this.cancelRallyMode(true);
+                }
+            };
+            document.addEventListener("keydown", this._rallyKeyHandler, true);
+        }
+    }
+
+    cancelRallyMode (notify = false) {
+        if (this.rallyPickId == null) return;
+        this.rallyPickId = null;
+        if (this._rallyKeyHandler) {
+            document.removeEventListener("keydown", this._rallyKeyHandler, true);
+            this._rallyKeyHandler = null;
+        }
+        const tab = document.querySelector(".tab[data-type='barracks-rally']");
+        if (tab) tab.classList.remove("selected");
+        if (notify) this.core.uiManager.addChatMessage("System", this.core.uiManager.t("rally.cancelled"), "#ffcc66");
+    }
+
+    clearRally (building) {
+        this.core.gameManager.player?.rallies?.delete(building.id);
+        this.core.networkManager.sendSetRally(building.id, false);
+        this.core.uiManager.addChatMessage("System", this.core.uiManager.t("rally.cleared"), "#35e6ff");
+    }
+
     // Handle clicks on buildings
     handleLeftClick (mousePosition) {
+        if (this.rallyPickId != null) {
+            const id = this.rallyPickId;
+            const pos = { x: Math.round(mousePosition.x), y: Math.round(mousePosition.y) };
+            this.core.gameManager.player?.rallies?.set(id, pos);
+            this.core.networkManager.sendSetRally(id, true, pos);
+            this.cancelRallyMode(false);
+            const tab = document.querySelector(".tab[data-type='barracks-rally']");
+            if (tab) {
+                tab.classList.add("selected");
+                if (tab.firstElementChild) tab.firstElementChild.textContent = this.core.uiManager.t("rally.clear");
+            }
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("rally.done"), "#35e6ff");
+            return;
+        }
+
         if (this.relocateBaseMode) {
             const clickedEmptyBaseSlot = this.getClickedRelocationSlot(mousePosition);
             if (clickedEmptyBaseSlot) {
@@ -1164,7 +1213,7 @@ export class BuildingManager {
                         if (currentPower < relocateCost) {
                             this.core.uiManager.addChatMessage(
                                 "System",
-                                "Not enough power to relocate base.",
+                                "Not enough aura to relocate base.",
                                 "#ffcc66"
                             );
                             return;
@@ -1185,6 +1234,10 @@ export class BuildingManager {
     }
 
     handleRightClick (mousePosition) { // Called on rightClick -> contextMenu
+        if (this.rallyPickId != null) {
+            this.cancelRallyMode(true);
+            return;
+        }
         if (this.relocateBaseMode) {
             this.relocateBaseMode = false;
             this.core.uiManager.hideRelocateBasePrompt();
@@ -1665,7 +1718,7 @@ export class BuildingManager {
         const plural = candidates.length > 1 ? "buildings" : "building";
         this.core.uiManager.addChatMessage(
             "System",
-            `${label}: sold ${candidates.length} ${plural} (+${totalRefund} Power).`,
+            `${label}: sold ${candidates.length} ${plural} (+${totalRefund} Aura).`,
             "#60c1ff"
         );
         this.core.uiManager._updateCost?.();
@@ -1716,7 +1769,7 @@ export class BuildingManager {
         const plural = candidates.length > 1 ? "buildings" : "building";
         this.core.uiManager.addChatMessage(
             "System",
-            `${label}: sold ${candidates.length} ${plural} (+${totalRefund} Power).`,
+            `${label}: sold ${candidates.length} ${plural} (+${totalRefund} Aura).`,
             "#60c1ff"
         );
         this.core.uiManager._updateCost?.();
@@ -3221,7 +3274,7 @@ export class BuildingManager {
         }
 
         const skippedSuffix = skippedSlots > 0
-            ? ` (${skippedSlots} skipped${starved ? ", ran out of power" : ""})`
+            ? ` (${skippedSlots} skipped${starved ? ", ran out of aura" : ""})`
             : "";
         finish(this.core.uiManager.t("bm.extSummary", { summary: this.getExternalAtkSummaryText(placedByType), skipped: skippedSuffix }));
 
@@ -3335,7 +3388,7 @@ export class BuildingManager {
         }
 
         const stoppedByPower = this.core.gameManager.resources.power.current < cost;
-        const suffix = stoppedByPower ? " (not enough power)." : ".";
+        const suffix = stoppedByPower ? " (not enough aura)." : ".";
         finishAutogens(this.core.uiManager.t("bm.autogensPlaced", { count: placed, suffix }));
 
         return 0;

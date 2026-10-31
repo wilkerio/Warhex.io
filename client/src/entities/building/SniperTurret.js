@@ -105,7 +105,7 @@ export default class SniperTurret extends Building {
         context.lineWidth = 2;
         context.stroke();
         context.globalAlpha = 1;
-        context.strokeStyle = this._tone("#60EAFF", 0.7);
+        context.strokeStyle = this._accent(0.7);
         context.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
             const a = (Math.PI / 2) * i + Math.PI / 4;

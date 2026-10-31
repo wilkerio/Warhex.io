@@ -106,6 +106,14 @@ func handleMessage(conn *websocket.Conn, message []byte) {
 		handleToggleUnitSpawning(conn, payload)
 	case MessageTypeClientBuyCommander:
 		handleBuyCommander(conn, payload)
+	case MessageTypeClientClan:
+		handleClientClan(conn, payload)
+	case MessageTypePlayerLevel:
+		handleClientLevel(conn, payload)
+	case MessageTypeClientSetRally:
+		handleClientSetRally(conn, payload)
+	case MessageTypeClientAchievements:
+		handleClientAchievements(conn, payload)
 	case MessageTypeClientSpendBossPoint:
 		handleSpendBossPoint(conn, payload)
 	case MessageTypeClientBuyRepair:
@@ -347,10 +355,13 @@ func handleJoinMessage(conn *websocket.Conn, payload []byte) {
 	sendActiveX1RoundScores(player)
 	broadcastPlayerJoined(player)
 	sendAllBossTags(player)
+	clanOnPlayerJoined(player)
+	sendAllLevels(player)
 	claimBossWallet(player, bossWalletKey(userData))
 	sendResourceUpdate(player)
 	if progressUserID != "" {
 		applyBossProgressAsync(player, progressUserID)
+		loadAccountLevelAsync(player, progressUserID)
 	}
 
 	changes, changed := game.State.Leaderboard.Update(game.State.Players)
@@ -1496,6 +1507,7 @@ func handleClientNewChatMessage(conn *websocket.Conn, payload []byte) {
 	if len(messageRunes) > maxChatMessageRunes {
 		messageText = string(messageRunes[:maxChatMessageRunes])
 	}
+	messageText = filterChatText(messageText)
 	message := []byte(messageText)
 
 	game.TriggerChatMessageEvent(player.ID, message)

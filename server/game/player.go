@@ -51,8 +51,11 @@ type Player struct {
 	BossSlayerUntil time.Time
 	BossKills       uint16 // times the world boss was slain: the permanent tag
 	// Set on a boss player: how many shield generators stand, the core damage divisor and the prize
+	ClanID          atomic.Uint32 // 0 = no clan; clanmates never damage each other
+	AccountLevel    atomic.Uint32 // 0 = unknown; account level shown on the core
 	BossShieldAlive atomic.Int32
 	BossShieldDiv   int32
+	bossShieldRem   atomic.Int32 // damage the shield absorbed but has not turned into whole core damage yet
 	BossReward      uint8
 
 	// Server-side limit for defend/remount placements (they skip the anti-script check)

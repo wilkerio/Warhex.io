@@ -1,4 +1,7 @@
 const { startRankRoleSync } = require("./rankRoles");
+const { startYouTubeNotify } = require("./youtubeNotify");
+const notifyRoles = require("./notifyRoles");
+const { startBumpReminder } = require("./bumpReminder");
 const { Client, GatewayIntentBits, Events, Partials } = require("discord.js");
 const { config } = require("./config");
 const { commandMap, novidade } = require("./commands");
@@ -37,9 +40,22 @@ client.once(Events.ClientReady, (readyClient) => {
   }
   createDashboardServer(readyClient);
   startRankRoleSync(readyClient, process.env.BOT_RANK_ROLES);
+  startYouTubeNotify(readyClient);
+  startBumpReminder(readyClient);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isButton()) {
+    try {
+      await notifyRoles.handleButton(interaction);
+    } catch (error) {
+      console.error("Role button failed:", error);
+      const msg = "Não consegui mudar o cargo · Could not change the role.";
+      if (interaction.deferred || interaction.replied) await interaction.editReply(msg).catch(() => {});
+      else await interaction.reply({ content: msg, ephemeral: true }).catch(() => {});
+    }
+    return;
+  }
   if (interaction.isModalSubmit()) {
     try {
       await novidade.handleModal(interaction);

@@ -20,3 +20,11 @@ create table if not exists public.boss_wallet (
 );
 
 alter table public.boss_wallet enable row level security;
+
+-- Achievements unlocked by each account (written by the game server, read by the Discord /perfil command).
+create table if not exists public.user_achievements (
+  progress_user_id text primary key,
+  done jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.user_achievements enable row level security;

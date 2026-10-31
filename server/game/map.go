@@ -3,6 +3,8 @@ package game
 import (
 	"math"
 	"math/rand"
+	"os"
+	"strings"
 )
 
 func generateHexagon(center PositionInt, size float64) []PositionInt {
@@ -172,9 +174,23 @@ func generateRocks(centers []PositionInt, neutralBases []PositionInt, radius flo
 	return rocks
 }
 
+// neutralBasesEnabled lets the neutral base be switched off with NEUTRAL_BASES=off (on by default).
+func neutralBasesEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEUTRAL_BASES"))) {
+	case "0", "off", "false", "no":
+		return false
+	default:
+		return true
+	}
+}
+
 func generateRectangularGameMap() (playerPositions, neutralPositions []PositionInt) {
-	// Pre-generated player positions are no longer needed with dynamic map size.
-	return nil, nil
+	// Player positions are dynamic (map grows with the player count). One neutral base waits
+	// at the centre of the map; players spawn around it (spawn code avoids neutral bases).
+	if neutralBasesEnabled() {
+		neutralPositions = append(neutralPositions, PositionInt{X: 0, Y: 0})
+	}
+	return nil, neutralPositions
 }
 
 func AddDynamicBushesForPlayerCount(playerCount int) {

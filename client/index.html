@@ -194,13 +194,8 @@
             window.__WARHEX_DISABLE_EXTERNAL_ADS__ = isCrazyGamesEnvironment || isLocalHost;
         })();
     </script>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LSJ1RTH753"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag () { dataLayer.push(arguments); }
-        gtag('js', new Date());
-        gtag('config', 'G-LSJ1RTH753');
-    </script>
+    <!-- Google Analytics now loads from consent.js, only after an adult visitor accepts -->
+    <script src="/consent.js" defer></script>
     <script type="application/ld+json">
         {
             "@context": "https://schema.org",
@@ -326,9 +321,9 @@
         <div class="dialog" id="signup-dialog">
             <div class="menu-card">
                 <h2>Create Account</h2>
-                <p>Join Warhex.io and unlock exclusive features!</p>
+                <p>Create your account with Discord and unlock exclusive features!</p>
                 <hr />
-                <div class="signup-form">
+                <div class="signup-form" hidden style="display:none">
                     <input type="email" id="signup-email" placeholder="Email" required>
                     <input type="text" id="signup-nickname" placeholder="Nickname" maxlength="20" required>
                     <input type="password" id="signup-password" placeholder="Password" required>
@@ -338,7 +333,7 @@
                 </div>
                 <hr />
                 <div class="actions">
-                    <button id="signup-submit">Create Account</button>
+                    <button id="signup-submit" hidden style="display:none">Create Account</button>
                     <button id="signup-cancel">Cancel</button>
                 </div>
             </div>
@@ -347,9 +342,9 @@
         <div class="dialog" id="signin-dialog">
             <div class="menu-card">
                 <h2>Login</h2>
-                <p>Enter your credentials to access your account.</p>
+                <p>Sign in with your Discord account.</p>
                 <hr />
-                <div class="signin-form">
+                <div class="signin-form" hidden style="display:none">
                     <input type="email" id="signin-email" placeholder="Email" required>
                     <input type="password" id="signin-password" placeholder="Password" required>
                 </div>
@@ -358,7 +353,7 @@
                 </div>
                 <hr />
                 <div class="actions">
-                    <button id="signin-submit">Login</button>
+                    <button id="signin-submit" hidden style="display:none">Login</button>
                     <button id="signin-cancel">Cancel</button>
                 </div>
             </div>

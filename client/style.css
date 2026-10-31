@@ -8776,7 +8776,7 @@ body > div[style*="z-index: 25050"] {
 
 
 /* World bosses panel */
-#boss-panel { position: fixed; left: 12px; top: 170px; z-index: 20; min-width: 190px; padding: 8px 10px; border-radius: 12px; background: rgba(13, 6, 32, 0.78); border: 1px solid rgba(143, 107, 255, 0.4); backdrop-filter: blur(6px); color: #e9e1ff; font: 700 12px 'Ubuntu', sans-serif; pointer-events: none; }
+#boss-panel { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 14px; padding: 5px 12px; border-radius: 999px; background: rgba(13, 6, 32, 0.78); border: 1px solid rgba(143, 107, 255, 0.4); backdrop-filter: blur(6px); color: #e9e1ff; font: 700 12px 'Ubuntu', sans-serif; pointer-events: none; }
 #boss-panel .boss-panel-title { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; margin-bottom: 4px; }
 #boss-panel .boss-panel-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 #boss-panel .boss-panel-row span { flex: 1; font-weight: 900; }
@@ -8804,3 +8804,63 @@ body > div[style*="z-index: 25050"] {
 }
 #menu-dialog #menu-dialog-button:hover { filter: brightness(1.12); transform: translateY(-1px); }
 #menu-dialog #menu-dialog-button:active { transform: translateY(1px); }
+
+/* Boss panel: slim strip at the top centre so it never covers the build panel */
+#boss-panel .boss-panel-title { display: none; }
+#boss-panel .boss-panel-row { gap: 6px; padding: 0; white-space: nowrap; }
+#boss-panel .boss-panel-row span { flex: none; }
+#boss-panel .boss-panel-row b { font-size: 9px; }
+@media (max-width: 700px) { #boss-panel { gap: 8px; padding: 4px 8px; font-size: 10px; } #boss-panel .boss-panel-row em { display: none; } }
+
+/* Boss panel: sits below the Menu button and fades out between appearances */
+#boss-panel { top: 46px; transition: opacity 0.5s ease; }
+#boss-panel.boss-panel-off { opacity: 0; }
+
+/* First-steps card (new players) */
+#starter-goals { position: fixed; left: 12px; bottom: 150px; z-index: 19; width: 232px; padding: 10px 12px; border-radius: 14px; background: rgba(13, 6, 32, 0.86); border: 1px solid rgba(96, 234, 255, 0.45); backdrop-filter: blur(6px); color: #e9e1ff; font: 700 12px 'Ubuntu', sans-serif; box-shadow: 0 0 18px rgba(96, 234, 255, 0.18); }
+#starter-goals .starter-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #60eaff; }
+#starter-goals .starter-close { border: 0; background: transparent; color: #b9a8ff; font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
+#starter-goals .starter-close:hover { color: #fff; }
+#starter-goals .starter-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+#starter-goals .starter-check { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(143, 107, 255, 0.8); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #0d0620; flex: none; }
+#starter-goals .starter-row.is-done .starter-check { background: #7dffb0; border-color: #7dffb0; }
+#starter-goals .starter-row.is-done .starter-text { opacity: 0.55; text-decoration: line-through; }
+#starter-goals .starter-text { flex: 1; }
+#starter-goals .starter-progress { opacity: 0.7; font-size: 11px; }
+#starter-goals .starter-hint { margin-top: 6px; font-size: 10px; opacity: 0.65; }
+@media (max-width: 700px) { #starter-goals { width: 190px; bottom: 130px; } }
+
+/* Achievements inside the missions panel */
+#daily-missions-panel .ach-head { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(143, 107, 255, 0.3); color: #60eaff; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+#daily-missions-panel { max-height: min(70vh, 520px); overflow-y: auto; }
+
+/* Clan panel */
+#clan-button { position: fixed; left: 12px; top: 32%; z-index: 18; height: 26px; padding: 0 10px; border-radius: 12px; background: rgba(13, 6, 32, 0.86); border: 1px solid rgba(96, 234, 255, 0.5); color: #60eaff; font: 700 11px 'Ubuntu', sans-serif; cursor: pointer; }
+#clan-button[hidden] { display: none; }
+#clan-button.flash { animation: clanFlash 0.7s ease-in-out infinite alternate; }
+@keyframes clanFlash { from { box-shadow: 0 0 0 rgba(96,234,255,0); } to { box-shadow: 0 0 12px rgba(96,234,255,0.95); background: rgba(96,234,255,0.3); } }
+#clan-panel { position: fixed; left: 12px; top: calc(32% + 34px); z-index: 18; width: 250px; max-height: max(140px, calc(100vh - 32% - 34px - 350px)); overflow-y: auto; padding: 10px 12px; border-radius: 14px; background: rgba(13, 6, 32, 0.9); border: 1px solid rgba(96, 234, 255, 0.45); backdrop-filter: blur(6px); color: #e9e1ff; font: 700 12px 'Ubuntu', sans-serif; box-shadow: 0 0 18px rgba(96, 234, 255, 0.18); }
+#clan-panel[hidden] { display: none; }
+#clan-panel .clan-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+#clan-panel .clan-title { color: #60eaff; letter-spacing: 0.08em; text-transform: uppercase; }
+#clan-panel .clan-sub { font-size: 10px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.1em; margin: 8px 0 3px; }
+#clan-panel .clan-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+#clan-panel .clan-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clan-panel .clan-count { opacity: 0.7; font-size: 11px; }
+#clan-panel .clan-empty { opacity: 0.7; padding: 6px 0; }
+#clan-panel .clan-btn { background: rgba(96, 234, 255, 0.14); color: #60eaff; border: 1px solid rgba(96, 234, 255, 0.5); border-radius: 8px; padding: 3px 8px; font: 700 11px 'Ubuntu', sans-serif; cursor: pointer; }
+#clan-panel .clan-btn:disabled { opacity: 0.4; cursor: default; }
+#clan-panel .clan-btn.ok { color: #7cfc9a; border-color: rgba(124, 252, 154, 0.5); background: rgba(124, 252, 154, 0.12); }
+#clan-panel .clan-btn.bad { color: #ff8da1; border-color: rgba(255, 141, 161, 0.5); background: rgba(255, 141, 161, 0.1); }
+#clan-panel .clan-leave { width: 100%; margin-top: 8px; }
+#clan-panel .clan-create { display: flex; gap: 6px; margin-top: 8px; }
+#clan-panel .clan-create input { flex: 1; min-width: 0; background: rgba(255,255,255,0.08); border: 1px solid rgba(143, 107, 255, 0.5); border-radius: 8px; color: #fff; padding: 4px 8px; font: 700 12px 'Ubuntu', sans-serif; }
+#clan-panel .clan-msg { color: #ffcc66; margin-top: 4px; min-height: 14px; }
+
+/* Clan button: red badge with the number of people waiting to join */
+#clan-button { display: inline-flex; align-items: center; gap: 6px; }
+#clan-button .clan-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ff5c6c; color: #fff; font: 900 10px/16px 'Ubuntu', sans-serif; text-align: center; box-shadow: 0 0 8px rgba(255, 92, 108, 0.8); }
+#clan-button.has-requests { border-color: #ff8da1; animation: clanFlash 1s ease-in-out infinite alternate; }
+
+/* Barracks rally point tab */
+#upgrade-container .tab.rally-tab.selected { border-color: #35e6ff; color: #35e6ff; }
