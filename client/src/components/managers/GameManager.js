@@ -19,6 +19,10 @@ class GameManager {
             max: 4
         }
         this.resources = {
+            repairPoints: 0,
+            relocateCount: 0,
+            bossPoints: 0,
+            bossSlayerUntil: 0,
             power: {
                 current: 6000,
                 max: 6000,

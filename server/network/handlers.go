@@ -106,6 +106,8 @@ func handleMessage(conn *websocket.Conn, message []byte) {
 		handleToggleUnitSpawning(conn, payload)
 	case MessageTypeClientBuyCommander:
 		handleBuyCommander(conn, payload)
+	case MessageTypeClientSpendBossPoint:
+		handleSpendBossPoint(conn, payload)
 	case MessageTypeClientBuyRepair:
 		handleBuyRepair(conn, payload)
 	case MessageTypeClientBuyRelocateBase:
@@ -344,6 +346,10 @@ func handleJoinMessage(conn *websocket.Conn, payload []byte) {
 	sendActiveDuelArenas(player)
 	sendActiveX1RoundScores(player)
 	broadcastPlayerJoined(player)
+	sendAllBossTags(player)
+	if progressUserID != "" {
+		applyBossProgressAsync(player, progressUserID)
+	}
 
 	changes, changed := game.State.Leaderboard.Update(game.State.Players)
 	sendInitialLeaderboardUpdate(player)
@@ -454,7 +460,8 @@ func collectAndSendTrapperBullets(player *game.Player) {
 }
 
 func handlePlacedBuildingMessage(conn *websocket.Conn, payload []byte) {
-	if len(payload) != 9 {
+	// 9 bytes = type + position; an optional 10th byte (1) marks a defend/remount placement
+	if len(payload) != 9 && len(payload) != 10 {
 		log.Println("Invalid payload length for placed building message")
 		return
 	}
@@ -466,8 +473,15 @@ func handlePlacedBuildingMessage(conn *websocket.Conn, payload []byte) {
 
 	rawBuildingType := payload[0]
 	isDefenseAction := (rawBuildingType & 0x80) != 0
+	isRateLimitedDefense := isDefenseAction && len(payload) == 10 && payload[9] == 1
 	placementRotationStep := uint8((rawBuildingType >> 4) & 0x07)
 	buildingType := game.BuildingType(rawBuildingType & 0x0F)
+
+	// Defend/remount skip the anti-script check, so they get their own server-side rate limit.
+	if isRateLimitedDefense && !player.AllowDefenseAction() {
+		SendBuildingPlacementFailed(player, game.BuildingType(rawBuildingType&0x0F), BuildingPlacementFailGeneric, 0)
+		return
+	}
 
 	// Keep anti-script for normal gameplay, but skip it for explicit defend/remount placements.
 	if !isDefenseAction && !player.CanPerformBuildingAction() {
@@ -601,6 +615,10 @@ func handlePlacedBuildingMessage(conn *websocket.Conn, payload []byte) {
 		log.Println("Costs not found for building:", buildingType)
 		SendBuildingPlacementFailed(player, buildingType, BuildingPlacementFailGeneric, 0)
 		return
+	}
+	// Defend/remount rebuilds are convenient, so they cost 25% more
+	if isRateLimitedDefense {
+		costs += costs / game.DefenseExtraCostDivisor
 	}
 	ok = player.SpendPower(costs)
 	if !ok {
@@ -1225,6 +1243,19 @@ func handleBuyCommander(conn *websocket.Conn, payload []byte) {
 	broadcastUnitSpawn(player.Base.Owner, 255, unit) //! 255 to signal its a commander that is spawned
 }
 
+func handleSpendBossPoint(conn *websocket.Conn, payload []byte) {
+	if len(payload) != 0 {
+		return
+	}
+	player, ok := game.GetPlayerByConn(conn)
+	if !ok {
+		return
+	}
+	if player.SpendBossPoint() {
+		sendResourceUpdate(player)
+	}
+}
+
 func handleBuyRepair(conn *websocket.Conn, payload []byte) {
 	if len(payload) > 0 {
 		log.Println("Invalid payload length for buying repair")
@@ -1236,15 +1267,14 @@ func handleBuyRepair(conn *websocket.Conn, payload []byte) {
 		return
 	}
 
-	costs := uint16(6000)
-	ok = player.SpendPower(costs)
-	if !ok {
-		log.Println("Could not subtract costs for:", game.COMMANDER)
+	if !player.SpendRepairPoints(game.RepairCostPoints) {
+		log.Println("Not enough repair points")
 		return
 	}
 
 	player.Base.Repair()
 	broadcastBaseHealthUpdate(player.Base)
+	sendResourceUpdate(player)
 }
 
 func handleBuyRelocateBase(conn *websocket.Conn, payload []byte) {
@@ -1277,7 +1307,14 @@ func handleBuyRelocateBase(conn *websocket.Conn, payload []byte) {
 		return
 	}
 
-	cost := uint16(game.RELOCATE_BASE_COST)
+	// No escaping a kill: the base cannot relocate right after taking damage.
+	const relocateDamageLockout = 10 * time.Second
+	if player.WasBaseDamagedWithin(relocateDamageLockout) {
+		sendRelocateCooldownError(conn, uint16(relocateDamageLockout/time.Second))
+		return
+	}
+
+	cost := player.RelocateCost()
 	ok = player.SpendPower(cost)
 	if !ok {
 		log.Println("Could not subtract costs for base relocation")

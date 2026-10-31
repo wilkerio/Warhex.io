@@ -1420,6 +1420,7 @@ export default class NetworkManager {
                 this.handleDiscordOnboardingNotice();
             }],
             [MessageTypes.RESOURCE_UPDATE, () => this.handleResourceUpdate(payload)],
+            [MessageTypes.PLAYER_BOSS_TAG, () => this.handleBossTag(payload)],
             [MessageTypes.UNITS_POSITION_UPDATE, () => this.handleUnitsPositionUpdate(payload)],
             [MessageTypes.UNITS_ROTATION_UPDATE, () => this.handleUnitsRotationUpdate(payload)],
             [MessageTypes.REMOVE_UNIT, () => this.handleRemoveUnit(payload)],
@@ -1796,9 +1797,22 @@ export default class NetworkManager {
         );
     }
 
+    // Boss Slayer tag of a player: kill count (permanent) and the buff end time (glow while active)
+    handleBossTag (payload) {
+        const { playerID, kills, slayerSeconds } = payload;
+        Player.bossTags.set(playerID, {
+            kills,
+            slayerUntil: slayerSeconds > 0 ? Date.now() + slayerSeconds * 1000 : 0
+        });
+    }
+
     handleResourceUpdate (payload) {
-        const { power, generatingPower } = payload;
+        const { power, generatingPower, repairPoints, relocateCount, bossPoints, bossSlayerSeconds } = payload;
         const resources = this.core.gameManager.resources;
+        resources.repairPoints = repairPoints || 0;
+        resources.relocateCount = relocateCount || 0;
+        resources.bossPoints = bossPoints || 0;
+        resources.bossSlayerUntil = bossSlayerSeconds > 0 ? Date.now() + bossSlayerSeconds * 1000 : 0;
         resources.power.current = power;
         resources.power.generationRate = generatingPower;
         this.core.uiManager.updateResources();
@@ -1994,6 +2008,7 @@ export default class NetworkManager {
 
     handlePlayerLeft (payload) {
         const { playerID } = payload;
+        Player.bossTags.delete(playerID); // ids are reused, so a new player must not inherit the tag
         if (Number(this.pendingX1CountdownTargetID || 0) === Number(playerID || 0)) {
             this.clearPendingX1CountdownTimeout();
             this.pendingX1CountdownTargetID = 0;
@@ -2965,12 +2980,13 @@ export default class NetworkManager {
         return true;
     }
 
-    placeBuilding (buildingType, position, isDefenseAction = false, placementRotationStep = 0) {
+    placeBuilding (buildingType, position, isDefenseAction = false, placementRotationStep = 0, rateLimitedDefense = false) {
         const message = Message.createPlaceBuildingMessage(
             buildingType,
             position,
             isDefenseAction,
-            placementRotationStep
+            placementRotationStep,
+            rateLimitedDefense
         );
         this.sendMessage(message);
     }
@@ -3208,6 +3224,10 @@ export default class NetworkManager {
     sendBuyCommander () {
         const message = Message.createBuyCommanderMessage();
         this.sendMessage(message);
+    }
+
+    sendSpendBossPoint () {
+        this.sendMessage(Message.createSpendBossPointMessage());
     }
 
     sendBuyRepair () {

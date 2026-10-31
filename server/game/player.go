@@ -4,6 +4,7 @@ import (
 	"log"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -38,6 +39,22 @@ type Player struct {
 	// Statistics
 	StartTime time.Time // For playtime
 	Kills     uint32
+	// Spent on Repair; earned by kills and by surviving, separate from rank Score
+	RepairPoints uint16
+	// Boss points: earned by killing the world boss, 1 is spent per Load Base
+	BossPoints uint8
+	IsBoss     bool
+	// Boss Slayer: temporary +20% power generation after killing the boss
+	BossSlayerUntil time.Time
+	BossKills       uint16 // times the world boss was slain: the permanent tag
+	// Set on a boss player: how many shield generators stand, the core damage divisor and the prize
+	BossShieldAlive atomic.Int32
+	BossShieldDiv   int32
+	BossReward      uint8
+
+	// Server-side limit for defend/remount placements (they skip the anti-script check)
+	defenseTokens   float64
+	defenseTokensAt time.Time
 	/* XP is calculated based on the score at the end of the run */
 
 	// Game State
@@ -186,6 +203,11 @@ func (p *Player) GetEffectiveGeneratingPower() uint16 {
 	assistEnabled := p.CommanderAssistEnabled
 	hasCommander := p.HasCommander
 	p.RUnlock()
+
+	// Boss Slayer buff: +20% generation, stacks with Commander Assist below
+	if p.BossSlayerSeconds() > 0 {
+		baseGenerating = uint16(math.Min(65535, float64(baseGenerating)*1.2+0.999))
+	}
 
 	if !assistEnabled || !hasCommander {
 		return baseGenerating
@@ -346,6 +368,26 @@ func (p *Player) RecordRelocation(now time.Time) {
 	p.NextRelocateAllowedAt = now.Add(cooldown)
 }
 
+// RelocateCost grows with every relocation: 4000, 5000, 6000... up to 8 steps (12000).
+func (p *Player) RelocateCost() uint16 {
+	p.RLock()
+	count := p.RelocateCount
+	p.RUnlock()
+	if count > 8 {
+		count = 8
+	}
+	return uint16(RELOCATE_BASE_COST) + uint16(count)*1000
+}
+
+func (p *Player) GetRelocateCount() uint8 {
+	p.RLock()
+	defer p.RUnlock()
+	if p.RelocateCount > 255 {
+		return 255
+	}
+	return uint8(p.RelocateCount)
+}
+
 func (p *Player) RecordBaseDamage(now time.Time) {
 	p.Lock()
 	defer p.Unlock()
@@ -392,6 +434,152 @@ func (p *Player) IncrementScore(value uint32) {
 
 func (p *Player) IncrementScoreAllowDuel(value uint32) {
 	p.incrementScore(value, true)
+}
+
+const (
+	DefenseTokensMax    = 36.0 // burst a player can place at once
+	DefenseTokensPerSec = 4.5  // sustained rate afterwards
+	// Defend/remount rebuilds cost this much more than a normal placement (25%)
+	DefenseExtraCostDivisor uint16 = 4
+)
+
+// AllowDefenseAction spends one token for a defend/remount placement. Refills over time.
+func (p *Player) AllowDefenseAction() bool {
+	if p.IsOwnerGodMode() {
+		return true
+	}
+	p.Lock()
+	defer p.Unlock()
+	now := time.Now()
+	if p.defenseTokensAt.IsZero() {
+		p.defenseTokens = DefenseTokensMax
+	} else {
+		p.defenseTokens += now.Sub(p.defenseTokensAt).Seconds() * DefenseTokensPerSec
+		if p.defenseTokens > DefenseTokensMax {
+			p.defenseTokens = DefenseTokensMax
+		}
+	}
+	p.defenseTokensAt = now
+	if p.defenseTokens < 1 {
+		return false
+	}
+	p.defenseTokens--
+	return true
+}
+
+const (
+	// 1 point = 1 kill: a repair costs 5 kills, and up to 3 repairs can be banked
+	RepairCostPoints    uint16 = 5
+	RepairPointsMax     uint16 = 15
+	RepairPointsPerKill uint16 = 1
+)
+
+func (p *Player) AwardRepairPoints(value uint16) {
+	p.Lock()
+	defer p.Unlock()
+	total := uint32(p.RepairPoints) + uint32(value)
+	if total > uint32(RepairPointsMax) {
+		total = uint32(RepairPointsMax)
+	}
+	p.RepairPoints = uint16(total)
+}
+
+func (p *Player) SpendRepairPoints(cost uint16) bool {
+	p.Lock()
+	defer p.Unlock()
+	if p.RepairPoints < cost {
+		return false
+	}
+	p.RepairPoints -= cost
+	return true
+}
+
+const BossSlayerDuration = 10 * time.Minute
+
+func (p *Player) AddBossKill() uint16 {
+	p.Lock()
+	defer p.Unlock()
+	if p.BossKills < 65535 {
+		p.BossKills++
+	}
+	return p.BossKills
+}
+
+func (p *Player) GetBossKills() uint16 {
+	p.RLock()
+	defer p.RUnlock()
+	return p.BossKills
+}
+
+func (p *Player) GetBossSlayerUntil() time.Time {
+	p.RLock()
+	defer p.RUnlock()
+	return p.BossSlayerUntil
+}
+
+// SetBossProgress applies saved progress: it only ever raises the kill count and extends the buff.
+func (p *Player) SetBossProgress(kills uint16, slayerUntil time.Time) {
+	p.Lock()
+	defer p.Unlock()
+	if kills > p.BossKills {
+		p.BossKills = kills
+	}
+	if slayerUntil.After(p.BossSlayerUntil) {
+		p.BossSlayerUntil = slayerUntil
+	}
+}
+
+func (p *Player) SetBossSlayer() {
+	p.Lock()
+	p.BossSlayerUntil = time.Now().Add(BossSlayerDuration)
+	p.Unlock()
+}
+
+// BossSlayerSeconds is how long the Boss Slayer buff has left (0 when it is not active).
+func (p *Player) BossSlayerSeconds() uint16 {
+	p.RLock()
+	until := p.BossSlayerUntil
+	p.RUnlock()
+	left := time.Until(until)
+	if left <= 0 {
+		return 0
+	}
+	if left > 65000*time.Second {
+		return 65000
+	}
+	return uint16(left.Seconds())
+}
+
+func (p *Player) AwardBossPoints(value uint8) {
+	p.Lock()
+	defer p.Unlock()
+	total := p.BossPoints + value
+	if total > BossPointsMax || total < p.BossPoints {
+		total = BossPointsMax
+	}
+	p.BossPoints = total
+}
+
+func (p *Player) SpendBossPoint() bool {
+	p.Lock()
+	defer p.Unlock()
+	if p.BossPoints < 1 {
+		return false
+	}
+	p.BossPoints--
+	return true
+}
+
+func (p *Player) GetBossPoints() uint8 {
+	p.RLock()
+	defer p.RUnlock()
+	return p.BossPoints
+}
+
+func (p *Player) GetRepairPoints() uint16 {
+	p.RLock()
+	defer p.RUnlock()
+	return p.RepairPoints
 }
 
 func (p *Player) IncrementKills(value uint32) {

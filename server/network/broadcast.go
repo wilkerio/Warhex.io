@@ -1315,6 +1315,10 @@ func sendResourceUpdate(player *game.Player) {
 	player.Resources.Power.RUnlock()
 	binary.Write(buffer, binary.BigEndian, currentPower)
 	binary.Write(buffer, binary.BigEndian, player.GetEffectiveGeneratingPower())
+	binary.Write(buffer, binary.BigEndian, player.GetRepairPoints())
+	buffer.WriteByte(player.GetRelocateCount())
+	buffer.WriteByte(player.GetBossPoints())
+	binary.Write(buffer, binary.BigEndian, player.BossSlayerSeconds())
 	message.Payload = buffer.Bytes()
 
 	var toRemove []*websocket.Conn

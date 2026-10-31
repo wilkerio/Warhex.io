@@ -124,9 +124,14 @@ export class BuildingManager {
             threats: []
         };
         // Batch-defense: place/remount many slots per cycle for fast rebuilds.
-        this.defensePlacementBurstSize = 12;
-        this.defenseRemountBurstSize = 30;
-        this.defensePlacementIntervalMs = 120;
+        this.defensePlacementBurstSize = 3;
+        this.defenseRemountBurstSize = 6;
+        this.defensePlacementIntervalMs = 250;
+        // Token buckets: defend can spike for a moment but cannot rebuild a whole base on demand
+        this.defenseBuckets = {
+            wall: { tokens: 18, max: 18, perSec: 2.5, at: Date.now() },
+            remount: { tokens: 12, max: 12, perSec: 1.5, at: Date.now() }
+        };
         this.defenseRemountUpgradeRequestAt = new Map();
         this.lastDefenseHotkeyPromptAt = 0;
         this.defenseAutoGuardActive = false;
@@ -1151,7 +1156,7 @@ export class BuildingManager {
                     );
                     return;
                 }
-                const relocateCost = 4000;
+                const relocateCost = 4000 + 1000 * Math.min(8, Number(this.core.gameManager.resources.relocateCount) || 0);
                 this.core.uiManager.showRelocateBasePrompt(
                     relocateCost,
                     () => {
@@ -1229,7 +1234,7 @@ export class BuildingManager {
                     return;
                 }
                 this.core.uiManager.showRelocateBasePrompt(
-                    4000,
+                    data.cost,
                     () => {
                         this.relocateBaseMode = true;
                         this.core.uiManager.hideUpgrades();
@@ -1244,8 +1249,13 @@ export class BuildingManager {
                 return;
             }
 
-            // Check if sufficient power is available
-            if (currentPower < data.cost) {
+            if (data.name === "Repair") {
+                const points = Number(this.core.gameManager.resources.repairPoints) || 0;
+                if (points < data.cost) {
+                    this.core.uiManager.addChatMessage("System", `Repair needs ${data.cost} kills (${points}/${data.cost})`, "#ffcc66");
+                    return;
+                }
+            } else if (currentPower < data.cost) {
                 this.core.uiManager.warnNotEnoughPower?.(data.cost);
                 return;
             }
@@ -1254,7 +1264,7 @@ export class BuildingManager {
                 this.core.uiManager.hideUpgrades();
                 this.core.networkManager.sendBuyCommander();
             } else if (data.name === "Repair") {
-                const confirmed = window.confirm("Repair your base for 6000 Power?");
+                const confirmed = window.confirm("Repair your base for 5 kills?");
                 if (!confirmed) {
                     return;
                 }
@@ -1760,45 +1770,124 @@ export class BuildingManager {
     }
 
     promptDefenseHotkeysIfMissing () {
-        const ui = this.core?.uiManager;
-        if (!ui || typeof window === "undefined" || typeof window.prompt !== "function") {
-            return;
-        }
-
-        let defenseKey = this.getDefensePlacementKey();
-        let remountKey = this.getDefenseRemountKey();
-        if (defenseKey && remountKey) {
-            return;
-        }
+        if (!this.core?.uiManager) return;
+        if (this.getDefensePlacementKey() && this.getDefenseRemountKey()) return;
 
         const now = Date.now();
-        if ((now - this.lastDefenseHotkeyPromptAt) < 8000) {
-            return;
-        }
+        if ((now - this.lastDefenseHotkeyPromptAt) < 8000) return;
         this.lastDefenseHotkeyPromptAt = now;
+        this.showDefenseKeyModal(this.getDefensePlacementKey() ? "defenseRemount" : "defensePlacement");
+    }
 
-        const askKeybind = (actionKey, label) => {
-            const typed = window.prompt(
-                `Defend: choose key for ${label} (example: g or mouse4). Leave empty to skip for now.`,
-                ""
-            );
-            if (typed === null) return false;
-            const normalized = ui.normalizeKeybindValue?.(typed) || "";
-            if (!normalized) return false;
-            const result = ui.setHudKeybindValue?.(actionKey, normalized, { warnOnConflict: true });
-            if (result?.ok) {
-                ui.addChatMessage?.("System", `${label} key set to [${normalized.toUpperCase()}].`, "#60c1ff");
-                return true;
-            }
-            return false;
+    // In-game panel to bind the two Defend keys: click a slot, press a key (or mouse 2-5)
+    showDefenseKeyModal (focusAction = "defensePlacement") {
+        const ui = this.core?.uiManager;
+        if (!ui || typeof document === "undefined") return false;
+        this.closeDefenseKeyModal();
+
+        const rows = [
+            { id: "defensePlacement", title: "Place walls", hint: "Hold it to wall off the side under attack", get: () => this.getDefensePlacementKey() },
+            { id: "defenseRemount", title: "Remount", hint: "Hold it to rebuild your saved base", get: () => this.getDefenseRemountKey() }
+        ];
+
+        const backdrop = document.createElement("div");
+        backdrop.className = "defend-modal-backdrop";
+        const panel = document.createElement("div");
+        panel.className = "defend-modal";
+        panel.innerHTML = `
+            <div class="defend-modal-title">Defend keys</div>
+            <div class="defend-modal-sub">Click a slot, then press the key or mouse button you want.</div>
+            <div class="defend-modal-rows"></div>
+            <div class="defend-modal-actions"><button type="button" class="defend-modal-done">Done</button></div>
+        `;
+        backdrop.appendChild(panel);
+        const list = panel.querySelector(".defend-modal-rows");
+
+        let listening = null;
+        const chips = new Map();
+        const refresh = () => {
+            rows.forEach((row) => {
+                const chip = chips.get(row.id);
+                const value = row.get();
+                chip.classList.toggle("listening", listening === row.id);
+                chip.classList.toggle("unset", !value && listening !== row.id);
+                chip.textContent = listening === row.id ? "Press a key…" : (value ? value.toUpperCase() : "Click to set");
+            });
         };
 
-        if (!defenseKey) {
-            askKeybind("defensePlacement", "Defense Placement");
-            defenseKey = this.getDefensePlacementKey();
-        }
-        if (!remountKey) {
-            askKeybind("defenseRemount", "Defense Remount");
+        const apply = (actionId, rawValue) => {
+            const normalized = ui.normalizeKeybindValue?.(rawValue) || "";
+            if (!normalized) return;
+            const result = ui.setHudKeybindValue?.(actionId, normalized, { warnOnConflict: true });
+            if (result?.ok) {
+                listening = null;
+                refresh();
+            }
+        };
+
+        const onKey = (event) => {
+            if (!listening) {
+                if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); this.closeDefenseKeyModal(); }
+                return;
+            }
+            if (event.key === "Tab") return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.key === "Escape") { listening = null; refresh(); return; }
+            apply(listening, event.key);
+        };
+        const onMouse = (event) => {
+            if (!listening || !Number.isInteger(event?.button) || event.button < 1) return;
+            event.preventDefault();
+            event.stopPropagation();
+            apply(listening, `mouse${event.button + 1}`);
+        };
+        document.addEventListener("keydown", onKey, true);
+        document.addEventListener("mousedown", onMouse, true);
+
+        rows.forEach((row) => {
+            const el = document.createElement("div");
+            el.className = "defend-modal-row";
+            el.innerHTML = `<div class="defend-modal-label"><b></b><span></span></div>`;
+            el.querySelector("b").textContent = row.title;
+            el.querySelector("span").textContent = row.hint;
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "defend-key";
+            chip.addEventListener("click", () => { listening = row.id; refresh(); });
+            const clear = document.createElement("button");
+            clear.type = "button";
+            clear.className = "defend-key-clear";
+            clear.title = "Clear";
+            clear.textContent = "✕";
+            clear.addEventListener("click", () => { ui.setHudKeybindValue?.(row.id, "", { warnOnConflict: false }); listening = null; refresh(); });
+            chips.set(row.id, chip);
+            el.appendChild(chip);
+            el.appendChild(clear);
+            list.appendChild(el);
+        });
+
+        panel.querySelector(".defend-modal-done").addEventListener("click", () => this.closeDefenseKeyModal());
+        backdrop.addEventListener("mousedown", (event) => { if (event.target === backdrop && !listening) this.closeDefenseKeyModal(); });
+
+        document.body.appendChild(backdrop);
+        listening = rows.some((r) => r.id === focusAction) && !rows.find((r) => r.id === focusAction).get() ? focusAction : null;
+        refresh();
+
+        this._defenseKeyModalCleanup = () => {
+            document.removeEventListener("keydown", onKey, true);
+            document.removeEventListener("mousedown", onMouse, true);
+            backdrop.remove();
+        };
+        return true;
+    }
+
+    closeDefenseKeyModal () {
+        if (typeof this._defenseKeyModalCleanup === "function") {
+            const hadModal = true;
+            this._defenseKeyModalCleanup();
+            this._defenseKeyModalCleanup = null;
+            if (hadModal) this.announceDefenseHotkeys?.();
         }
     }
 
@@ -1889,31 +1978,7 @@ export class BuildingManager {
         const currentKey = this.getDefenseRemountKey();
         if (!forcePrompt && currentKey) return false;
 
-        if (typeof window !== "undefined" && typeof window.prompt === "function") {
-            const typedRemount = window.prompt(
-                "Defend: escolha a tecla de REMONTAR (ex: h ou mouse5).",
-                currentKey || ""
-            );
-            if (typedRemount === null) {
-                return false;
-            }
-
-            const normalized = ui.normalizeKeybindValue?.(typedRemount) || "";
-            if (!normalized) {
-                return false;
-            }
-
-            const result = ui.setHudKeybindValue?.("defenseRemount", normalized, { warnOnConflict: true });
-            if (result?.ok) {
-                ui.addChatMessage?.("System", `Tecla de remount definida: [${normalized.toUpperCase()}].`, "#60c1ff");
-                return true;
-            }
-            return false;
-        }
-
-        if (allowCaptureFallback) {
-            return this.startDefenseRemountKeyCapture(options);
-        }
+        this.showDefenseKeyModal("defenseRemount");
         return false;
     }
 
@@ -2008,7 +2073,7 @@ export class BuildingManager {
             "#60c1ff"
         );
         const hasNoDefenseHotkey = !defenseKey && !remountKey;
-        if (hasNoDefenseHotkey && !options?.allowWithoutAnyDefenseHotkey) {
+        if (hasNoDefenseHotkey && !options?.allowWithoutAnyDefenseHotkey && !this._defenseKeyModalCleanup) {
             this.core.uiManager.addChatMessage(
                 "System",
                 "Set Defense Placement and Defense Remount keys in Keybind Manager.",
@@ -2108,18 +2173,38 @@ export class BuildingManager {
             this.defenseRemountTimer = setInterval(() => {
                 if (!this.defenseRemountActive) return;
                 this.remountDefenseSlotsBurst();
-            }, 120);
+            }, 350);
         }
+    }
+
+    // How many pieces the bucket lets through right now (refills over time)
+    defenseBucketAvailable (name) {
+        const b = this.defenseBuckets[name];
+        const now = Date.now();
+        b.tokens = Math.min(b.max, b.tokens + ((now - b.at) / 1000) * b.perSec);
+        b.at = now;
+        return Math.floor(b.tokens);
+    }
+
+    defenseBucketSpend (name, amount) {
+        const b = this.defenseBuckets[name];
+        b.tokens = Math.max(0, b.tokens - amount);
     }
 
     placeDefenseWallBurst (options = {}) {
         const forced = Boolean(options?.force);
         if ((!this.defensePlacementActive && !forced) || !this.defenseProfile) return 0;
+        // OS key repeat and key mashing fire this far faster than the timer: one burst per interval, no more
+        const nowMs = Date.now();
+        if (nowMs - (this.lastDefenseBurstAt || 0) < this.getDefensePlacementIntervalMs() * 0.9) return 0;
+        this.lastDefenseBurstAt = nowMs;
         const player = this.core.gameManager.player;
         if (!player) return 0;
 
-        const pressureBonus = Math.max(0, Math.floor(this.getDefensePlacementPressureLevel() * 1.35));
-        const burst = Math.max(1, (Number(this.defensePlacementBurstSize) || 1) + pressureBonus);
+        // Key mashing no longer adds walls per tick: the burst is capped so a breach stays open for a moment
+        const pressureBonus = 0;
+        const burst = Math.min(Math.max(1, (Number(this.defensePlacementBurstSize) || 1) + pressureBonus), this.defenseBucketAvailable("wall"));
+        if (burst < 1) return 0;
         const pendingPredictedWalls = [];
         const sharedContext = {
             threatCandidates: null,
@@ -2133,6 +2218,7 @@ export class BuildingManager {
             if (!this.placeOneDefenseWall(pendingPredictedWalls, sharedContext)) break;
             placed++;
         }
+        this.defenseBucketSpend("wall", placed);
         return placed;
     }
 
@@ -2176,7 +2262,7 @@ export class BuildingManager {
     getDefensePlacementIntervalMs () {
         const pressure = this.getDefensePlacementPressureLevel();
         const base = Math.max(40, Number(this.defensePlacementIntervalMs) || 180);
-        return Math.max(38, base - pressure * 9);
+        return base;
     }
 
     scheduleDefensePlacementTick () {
@@ -2410,7 +2496,9 @@ export class BuildingManager {
 
         const wallType = BuildingTypes.WALL;
         const wallSize = getBuildingDetails(wallType)?.size || 30;
-        const cost = this.getPlacementCost(wallType);
+        // Defend/remount placements cost 25% more (the server charges the same)
+        const baseWallCost = this.getPlacementCost(wallType);
+        const cost = baseWallCost + Math.floor(baseWallCost / 4);
         if (this.core.gameManager.resources.power.current < cost) return false;
 
         const positionToleranceSq = 14 * 14;
@@ -2518,7 +2606,7 @@ export class BuildingManager {
         const ok = this.core.gameManager.increaseBuildingLimit(wallType);
         if (!ok) return false;
 
-        this.core.networkManager.placeBuilding(wallType, selectedPosition, true);
+        this.core.networkManager.placeBuilding(wallType, selectedPosition, true, 0, true);
         const predicted = this.prepareAutoPlacementBuilding(
             new Wall(player.color, selectedPosition),
             player,
@@ -2641,7 +2729,7 @@ export class BuildingManager {
         }
 
         // Second pass: rebuild many free slots in a burst.
-        const burst = Math.max(1, Number(this.defenseRemountBurstSize) || 1);
+        const burst = Math.min(Math.max(1, Number(this.defenseRemountBurstSize) || 1), this.defenseBucketAvailable("remount"));
         let placed = 0;
         for (const entry of this.defenseProfile.entries) {
             const entryPosition = getEntryPosition(entry);
@@ -2652,7 +2740,8 @@ export class BuildingManager {
 
             const type = entry.type;
             const rotationStep = Number.isFinite(Number(entry.rotationStep)) ? Number(entry.rotationStep) : 0;
-            const cost = this.getPlacementCost(type);
+            const baseCost = this.getPlacementCost(type);
+            const cost = baseCost + Math.floor(baseCost / 4); // server charges +25% on remount
             if (this.core.gameManager.resources.power.current < cost) {
                 continue;
             }
@@ -2664,7 +2753,7 @@ export class BuildingManager {
             if (!BuildingClass) continue;
 
             const position = { x: entryPosition.x, y: entryPosition.y };
-            this.core.networkManager.placeBuilding(type, position, true, rotationStep);
+            this.core.networkManager.placeBuilding(type, position, true, rotationStep, true);
             const predicted = new BuildingClass(player.color, position);
             if (typeof predicted.setPlacementRotationStep === "function") {
                 predicted.setPlacementRotationStep(rotationStep);
@@ -2675,6 +2764,7 @@ export class BuildingManager {
             this.core.gameManager.subtractResources(cost);
             placed++;
         }
+        this.defenseBucketSpend("remount", placed);
 
         const upgradesByVariant = new Map();
         const now = Date.now();
@@ -2746,6 +2836,13 @@ export class BuildingManager {
             return;
         }
 
+        // Load Base costs 1 boss point (players start with 2; the world boss pays out more)
+        const bossPoints = Number(this.core.gameManager.resources.bossPoints) || 0;
+        if (bossPoints < 1) {
+            this.core.uiManager.addChatMessage("System", "Load Base needs 1 boss point. Defeat the TITAN boss to earn more.", "#ffcc66");
+            return;
+        }
+
         if (this.baseLoadRunning) {
             this.stopBaseLayoutLoad();
         }
@@ -2759,6 +2856,11 @@ export class BuildingManager {
             this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.layoutEmpty"), "#ffcc66");
             return;
         }
+
+        // Charge the point only now that the load will really run (optimistic; the server confirms)
+        this.core.networkManager.sendSpendBossPoint();
+        this.core.gameManager.resources.bossPoints = Math.max(0, bossPoints - 1);
+        this.core.uiManager.updateResources();
 
         const collectAllUnits = () => {
             const allUnits = [];

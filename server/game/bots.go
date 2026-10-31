@@ -506,7 +506,7 @@ func syncBotPopulation(target int, runtimes map[ID]*botRuntime) {
 
 	State.RLock()
 	for id, player := range State.Players {
-		if player == nil || player.IsMarkedForRemoval() || !player.IsBot {
+		if player == nil || player.IsMarkedForRemoval() || !player.IsBot || player.IsBoss {
 			continue
 		}
 		activeBots[id] = player
@@ -1729,6 +1729,9 @@ func findDuelTarget(challenger *Player) *Player {
 	State.RLock()
 	candidates := make([]*Player, 0, len(State.Players))
 	for _, p := range State.Players {
+		if p != nil && p.IsBoss {
+			continue
+		}
 		candidates = append(candidates, p)
 	}
 	State.RUnlock()
@@ -1778,7 +1781,7 @@ func countActiveDuelPairs() int {
 
 	pairs := 0
 	for _, p := range State.Players {
-		if p == nil || p.IsMarkedForRemoval() {
+		if p == nil || p.IsMarkedForRemoval() || p.IsBoss {
 			continue
 		}
 		p.RLock()
@@ -4368,7 +4371,7 @@ func findAttackSnapshotEnemy(player *Player, rt *botRuntime, enemyPos PositionFl
 
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.Base == nil {
+		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.IsBoss || other.Base == nil {
 			continue
 		}
 		pos := IntToFloat(other.Base.GetPosition())
@@ -4480,6 +4483,9 @@ func chooseStrategicEnemyTarget(player *Player, rt *botRuntime) *Player {
 	State.RLock()
 	candidates := make([]*Player, 0, len(State.Players))
 	for _, other := range State.Players {
+		if other != nil && other.IsBoss {
+			continue
+		}
 		candidates = append(candidates, other)
 	}
 	State.RUnlock()
@@ -4591,7 +4597,7 @@ func closestHumanTargetForBot(player *Player) *Player {
 
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.Base == nil || other.IsBot {
+		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.IsBoss || other.Base == nil || other.IsBot {
 			continue
 		}
 		if !isHumanTargetExposedOutsideBase(other) {
@@ -4645,7 +4651,7 @@ func isBotAmongClosestToTarget(bot *Player, target *Player, limit int) bool {
 
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.IsMarkedForRemoval() || !other.IsBot || other.Base == nil {
+		if other == nil || other.IsMarkedForRemoval() || other.IsBoss || !other.IsBot || other.Base == nil {
 			continue
 		}
 		if other.ID == target.ID {
@@ -4715,7 +4721,7 @@ func findNearestEnemy(player *Player) (PositionFloat, bool, float64, string) {
 
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.IsMarkedForRemoval() || other.ID == player.ID || other.Base == nil {
+		if other == nil || other.IsMarkedForRemoval() || other.IsBoss || other.ID == player.ID || other.Base == nil {
 			continue
 		}
 		pos := IntToFloat(other.Base.GetPosition())
@@ -5738,7 +5744,7 @@ func buildObservedPlayersForBot(player *Player, rt *botRuntime, chatLog []botSoc
 
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.Base == nil {
+		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.IsBoss || other.Base == nil {
 			continue
 		}
 		dist := selfPos.DistanceTo(IntToFloat(other.Base.GetPosition()))
@@ -6447,7 +6453,7 @@ func visiblePlayersContext(player *Player, maxItems int, radius float32) string 
 
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.Base == nil {
+		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.IsBoss || other.Base == nil {
 			continue
 		}
 

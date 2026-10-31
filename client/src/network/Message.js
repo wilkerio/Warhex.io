@@ -90,10 +90,11 @@ export default class Message {
         return new Message(MessageTypes.CLIENT_REQUEST_SKIN_DATA, payload);
     }
 
-    static createPlaceBuildingMessage (buildingType, position, isDefenseAction = false, placementRotationStep = 0) {
+    static createPlaceBuildingMessage (buildingType, position, isDefenseAction = false, placementRotationStep = 0, rateLimitedDefense = false) {
         // Create a buffer to hold the payload
         // 1 byte for buildingType, 4 bytes for x (float32), and 4 bytes for y (float32)
-        const payload = new Uint8Array(1 + 4 + 4);
+        const payload = new Uint8Array(1 + 4 + 4 + (rateLimitedDefense ? 1 : 0));
+        if (rateLimitedDefense) payload[9] = 1; // marks defend/remount: server rate-limits it and charges +25%
 
         // Byte layout:
         // bit7 = defend/remount action
@@ -239,6 +240,10 @@ export default class Message {
     static createBuyCommanderMessage () {
         const payload = new Uint8Array(0)
         return new Message(MessageTypes.BUY_COMMANDER, payload);
+    }
+
+    static createSpendBossPointMessage () {
+        return new Message(MessageTypes.SPEND_BOSS_POINT, new Uint8Array(0));
     }
 
     static createBuyRepairMessage () {

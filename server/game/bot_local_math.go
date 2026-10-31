@@ -334,7 +334,7 @@ func gatherLocalEnemies(player *Player, rt *botRuntime) []localEnemyInfo {
 
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.Base == nil {
+		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.IsBoss || other.Base == nil {
 			continue
 		}
 		dist := float64(selfPos.DistanceTo(IntToFloat(other.Base.GetPosition())))

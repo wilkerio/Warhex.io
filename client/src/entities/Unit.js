@@ -52,6 +52,36 @@ export default class Unit extends Renderable {
     get rimColor () { return this._tone("#ffffff", 0.42); }
     get edgeColor () { return this._tone("#0D0620", 0.5); }
 
+    // Armory upgrade: glowing cyan plating hugging the body, with small plates at the corners
+    renderArmorShell (context, shape) {
+        const grow = 1.3;
+        context.save();
+        context.lineJoin = "round";
+        context.shadowColor = "rgba(96,234,255,0.7)";
+        context.shadowBlur = 8;
+        context.strokeStyle = "#60EAFF";
+        context.fillStyle = "#60EAFF";
+        context.lineWidth = 2.5;
+        context.beginPath();
+        if (shape === "round") {
+            context.arc(0, 0, this.size * 0.9 * grow, 0, Math.PI * 2);
+            context.stroke();
+        } else {
+            const pts = this.calculateOuterPoints().map((p) => ({ x: p.x * grow, y: p.y * grow }));
+            context.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) context.lineTo(pts[i].x, pts[i].y);
+            context.closePath();
+            context.stroke();
+            context.shadowBlur = 0;
+            pts.forEach((p) => {
+                context.beginPath();
+                context.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
+                context.fill();
+            });
+        }
+        context.restore();
+    }
+
     // Core drawn on top of the body; triangle cores point where the unit faces (+x)
     renderUnitCore (context, shape) {
         context.fillStyle = this.color;

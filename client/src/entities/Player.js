@@ -485,6 +485,36 @@ export default class Player extends Renderable {
             context.fillStyle = "#ffffff";
             context.fillText(this.name, screenX, nameY);
             context.restore();
+
+            // Boss Slayer tag under the name: skull + kill count, glowing while the buff is active
+            const bossTag = Player.bossTags.get(this.id);
+            if (bossTag && bossTag.kills > 0) {
+                const active = bossTag.slayerUntil > Date.now();
+                const tagSize = Math.max(fontSize * 0.5, 11);
+                const label = `☠ BOSS SLAYER${bossTag.kills > 1 ? " x" + bossTag.kills : ""}`;
+                context.save();
+                context.font = `700 ${tagSize}px 'Ubuntu', sans-serif`;
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                const tagY = nameY + fontSize * 0.85;
+                const tagW = context.measureText(label).width + tagSize * 1.2;
+                const tagH = tagSize * 1.5;
+                context.fillStyle = "rgba(13, 6, 32, 0.82)";
+                context.strokeStyle = active ? "#60EAFF" : "#8F6BFF";
+                context.lineWidth = 1.5;
+                if (active) {
+                    context.shadowColor = "rgba(96, 234, 255, 0.9)";
+                    context.shadowBlur = 10;
+                }
+                context.beginPath();
+                context.roundRect(screenX - tagW / 2, tagY - tagH / 2, tagW, tagH, tagH / 2);
+                context.fill();
+                context.stroke();
+                context.shadowBlur = 0;
+                context.fillStyle = active ? "#bff6ff" : "#d9ccff";
+                context.fillText(label, screenX, tagY + 0.5);
+                context.restore();
+            }
         };
 
         // Update rotation angle
@@ -561,3 +591,6 @@ export default class Player extends Renderable {
         this.isClient = true;
     }
 }
+
+// Boss Slayer tags by player id (filled by the server's tag messages)
+Player.bossTags = new Map();

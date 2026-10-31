@@ -161,6 +161,12 @@ func (b *Base) TakeDamage(amount uint16) bool {
 		b.Health.Reset()
 		return true
 	}
+	// World boss: the core is shielded while any shield generator is standing
+	if owner, ok := b.Owner.(*Player); ok && owner != nil && owner.IsBoss && owner.BossShieldAlive.Load() > 0 {
+		if divisor := owner.BossShieldDiv; divisor > 1 {
+			amount /= uint16(divisor)
+		}
+	}
 	b.Health.Decrement(amount)
 	if amount > 0 {
 		if playerOwner, ok := b.Owner.(*Player); ok && playerOwner != nil {

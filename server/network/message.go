@@ -83,6 +83,8 @@ const (
 	MessageTypeClientX1StartCountdownReply byte = 65
 	MessageTypeX1StartCountdownResult      byte = 66
 	MessageTypeHeartbeat                   byte = 69
+	MessageTypeClientSpendBossPoint        byte = 70 // Spend 1 boss point (Load Base), no payload
+	MessageTypePlayerBossTag               byte = 71 // PlayerID: 1 byte, BossKills: 2 bytes, SlayerSeconds: 2 bytes
 	MessageTypeServerVersion               byte = 98
 	MessageTypeRebootAlertMessage          byte = 99
 	MessageTypeError                       byte = 100 // Error message type (ErrorCode: 1 byte)

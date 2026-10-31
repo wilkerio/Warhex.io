@@ -99,6 +99,7 @@ func Start() {
 
 	Status = Running
 	log.Println("Game is running")
+	go startBossController()
 
 	if getConfiguredBotCount() > 0 {
 		ResetBotSocialMatchData()
@@ -1678,6 +1679,8 @@ func checkBulletCollisions(player *Player, players []*Player, neutrals []*Neutra
 					powerIncrement := math.Min((float64(player.Score)/100)*10, 6000)
 					otherPlayer.IncrementScoreAllowDuel(scoreIncrement)
 					otherPlayer.IncrementKills(1)
+					otherPlayer.AwardRepairPoints(RepairPointsPerKill)
+					awardBossKill(otherPlayer, player)
 					ApplyOwnerKillReward(otherPlayer)
 					otherPlayer.Resources.Power.Increment(uint16(powerIncrement))
 					player.MarkForRemoval()
@@ -1940,7 +1943,8 @@ func checkBaseCollisions(player *Player, players []*Player, units []*Unit) {
 					otherPlayerIsAlive = false
 				}
 
-				if !otherPlayerIsAlive {
+				// Several units can hit the core in the same tick: only the first one gets the kill
+				if !otherPlayerIsAlive && !otherPlayer.IsMarkedForRemoval() {
 					// Calculate the score and power increment
 					scoreIncrement := otherPlayer.Score / 2
 					powerIncrement := math.Min((float64(otherPlayer.Score)/100)*10, 6000)
@@ -1948,6 +1952,8 @@ func checkBaseCollisions(player *Player, players []*Player, units []*Unit) {
 					// Apply the increments
 					player.IncrementScoreAllowDuel(scoreIncrement)
 					player.IncrementKills(1)
+					player.AwardRepairPoints(RepairPointsPerKill)
+					awardBossKill(player, otherPlayer)
 					ApplyOwnerKillReward(player)
 					player.Resources.Power.Increment(uint16(powerIncrement))
 
@@ -2163,9 +2169,11 @@ func applyExplosionDamage(unit *Unit) {
 					isAlive = false
 				}
 				TriggerBaseHealthUpdateEvent(player.Base)
-				if !isAlive {
+				if !isAlive && !player.IsMarkedForRemoval() {
 					player.MarkForRemoval()
 					unit.Player.IncrementKills(1)
+					unit.Player.AwardRepairPoints(RepairPointsPerKill)
+					awardBossKill(unit.Player, player)
 					ApplyOwnerKillReward(unit.Player)
 
 					// Calculate the score and power increment
@@ -2565,6 +2573,7 @@ func AddPlayer(conn *websocket.Conn, permission Permission, name []byte, color [
 		SkinID:            skinID,
 		StartTime:         time.Now(),
 		Kills:             0,
+		BossPoints:        BossPointsStart,
 		Camera:            NewCamera(),
 		Units:             make(map[ID]*Unit),
 		AvailableUnitIDs:  InitAvailableIDs(unitIDPoolSize),

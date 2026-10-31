@@ -27,7 +27,7 @@ export default class Soldier extends Unit {
         // Darken the color if the variant requires it
         const variantColorMap = {
             [UnitVariantTypes.SOLDIER.BASIC]: color,
-            [UnitVariantTypes.SOLDIER.LIGHT_ARMOR]: "#9a9a9a",
+            [UnitVariantTypes.SOLDIER.LIGHT_ARMOR]: color,
         };
 
         const adjustedColor = variantColorMap[variant] || color;
@@ -44,7 +44,7 @@ export default class Soldier extends Unit {
         this.variant = variant;
         this.details = getUnitDetails(UnitTypes.SOLDIER, variant);
         this.size = this.details.size;
-        this.color = variant === UnitVariantTypes.SOLDIER.LIGHT_ARMOR ? "#9a9a9a" : this.baseColor;
+        this.color = this.baseColor;
         this.renderUpgrade = this.getUpgradeRenderMethod(variant);
     }
 
@@ -87,6 +87,7 @@ export default class Soldier extends Unit {
 
     renderLightArmor(context, deltaTime) {
         this.renderSoldier(context, deltaTime);
+        this.renderArmorShell(context, getHudShapeMode("soldier"));
     }
 
     renderSoldier (context) {

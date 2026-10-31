@@ -735,7 +735,7 @@ func (h *HeadlessEnv) IsGameOver() bool {
 	State.RLock()
 	active := 0
 	for _, p := range State.Players {
-		if p == nil || p.IsMarkedForRemoval() || p.Base == nil {
+		if p == nil || p.IsMarkedForRemoval() || p.IsBoss || p.Base == nil {
 			continue
 		}
 		active++
@@ -821,7 +821,7 @@ func (h *HeadlessEnv) discoverTrainingBots(numBots int) []string {
 	activeByIdentity := make(map[string]struct{})
 	State.RLock()
 	for _, p := range State.Players {
-		if p == nil || p.IsMarkedForRemoval() || !p.IsBot {
+		if p == nil || p.IsMarkedForRemoval() || p.IsBoss || !p.IsBot {
 			continue
 		}
 		identity, ok := findBotIdentityByName(getPlayerName(p))
@@ -860,7 +860,7 @@ func (h *HeadlessEnv) resolveBot(botID string) (*Player, *botRuntime) {
 	var player *Player
 	State.RLock()
 	for _, p := range State.Players {
-		if p == nil || p.IsMarkedForRemoval() || !p.IsBot {
+		if p == nil || p.IsMarkedForRemoval() || p.IsBoss || !p.IsBot {
 			continue
 		}
 		identity, ok := findBotIdentityByName(getPlayerName(p))
@@ -887,7 +887,7 @@ func buildRLEnemies(player *Player, rt *botRuntime) []EnemyInfo {
 	enemies := make([]EnemyInfo, 0, 6)
 	State.RLock()
 	for _, other := range State.Players {
-		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.Base == nil {
+		if other == nil || other.ID == player.ID || other.IsMarkedForRemoval() || other.IsBoss || other.Base == nil {
 			continue
 		}
 		otherPos := IntToFloat(other.Base.GetPosition())

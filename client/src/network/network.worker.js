@@ -171,6 +171,7 @@ function decodePayload (messageType, payload) {
         [MessageTypes.GAME_STATE]: decodeInitialGameState,
         [MessageTypes.INITIAL_PLAYER_DATA]: decodeInitialPlayerData,
         [MessageTypes.RESOURCE_UPDATE]: decodeResourceUpdate,
+    [MessageTypes.PLAYER_BOSS_TAG]: decodeBossTag,
         [MessageTypes.SPAWN_UNIT]: decodeSpawnUnit,
         [MessageTypes.UNITS_POSITION_UPDATE]: decodeUnitsPositionUpdate,
         [MessageTypes.UNITS_ROTATION_UPDATE]: decodeUnitsRotationUpdate,
@@ -958,11 +959,24 @@ function decodeWildPortalsUpdate (payload) {
     return { wildPortals };
 }
 
+function decodeBossTag (payload) {
+    const dataView = new DataView(payload);
+    return {
+        playerID: dataView.getUint8(0),
+        kills: dataView.getUint16(1),
+        slayerSeconds: dataView.getUint16(3)
+    };
+}
+
 function decodeResourceUpdate (payload) {
     const dataView = new DataView(payload)
     const power = dataView.getUint16(0);
     const generatingPower = dataView.getUint16(2);
-    return { power, generatingPower }
+    const repairPoints = dataView.byteLength >= 6 ? dataView.getUint16(4) : 0;
+    const relocateCount = dataView.byteLength >= 7 ? dataView.getUint8(6) : 0;
+    const bossPoints = dataView.byteLength >= 8 ? dataView.getUint8(7) : 0;
+    const bossSlayerSeconds = dataView.byteLength >= 10 ? dataView.getUint16(8) : 0;
+    return { power, generatingPower, repairPoints, relocateCount, bossPoints, bossSlayerSeconds }
 }
 
 function decodeSpawnUnit (payload) {

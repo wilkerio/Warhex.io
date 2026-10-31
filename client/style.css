@@ -8644,3 +8644,119 @@ body > div[style*="z-index: 25050"] {
   border-color: #60EAFF;
   color: #60EAFF;
 }
+
+/* ===== REPAIR POINTS (under the power bar) ===== */
+#resource-container #power .repair-readout {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(191, 246, 255, 0.7);
+}
+#resource-container #power .repair-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+#resource-container #power .repair-bar-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #8F6BFF, #60EAFF);
+    transition: width 0.4s ease;
+}
+#resource-container #power .repair-value {
+    min-width: 46px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+#resource-container #power .repair-ready { color: #60EAFF; }
+#resource-container #power .repair-ready .repair-bar-fill { box-shadow: 0 0 8px rgba(96, 234, 255, 0.8); }
+
+/* Repair as 5 kill pips: one per kill, so the goal reads at a glance */
+#resource-container #power .repair-pips { flex: 1; display: flex; gap: 4px; }
+#resource-container #power .repair-pip {
+    flex: 1;
+    height: 8px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(143, 107, 255, 0.35);
+    transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+#resource-container #power .repair-pip.on {
+    background: linear-gradient(90deg, #8F6BFF, #60EAFF);
+    border-color: #60EAFF;
+    box-shadow: 0 0 6px rgba(96, 234, 255, 0.7);
+}
+
+/* ===== DEFEND KEYS PANEL ===== */
+.defend-modal-backdrop {
+    position: fixed; inset: 0; z-index: 22000;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(5, 2, 18, 0.55); backdrop-filter: blur(3px);
+    pointer-events: all;
+}
+.defend-modal {
+    width: min(420px, calc(100vw - 24px)); padding: 18px;
+    color: #efe6ff; font-family: 'Ubuntu', 'Trebuchet MS', sans-serif;
+    background: linear-gradient(170deg, rgba(34, 18, 72, 0.96), rgba(11, 5, 28, 0.98));
+    border: 1px solid rgba(143, 107, 255, 0.55); border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 44px rgba(5, 2, 18, 0.7), 0 0 26px rgba(143, 107, 255, 0.25);
+}
+.defend-modal-title { font-size: 18px; font-weight: 700; letter-spacing: 0.04em; }
+.defend-modal-sub { margin: 4px 0 14px; font-size: 12px; color: rgba(239, 230, 255, 0.65); }
+.defend-modal-rows { display: flex; flex-direction: column; gap: 10px; }
+.defend-modal-row {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(143, 107, 255, 0.25); border-radius: 10px;
+}
+.defend-modal-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.defend-modal-label b { font-size: 14px; }
+.defend-modal-label span { font-size: 11px; color: rgba(239, 230, 255, 0.6); }
+.defend-key {
+    min-width: 104px; padding: 8px 12px; cursor: pointer;
+    font: 700 13px 'Ubuntu', sans-serif; letter-spacing: 0.08em; color: #bff6ff;
+    background: rgba(96, 234, 255, 0.08); border: 1px solid rgba(96, 234, 255, 0.5); border-radius: 8px;
+}
+.defend-key:hover { background: rgba(96, 234, 255, 0.16); }
+.defend-key.unset { color: rgba(239, 230, 255, 0.55); border-style: dashed; border-color: rgba(143, 107, 255, 0.5); background: transparent; font-weight: 500; letter-spacing: 0; }
+.defend-key.listening { color: #fff; background: rgba(143, 107, 255, 0.3); border-color: #8F6BFF; box-shadow: 0 0 12px rgba(143, 107, 255, 0.7); animation: defendKeyPulse 1s ease-in-out infinite; }
+@keyframes defendKeyPulse { 50% { box-shadow: 0 0 20px rgba(96, 234, 255, 0.8); } }
+.defend-key-clear {
+    width: 30px; height: 30px; cursor: pointer; color: rgba(239, 230, 255, 0.7);
+    background: transparent; border: 1px solid rgba(143, 107, 255, 0.3); border-radius: 8px;
+}
+.defend-key-clear:hover { color: #ff9b9b; border-color: rgba(255, 155, 155, 0.6); }
+.defend-modal-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+.defend-modal-done {
+    padding: 9px 22px; cursor: pointer; font: 700 13px 'Ubuntu', sans-serif; color: #0D0620;
+    background: linear-gradient(90deg, #8F6BFF, #60EAFF); border: 0; border-radius: 9px;
+}
+
+/* Boss points chip, under the repair pips */
+#resource-container #power .boss-readout {
+    display: flex; align-items: center; gap: 8px; margin-top: 4px;
+    font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(191, 246, 255, 0.7);
+}
+#resource-container #power .boss-note { flex: 1; text-transform: none; letter-spacing: 0; color: rgba(239, 230, 255, 0.45); }
+#resource-container #power .boss-value { min-width: 46px; text-align: right; font-weight: 700; color: #8F6BFF; font-variant-numeric: tabular-nums; }
+#resource-container #power .boss-empty .boss-value { color: #ff9b9b; }
+
+/* Boss Slayer badge: shows while the buff after killing the boss is active */
+#resource-container #power .slayer-badge {
+    display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 5px 9px;
+    border-radius: 8px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+    background: linear-gradient(90deg, rgba(143, 107, 255, 0.35), rgba(96, 234, 255, 0.25));
+    border: 1px solid rgba(96, 234, 255, 0.6); box-shadow: 0 0 12px rgba(143, 107, 255, 0.45);
+}
+#resource-container #power .slayer-tag { font-weight: 700; color: #fff; }
+#resource-container #power .slayer-note { flex: 1; text-transform: none; letter-spacing: 0; color: #bff6ff; }
+#resource-container #power .slayer-time { font-variant-numeric: tabular-nums; font-weight: 700; color: #60EAFF; }
+
+/* @ suggestions: scroll inside the list without scrolling the page, clear selected row */
+#chat-suggestions-container { overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(143, 107, 255, 0.6) transparent; }
+.chat-suggestion-item.selected { background: rgba(143, 107, 255, 0.35); box-shadow: inset 3px 0 0 #60EAFF; color: #fff; }

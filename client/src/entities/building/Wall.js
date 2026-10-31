@@ -79,39 +79,59 @@ export default class Wall extends Building {
 
     _renderWall (context) {
         this._drawCircle(context, 0, 0, this.size, this._body(0.38), this._rim(), 3);
-        // Thin inner ring: a plated look, and it hints this one can be upgraded
-        context.beginPath();
-        context.arc(0, 0, this.size * 0.68, 0, Math.PI * 2);
-        context.strokeStyle = this._tone("#ffffff", 0.3);
-        context.globalAlpha = 0.45;
-        context.lineWidth = 1.5;
-        context.stroke();
-        context.globalAlpha = 1;
+
+        // Four armour plates: arcs with gaps, so it reads as a bolted slab and not a flat disc
+        context.save();
+        context.strokeStyle = this._tone("#ffffff", 0.34);
+        context.globalAlpha = 0.6;
+        context.lineWidth = 3;
+        context.lineCap = "round";
+        for (let i = 0; i < 4; i++) {
+            const start = (Math.PI / 2) * i + 0.28;
+            context.beginPath();
+            context.arc(0, 0, this.size * 0.72, start, start + Math.PI / 2 - 0.56);
+            context.stroke();
+        }
+        context.restore();
 
         // Owner-coloured core so the team still reads from far away
         context.beginPath();
-        context.arc(0, 0, this.size * 0.42, 0, Math.PI * 2);
+        context.arc(0, 0, this.size * 0.4, 0, Math.PI * 2);
         context.fillStyle = this.color;
         context.fill();
+        context.lineWidth = 2;
+        context.strokeStyle = this._body(0.5);
+        context.stroke();
 
-        // Small light spot: the core reads as a lit gem, not a flat dot
+        // Light spot: the core reads as a lit gem, not a flat dot
         context.beginPath();
-        context.arc(-this.size * 0.12, -this.size * 0.14, this.size * 0.12, 0, Math.PI * 2);
+        context.arc(-this.size * 0.12, -this.size * 0.14, this.size * 0.11, 0, Math.PI * 2);
         context.fillStyle = "rgba(255, 255, 255, 0.55)";
         context.fill();
     }
 
     _renderMicroGenerator (context) {
-        this._drawCircle(context, 0, 0, this.size, this._body(0.45), this._rim(), 3);
+        // Same round body as the wall, but cyan: glowing rim, pulsing energy ring and a hex core
+        const pulse = 0.5 + 0.5 * Math.sin(Date.now() * this.animationSpeed * 2 + this.animationOffset);
+        this._drawCircle(context, 0, 0, this.size, this._body(0.45), "#60EAFF", 3);
 
-        // Energy glow behind the core, then the core itself
         context.save();
-        context.globalAlpha = 0.3;
+        context.globalAlpha = 0.18 + 0.22 * pulse;
         context.fillStyle = "#60EAFF";
         context.beginPath();
-        context.arc(0, 0, this.size * 0.68, 0, Math.PI * 2);
+        context.arc(0, 0, this.size * 0.7, 0, Math.PI * 2);
         context.fill();
         context.restore();
+
+        context.save();
+        context.strokeStyle = "#60EAFF";
+        context.globalAlpha = 0.5;
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.arc(0, 0, this.size * (0.62 + 0.08 * pulse), 0, Math.PI * 2);
+        context.stroke();
+        context.restore();
+
         context.save();
         this._drawPolygon(context, this.points[0], "#8ff4ff", "#60EAFF", 2);
         context.restore();

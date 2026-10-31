@@ -3269,6 +3269,24 @@ export default class UIManager {
                 this.isChatInputFocused = false;
                 setTimeout(() => this.hidePlayerSuggestions(), 100); // Delay to allow click on suggestion
             });
+            // @ suggestions: arrows move, Tab/Enter pick, Esc closes (capture phase, so Enter does not send)
+            this.DOM.chat.input.addEventListener("keydown", (e) => {
+                const box = this.DOM.chat.suggestions;
+                if (!box || box.style.display === "none" || !this._suggestPlayers?.length) return;
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    this.moveSuggestion(e.key === "ArrowDown" ? 1 : -1);
+                } else if (e.key === "Tab" || e.key === "Enter") {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    this.acceptSuggestion(this._suggestIndex);
+                } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    this.hidePlayerSuggestions();
+                }
+            }, true);
+            // The mouse wheel scrolls the list instead of zooming the game behind it
+            this.DOM.chat.suggestions?.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
             this.DOM.chat.input.addEventListener("input", (e) => {
                 this.applyChatInputLengthLimit(e.target);
                 const value = e.target.value;
@@ -5506,14 +5524,15 @@ export default class UIManager {
                 },
                 {
                     name: "Repair",
-                    description: "Repair your base and restore health.",
-                    cost: 6000,
+                    description: "Repair your base and restore health. Costs 5 kills.",
+                    cost: 5,
+                    currency: "points",
                     unitType: null // No unit type associated
                 },
                 {
                     name: "Relocate Base",
                     description: "Move your whole base to an empty slot.",
-                    cost: 4000,
+                    cost: 4000 + 1000 * Math.min(8, Number(this.core.gameManager.resources.relocateCount) || 0),
                     unitType: null
                 },
             ];
@@ -5571,7 +5590,7 @@ export default class UIManager {
             `;
             description.querySelector(".header").textContent = title;
             description.querySelector(".text").textContent = text;
-            this.upgradeCostElements.push({ cost: upgradeInfo.cost, element: description.querySelector(".cost"), showMissing: true });
+            this.upgradeCostElements.push({ cost: upgradeInfo.cost, element: description.querySelector(".cost"), showMissing: true, currency: upgradeInfo.currency });
 
             upgradeItem.appendChild(preview);
             upgradeItem.appendChild(description);
@@ -6042,10 +6061,18 @@ export default class UIManager {
     }
 
     _updateCost () {
-        const current = Number(this.core.gameManager.resources.power.current) || 0;
+        const powerNow = Number(this.core.gameManager.resources.power.current) || 0;
+        const pointsNow = Number(this.core.gameManager.resources.repairPoints) || 0;
         this.upgradeCostElements.forEach(i => {
-            const { cost, element, showMissing } = i;
+            const { cost, element, showMissing, currency } = i;
+            const current = currency === "points" ? pointsNow : powerNow;
             const affordable = cost <= current;
+            if (currency === "points") {
+                element.style.color = affordable ? "#bff6ff" : "#ff9b9b";
+                element.closest(".upgrade-item")?.classList.toggle("unaffordable", !affordable);
+                element.textContent = affordable ? `${cost} kills` : `${cost} kills (${current}/${cost})`;
+                return;
+            }
             element.style.color = affordable ? "#bff6ff" : "#ff9b9b";
             element.closest(".upgrade-item")?.classList.toggle("unaffordable", !affordable);
             if (showMissing) {
@@ -9180,6 +9207,32 @@ export default class UIManager {
             + (previewPct > 0 ? `<div class="power-bar-cost" style="left:${fillPct - previewPct}%;width:${previewPct}%"></div>` : "")
             + `</div>`;
 
+        // Repair points: thin bar toward the repair cost, lights up once a repair is affordable
+        const repairPts = Number(this.core.gameManager.resources.repairPoints) || 0;
+        const repairCost = 5;
+        const repairPct = Math.max(0, Math.min(100, (repairPts / repairCost) * 100));
+        const repairReady = repairPts >= repairCost;
+        const pips = Array.from({ length: repairCost }, (_, i) => `<i class="repair-pip${i < repairPts ? " on" : ""}"></i>`).join("");
+        powerText += `<div class="repair-readout${repairReady ? " repair-ready" : ""}">`
+            + `<span class="repair-label">Repair · ${repairCost} kills</span>`
+            + `<div class="repair-pips">${pips}</div>`
+            + `<span class="repair-value">${repairReady ? "READY" : `${Math.min(repairPts, repairCost)}/${repairCost}`}</span>`
+            + `</div>`;
+
+        const bossPts = Number(this.core.gameManager.resources.bossPoints) || 0;
+        powerText += `<div class="boss-readout${bossPts < 1 ? " boss-empty" : ""}">`
+            + `<span class="boss-label">Boss points</span>`
+            + `<span class="boss-note">Load Base costs 1</span>`
+            + `<span class="boss-value">${bossPts}</span>`
+            + `</div>`;
+
+        const slayerLeft = Math.max(0, Math.floor(((Number(this.core.gameManager.resources.bossSlayerUntil) || 0) - Date.now()) / 1000));
+        if (slayerLeft > 0) {
+            const mm = Math.floor(slayerLeft / 60);
+            const ss = String(slayerLeft % 60).padStart(2, "0");
+            powerText += `<div class="slayer-badge"><span class="slayer-tag">BOSS SLAYER</span><span class="slayer-note">+20% power</span><span class="slayer-time">${mm}:${ss}</span></div>`;
+        }
+
         const x1PowerInfo = this.core?.gameManager?.x1PowerInfo;
         const x1Status = Number(x1PowerInfo?.status || 0);
         const commanderDefensePowerViewEnabled = Boolean(
@@ -9507,18 +9560,19 @@ export default class UIManager {
 
         this.DOM.chat.suggestions.innerHTML = "";
         this.DOM.chat.suggestions.style.display = "block";
+        this._suggestPlayers = filteredPlayers;
+        this._suggestIndex = 0;
 
-        filteredPlayers.forEach(player => {
+        filteredPlayers.forEach((player, index) => {
             const suggestionElement = document.createElement("div");
             suggestionElement.classList.add("chat-suggestion-item");
+            if (index === 0) suggestionElement.classList.add("selected");
             suggestionElement.textContent = player.name;
             suggestionElement.addEventListener("mousedown", (e) => {
                 e.preventDefault(); // Prevent input from losing focus
-                const atIndex = this.DOM.chat.input.value.lastIndexOf('@');
-                this.DOM.chat.input.value = this.DOM.chat.input.value.substring(0, atIndex + 1) + player.name + " ";
-                this.hidePlayerSuggestions();
-                this.DOM.chat.input.focus();
+                this.acceptSuggestion(index);
             });
+            suggestionElement.addEventListener("mousemove", () => this.setSuggestionIndex(index));
             this.DOM.chat.suggestions.appendChild(suggestionElement);
         });
 
@@ -9527,10 +9581,33 @@ export default class UIManager {
         }
     }
 
+    setSuggestionIndex(index) {
+        const items = this.DOM.chat.suggestions?.querySelectorAll(".chat-suggestion-item");
+        if (!items || !items.length) return;
+        this._suggestIndex = (index + items.length) % items.length;
+        items.forEach((el, i) => el.classList.toggle("selected", i === this._suggestIndex));
+        items[this._suggestIndex].scrollIntoView({ block: "nearest" });
+    }
+
+    moveSuggestion(delta) {
+        this.setSuggestionIndex((this._suggestIndex || 0) + delta);
+    }
+
+    acceptSuggestion(index) {
+        const player = this._suggestPlayers?.[index];
+        if (!player) return;
+        const input = this.DOM.chat.input;
+        const atIndex = input.value.lastIndexOf('@');
+        input.value = input.value.substring(0, atIndex + 1) + player.name + " ";
+        this.hidePlayerSuggestions();
+        input.focus();
+    }
+
     hidePlayerSuggestions() {
         if (!this.DOM.chat.suggestions) return;
         this.DOM.chat.suggestions.style.display = "none";
         this.DOM.chat.suggestions.innerHTML = "";
+        this._suggestPlayers = [];
     }
 
     normalizeX1DuelMode(mode) {
