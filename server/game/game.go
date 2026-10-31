@@ -1670,6 +1670,7 @@ func checkBulletCollisions(player *Player, players []*Player, neutrals []*Neutra
 			}
 
 			isBaseAlive := player.Base.TakeDamage(bulletHealth)
+			player.RecordBossContribution(otherPlayer, bulletHealth)
 			if isBaseAlive && isPlayerBaseDefeated(player.Base) {
 				isBaseAlive = false
 			}
@@ -1939,6 +1940,7 @@ func checkBaseCollisions(player *Player, players []*Player, units []*Unit) {
 				}
 				unitIsAlive := unit.TakeDamage(otherPlayerHealth)
 				otherPlayerIsAlive := otherPlayer.Base.TakeDamage(unitDamage)
+				otherPlayer.RecordBossContribution(player, unitDamage)
 				if otherPlayerIsAlive && isPlayerBaseDefeated(otherPlayer.Base) {
 					otherPlayerIsAlive = false
 				}
@@ -2165,6 +2167,7 @@ func applyExplosionDamage(unit *Unit) {
 			isNearCore := unit.IsWithinRadius(IntToFloat(basePosition), getPlayerCoreRadius(player.Base)+explosionRadius)
 			if isNearCore {
 				isAlive := player.Base.TakeDamage(damage)
+				player.RecordBossContribution(unit.Player, damage)
 				if isAlive && isPlayerBaseDefeated(player.Base) {
 					isAlive = false
 				}

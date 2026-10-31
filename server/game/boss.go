@@ -26,10 +26,14 @@ const (
 	bossRemountCostMult = 2 // pieces cost double when the boss rebuilds them
 	BossPointsStart     = 2
 	BossPointsMax       = 9
+	BossAssistMinDamage = 300 // core damage needed to share in the prize without the last hit
 	BossKillPowerBonus  = 1000 // per reward point of the boss
 )
 
 // OnBossKill is set by the network package: it saves the kill and tells every client.
+// OnBossPoints is called after a helper gets boss points, so the network package can save the wallet.
+var OnBossPoints func(*Player)
+
 var OnBossKill func(killer *Player)
 
 type bossLayoutSlot struct {
@@ -522,6 +526,18 @@ func awardBossKill(killer *Player, victim *Player) {
 	killer.AddBossKill()
 	if !killer.IsBot {
 		TriggerResourceUpdateEvent(killer)
+	}
+	// Everyone else who really hurt the boss gets one boss point for the assist.
+	for helper, damage := range victim.bossContributors() {
+		if helper == killer || damage < BossAssistMinDamage || helper.IsMarkedForRemoval() {
+			continue
+		}
+		helper.AwardBossPoints(1)
+		TriggerResourceUpdateEvent(helper)
+		if OnBossPoints != nil {
+			go OnBossPoints(helper)
+		}
+		TriggerChatMessageEvent(victim.ID, []byte(fmt.Sprintf("%s helped bring down %s: +1 boss point.", getPlayerName(helper), getPlayerName(victim))))
 	}
 	if OnBossKill != nil {
 		go OnBossKill(killer) // saves the kill and broadcasts the tag (set by the network package)

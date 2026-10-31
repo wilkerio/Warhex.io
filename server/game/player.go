@@ -43,6 +43,8 @@ type Player struct {
 	RepairPoints uint16
 	// Boss points: earned by killing the world boss, 1 is spent per Load Base
 	BossPoints uint8
+	bossContribMu sync.Mutex
+	bossContrib   map[*Player]uint32 // damage each attacker dealt to this boss's core
 	WalletKey  string // who owns the boss points: the account, or the IP for guests
 	IsBoss     bool
 	// Boss Slayer: temporary +20% power generation after killing the boss
@@ -569,6 +571,30 @@ func (p *Player) SpendBossPoint() bool {
 	}
 	p.BossPoints--
 	return true
+}
+
+// RecordBossContribution remembers how much core damage a player dealt to this boss, so everyone who
+// helped (not only the last hit) gets a share of the prize when it falls.
+func (p *Player) RecordBossContribution(attacker *Player, amount uint16) {
+	if p == nil || !p.IsBoss || attacker == nil || attacker.IsBot || attacker.IsBoss || amount == 0 {
+		return
+	}
+	p.bossContribMu.Lock()
+	if p.bossContrib == nil {
+		p.bossContrib = make(map[*Player]uint32)
+	}
+	p.bossContrib[attacker] += uint32(amount)
+	p.bossContribMu.Unlock()
+}
+
+func (p *Player) bossContributors() map[*Player]uint32 {
+	p.bossContribMu.Lock()
+	defer p.bossContribMu.Unlock()
+	copyOf := make(map[*Player]uint32, len(p.bossContrib))
+	for k, v := range p.bossContrib {
+		copyOf[k] = v
+	}
+	return copyOf
 }
 
 func (p *Player) SetBossPoints(value uint8) {

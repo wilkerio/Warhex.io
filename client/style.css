@@ -8784,3 +8784,8 @@ body > div[style*="z-index: 25050"] {
 #boss-panel .boss-panel-row b { font-size: 10px; color: #7dffb0; }
 #boss-panel .boss-panel-down { opacity: 0.55; }
 #boss-panel .boss-panel-down b { color: #ffcc66; }
+
+
+/* Boss spawn / defeat banner */
+#boss-banner { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -16px); z-index: 60; max-width: min(92vw, 640px); padding: 10px 20px; border-radius: 14px; background: rgba(13, 6, 32, 0.9); border: 1px solid #8f6bff; box-shadow: 0 0 24px rgba(143, 107, 255, 0.55); color: #fff; font: 800 15px 'Ubuntu', sans-serif; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.3s ease, transform 0.3s ease; }
+#boss-banner.boss-banner-show { opacity: 1; transform: translate(-50%, 0); }

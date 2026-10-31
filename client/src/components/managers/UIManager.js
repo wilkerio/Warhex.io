@@ -9194,6 +9194,22 @@ export default class UIManager {
         }
     }
 
+    // Big banner for boss spawns and defeats.
+    showBossBanner (text) {
+        let banner = document.getElementById("boss-banner");
+        if (!banner) {
+            banner = document.createElement("div");
+            banner.id = "boss-banner";
+            document.body.appendChild(banner);
+        }
+        banner.textContent = String(text).replace(/\s*Break the shield generators first\./, "");
+        banner.classList.remove("boss-banner-show");
+        void banner.offsetWidth;
+        banner.classList.add("boss-banner-show");
+        clearTimeout(this._bossBannerTimer);
+        this._bossBannerTimer = setTimeout(() => banner.classList.remove("boss-banner-show"), 5000);
+    }
+
     // Small panel listing the three world bosses: on the map or respawning.
     updateBossPanel () {
         const now = Date.now();

@@ -27,6 +27,10 @@ func bossWalletKey(userData UserData) string {
 	return ""
 }
 
+func init() {
+	game.OnBossPoints = saveBossWallet
+}
+
 // claimBossWallet gives a joining player the balance their wallet already holds, or opens the wallet with the starting points.
 func claimBossWallet(player *game.Player, key string) {
 	if key == "" {

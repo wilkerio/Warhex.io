@@ -1579,6 +1579,10 @@ export default class NetworkManager {
     handleChatMessage (payload) {
         const { playerID, message } = payload;
         const player = this.core.gameManager.getPlayerById(playerID);
+        // Boss announcements (spawn / defeat) also get a banner, even if the boss is already gone
+        if (typeof message === "string" && (message.includes(" is awake.") || message.includes("BOSS SLAYER!"))) {
+            this.core.uiManager.showBossBanner(message);
+        }
         if (!player) return;
         this.core.uiManager.addChatMessage(player.name, message, player.color, player);
     }
