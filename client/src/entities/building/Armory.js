@@ -35,15 +35,19 @@ export default class Armory extends Building {
         const { color, size, angleToTarget } = this;
         const rectSize = 20;
         // Draw the turret body (large circle)
-        this._drawCircle(context, 0, 0, size, color, "#666666", 4);
+        this._drawCircle(context, 0, 0, size, this._body(0.4), this._rim(), 3);
 
-
-        // Draw the rectangles
-        context.fillStyle = "#a8a8a8"; // Color of the cannon
+        // Weapon racks: light plates with a dark outline
+        context.fillStyle = this._tone("#ffffff", 0.25);
+        context.strokeStyle = this._body(0.5);
         this._drawRectangles(context, rectSize, size * 0.25);
 
-        // Draw the smaller circle in the middle
-        this._drawCircle(context, 0, 0, size * 0.5, "#a8a8a8", "#666666", 4);
+        // Hub in the owner's colour, with a light spot
+        this._drawCircle(context, 0, 0, size * 0.5, color, this._rim(), 2.5);
+        context.beginPath();
+        context.arc(-size * 0.12, -size * 0.14, size * 0.09, 0, Math.PI * 2);
+        context.fillStyle = "rgba(255, 255, 255, 0.5)";
+        context.fill();
     }
 
     _drawCircle (context, x, y, radius, fillColor, strokeColor, lineWidth) {
@@ -66,6 +70,7 @@ export default class Armory extends Building {
             { x: -rectSize, y: -rectSize + offset }
         ];
 
+        context.lineWidth = 3;
         positions.forEach(({ x, y }) => {
             context.fillRect(x - rectSize / 2, y, rectSize, rectSize);
             context.strokeRect(x - rectSize / 2, y, rectSize, rectSize);

@@ -1452,7 +1452,7 @@ export async function purchaseSkin(userId, skinName, price) {
 }
 
 const BASE_LAYOUTS_TABLE = "base_layouts";
-const BASE_LAYOUTS_LIST_FIELDS = "id, name, author_name, snapshot, created_at";
+const BASE_LAYOUTS_LIST_FIELDS = "id, name, author_name, created_at";
 const BASE_LAYOUTS_SELECT_FIELDS = "id, name, author_name, snapshot, created_at, layout_json";
 
 function normalizeBaseLayoutSnapshot(snapshot) {
@@ -1898,6 +1898,52 @@ export async function publishBaseLayout({ userId, authorName, name, snapshot, bu
     } catch (error) {
         console.error("Error in publishBaseLayout:", error);
         return { success: false, error };
+    }
+}
+
+const baseSnapshotCache = new Map();
+
+// Lazy thumbnail loader: fetches only id+snapshot for the given ids (session cache).
+export async function fetchBaseLayoutSnapshots(ids = []) {
+    const result = new Map();
+    const missing = [];
+    (Array.isArray(ids) ? ids : []).forEach((rawId) => {
+        const id = Number(rawId);
+        if (!Number.isFinite(id) || id <= 0) return;
+        if (baseSnapshotCache.has(id)) result.set(id, baseSnapshotCache.get(id));
+        else missing.push(id);
+    });
+    if (missing.length === 0) return result;
+    try {
+        const authToken = await getCurrentAccessToken();
+        const path = `/rest/v1/${BASE_LAYOUTS_TABLE}?select=id,snapshot&id=in.(${missing.join(",")})`;
+        const res = await postgrestRequestWithRetry(path, { timeoutMs: 15000, authToken }, 1);
+        if (res.ok && Array.isArray(res.data)) {
+            res.data.forEach((row) => {
+                const snap = normalizeBaseLayoutSnapshot(row?.snapshot);
+                baseSnapshotCache.set(Number(row.id), snap);
+                result.set(Number(row.id), snap);
+            });
+        }
+    } catch {}
+    return result;
+}
+
+// Rows owned by the logged-in user (needs the owner SELECT policy). Never throws.
+export async function fetchMyBaseLayouts(userId, limit = 60) {
+    try {
+        if (!userId) return { success: false, data: [] };
+        const authToken = await getCurrentAccessToken();
+        if (!authToken) return { success: false, data: [] };
+        const safeLimit = Math.max(1, Math.min(100, Number(limit) || 60));
+        const path = `/rest/v1/${BASE_LAYOUTS_TABLE}?select=${encodeURIComponent(BASE_LAYOUTS_LIST_FIELDS)}&user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=${safeLimit}`;
+        const res = await postgrestRequestWithRetry(path, { timeoutMs: 12000, authToken }, 1);
+        if (res.ok && Array.isArray(res.data)) {
+            return { success: true, data: res.data.map((row) => ({ ...row, snapshot: null })) };
+        }
+        return { success: false, data: [] };
+    } catch {
+        return { success: false, data: [] };
     }
 }
 

@@ -97,11 +97,13 @@ export default class Soldier extends Unit {
             context.beginPath();
             context.arc(0, 0, this.size * 0.9, 0, Math.PI * 2);
             context.closePath();
-            context.fillStyle = this.color;
+            context.fillStyle = this.bodyColor;
             context.fill();
-            context.strokeStyle = "#666666";
-            context.lineWidth = 4;
+            context.strokeStyle = this.rimColor;
+            context.lineJoin = "round";
+            context.lineWidth = 3;
             context.stroke();
+            this.renderUnitCore(context, shape);
             this.renderSoldierModelOverlay(context, model, shape);
             return;
         }
@@ -116,13 +118,15 @@ export default class Soldier extends Unit {
         context.closePath();
 
         // Fill and stroke the soldier
-        context.fillStyle = this.color;
+        context.fillStyle = this.bodyColor;
         context.fill();
 
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
+        context.strokeStyle = this.rimColor;
+        context.lineJoin = "round";
+        context.lineWidth = 3;
         context.stroke();
-        this.renderSoldierModelOverlay(context, model, shape);
+        this.renderUnitCore(context, shape);
+            this.renderSoldierModelOverlay(context, model, shape);
     }
 
     renderSoldierModelOverlay(context, model, shape) {

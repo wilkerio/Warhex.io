@@ -60,13 +60,14 @@ export default class House extends Building {
     }
 
     _renderHouse (context, worldPosition) {
-        this._drawPentagon(context, this.points[0], this.color);
-        this._drawPentagon(context, this.points[1], "#a8a8a8");
+        this._drawPolygon(context, this.points[0], this._body(0.42), this._rim(), 3);
+        // Owner-coloured inset: the bigger the house, the bigger the inset
+        this._drawPolygon(context, this.points[1], this.color, this._tone("#ffffff", 0.3), 2);
     }
 
     _drawPentagon (context, points, fillColor) {
         // Draw the pentagon using pre-calculated points
-        this._drawPolygon(context, points, fillColor, "#666666", 4);
+        this._drawPolygon(context, points, fillColor, this.metalEdge, 4);
     }
 
 

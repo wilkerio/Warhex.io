@@ -1,6 +1,6 @@
 const { Client, GatewayIntentBits, Events, Partials } = require("discord.js");
 const { config } = require("./config");
-const { commandMap } = require("./commands");
+const { commandMap, novidade } = require("./commands");
 const { createDashboardServer } = require("./dashboard/server");
 const { getGuildSettings } = require("./dashboard/store");
 const { generateAiWelcomeTemplate, generateAiDiscordReply, isAiWelcomeEnabled } = require("./openai");
@@ -38,6 +38,17 @@ client.once(Events.ClientReady, (readyClient) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isModalSubmit()) {
+    try {
+      await novidade.handleModal(interaction);
+    } catch (error) {
+      console.error("Modal submit failed:", error);
+      const reply = { content: "Erro ao publicar a atualização.", ephemeral: true };
+      if (interaction.deferred || interaction.replied) await interaction.editReply(reply.content).catch(() => {});
+      else await interaction.reply(reply).catch(() => {});
+    }
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
 
   const command = commandMap.get(interaction.commandName);

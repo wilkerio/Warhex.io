@@ -376,6 +376,16 @@ export default class Player extends Renderable {
     }
 
 
+    get edgeColor () {
+        if (this._edgeFor !== this.color) {
+            this._edgeFor = this.color;
+            const c = Building._parseColor(this.color);
+            const mix = (a, b) => Math.round(a + (b - a) * 0.5);
+            this._edge = c ? `rgb(${mix(c.r, 13)}, ${mix(c.g, 6)}, ${mix(c.b, 32)})` : "#3a2d63";
+        }
+        return this._edge;
+    }
+
     render(context, camera, deltaTime) {
         // Ensure skin is loaded before rendering
         this.ensureSkinLoaded();
@@ -384,13 +394,13 @@ export default class Player extends Renderable {
         const screenX = this.position.x - camera.x;
         const screenY = this.position.y - camera.y;
 
-        const circleBorder = (radius, color, rotation) => {
-            const lineWidth = 6;
+        const circleBorder = (radius, color, rotation, lineWidth = 6, dash = null) => {
             const circumference = 2 * Math.PI * (radius - lineWidth / 2);
             const dashCount = circumference / 60; // Number of dashes in the circle
             const dashSize = circumference / (dashCount * 2); // Each dash and gap are equal
             context.save();
-            context.setLineDash([dashSize, dashSize]);
+            context.setLineDash(dash || [dashSize, dashSize]);
+            context.lineCap = "round";
             context.translate(screenX, screenY); // Translate to the center of the circle
             context.rotate(rotation); // Rotate around the center
             context.beginPath();
@@ -417,7 +427,7 @@ export default class Player extends Renderable {
             context.closePath();
 
             // Set the stroke style and draw the border
-            context.strokeStyle = "#666666";
+            context.strokeStyle = this.edgeColor;
             context.lineWidth = 4; // Set the width of the border
             context.stroke();
 
@@ -481,10 +491,7 @@ export default class Player extends Renderable {
         this.borderRotation += deltaTime * 1 / 20000;
 
         if (this.hasSpawnProtection) {
-            const isNostalgia = ThemeManager.currentTheme === "nostalgia";
-            const protectionColor = isNostalgia
-                ? (ThemeManager.currentThemeProperties.redColor || "rgba(255, 0, 0, 0.25)")
-                : "rgba(57,255,20,0.9)";
+            const protectionColor = "rgba(57,255,20,0.45)";
             circleBorder(this.spawnProtectionRadius, protectionColor, this.borderRotation);
         }
 
@@ -493,7 +500,8 @@ export default class Player extends Renderable {
         const wallOuterRingOffset = 3;
         const wallSize = Number(BuildingSizes?.WALL?.size) || 27;
         const helperRadius = Math.max(this.coreRadius.max + 16, this.buildingRadius.max + wallOuterRingOffset - wallSize);
-        circleBorder(helperRadius, outerLimitColor, 0); // Limite (cinza) - fixed
+        // Build limit: thin, soft violet dashes (round caps) instead of heavy grey bars
+        circleBorder(helperRadius, outerLimitColor, 0, 3, [2, 16]); // fixed
         baseCore();
 
 

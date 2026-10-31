@@ -97,16 +97,19 @@
         content="Build your base, defend territory, and outplay opponents in a fast browser strategy game. No download required.">
     <meta property="og:site_name" content="Warhex.io">
     <meta property="og:url" content="https://warhex.io/">
-    <meta property="og:image" content="https://warhex.io/assets/android-chrome-512x512.png">
+    <meta property="og:image" content="https://warhex.io/assets/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Warhex.io - Free Multiplayer Strategy .io Game">
     <meta name="twitter:description"
         content="Play Warhex.io in your browser and fight for map control in a fast multiplayer strategy game.">
-    <meta name="twitter:image" content="https://warhex.io/assets/android-chrome-512x512.png">
+    <meta name="twitter:image" content="https://warhex.io/assets/og-image.png">
     <link rel="stylesheet" type="text/css" href="style.css">
-    <link rel="icon" type="image/svg+xml" href="assets/favicon-orb.svg">
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <link rel="manifest" href="assets/site.webmanifest">
     <style>
         .seo-shell {
@@ -204,7 +207,7 @@
             "@type": "VideoGame",
             "name": "Warhex.io",
             "url": "https://warhex.io/",
-            "image": "https://warhex.io/assets/android-chrome-512x512.png",
+            "image": "https://warhex.io/assets/og-image.png",
             "description": "A free browser multiplayer strategy game focused on base building, defense, map control, and real-time tactical online battles.",
             "genre": [
                 "Strategy",
@@ -433,6 +436,10 @@
             <div class="menu-card">
                 <button id="skin-library-exit" class="exit-button">x</button>
                 <h1>Your Skins</h1>
+                <div class="skin-library-toolbar">
+                    <input type="search" id="skin-library-search" placeholder="Search skins" autocomplete="off" aria-label="Search skins" />
+                    <span id="skin-library-count"></span>
+                </div>
                 <div id="skin-grid-container">
                     <!-- Skins will be loaded here dynamically -->
                 </div>
@@ -448,20 +455,41 @@
 
         <div class="warhex-menu-wrap">
             <div id="game-title">
-                <h1 class="warhex-logo">Warhex<span>.io</span></h1>
+                <h1 class="warhex-logo warhex-logo-brand"><img src="assets/brand/warhex-horizontal-primary.svg" alt="Warhex.io" width="396" height="100"></h1>
+                <p id="menu-tagline" class="menu-tagline">Build. Defend. Conquer.</p>
+                <p id="menu-online" class="menu-online" hidden><span class="menu-online-dot" aria-hidden="true"></span><span id="menu-online-text"></span></p>
             </div>
 
             <div class="menu-card">
                 <div id="account-container">
                     <div class="player-input-container" data-embedded-into-account="1">
-                        <input
-                            type="text"
-                            class="player-name-input"
-                            id="player-name"
-                            placeholder="Player Name"
-                            maxlength="20"
-                        >
-                        <div id="logged-in-nickname" style="display: none;"></div>
+                        <div class="menu-identity-row">
+                            <div id="skin-selector-wrapper">
+                                <div id="skin-selector">
+                                    <button id="skin-carousel-prev-menu" class="skin-nav-btn" aria-label="Previous skin">&#10094;</button>
+                                    <div id="skin-preview-circle" class="skin-circle" title="See all skins">
+                                        <img id="current-skin-img" src="" alt="Skin" style="display: none;">
+                                        <p id="skin-name-display">Default</p>
+                                    </div>
+                                    <button id="skin-carousel-next-menu" class="skin-nav-btn" aria-label="Next skin">&#10095;</button>
+                                </div>
+                                <button id="skin-use-button" class="skin-use-btn" disabled style="display: none;">Equipped</button>
+                                <div class="menu-skin-meta">
+                                    <span id="menu-skin-label" aria-live="polite"></span>
+                                    <button id="skin-random-menu" type="button" title="Random skin" aria-label="Random skin">&#127922;</button>
+                                </div>
+                            </div>
+                            <div class="menu-name-field">
+                                <input
+                                    type="text"
+                                    class="player-name-input"
+                                    id="player-name"
+                                    placeholder="Player Name"
+                                    maxlength="20"
+                                >
+                                <div id="logged-in-nickname" style="display: none;"></div>
+                            </div>
+                        </div>
 
                         <div class="mode-selector-container">
                             <button class="mode-select-button" id="mode-select-button" type="button">
@@ -492,16 +520,12 @@
                         <button id="shop-button" style="display: none;">Shop</button>
                     </div>
 
-                    <div id="skin-selector-wrapper">
-                        <div id="skin-selector">
-                            <button id="skin-carousel-prev-menu" class="skin-nav-btn">&#10094;</button>
-                            <div id="skin-preview-circle" class="skin-circle">
-                                <img id="current-skin-img" src="" alt="Skin" style="display: none;">
-                                <p id="skin-name-display">Default</p>
-                            </div>
-                            <button id="skin-carousel-next-menu" class="skin-nav-btn">&#10095;</button>
-                        </div>
-                        <button id="skin-use-button" class="skin-use-btn" disabled style="display: none;">Equipped</button>
+                    <div class="daily-missions" id="daily-missions">
+                        <button type="button" class="daily-missions-btn" id="daily-missions-btn" aria-expanded="false" aria-controls="daily-missions-panel">
+                            <span id="daily-missions-label">Daily missions</span>
+                            <span class="daily-missions-badge" id="daily-missions-badge">0/3</span>
+                        </button>
+                        <div class="daily-missions-panel" id="daily-missions-panel" hidden></div>
                     </div>
 
                     <div class="progress-container" id="level-progression" style="display: none;">
@@ -510,7 +534,7 @@
                         <div class="progress-text">0 / 50 XP</div>
                     </div>
 
-                    <h1 id="account-handle">@quest</h1>
+                    <h1 id="account-handle">@guest</h1>
 
                     <div id="stats-container" style="display: none;">
                         <div>
@@ -538,6 +562,7 @@
                     </div>
                 </div>
             </div>
+            <nav id="menu-socials" class="menu-socials" aria-label="Community" hidden></nav>
         </div>
 
         <div id="legal-links-corner">
@@ -571,11 +596,15 @@
         <div id="game-over-content">
             <h1><span>Killed by</span> <span id="game-over-killed-by">Eric</span></h1>
             <div id="game-over-stats">
-                <p><strong>Score:</strong> <span id="game-over-score">0</span></p>
-                <p><strong>Time:</strong> <span id="game-over-time-survived">0s</span></p>
+                <div class="go-stat"><span class="go-stat-label" id="go-label-time">Time</span><strong id="game-over-time-survived">0s</strong></div>
+                <div class="go-stat"><span class="go-stat-label" id="go-label-kills">Kills</span><strong id="game-over-kills">0</strong></div>
+                <div class="go-stat"><span class="go-stat-label" id="go-label-score">Score</span><strong id="game-over-score">0</strong></div>
             </div>
+            <div id="game-over-record" class="go-record" hidden></div>
+            <div id="game-over-xp" class="go-xp" hidden></div>
             <div class="actions">
-                <button class="continue-button" id="continue-button">Continue</button>
+                <button class="wh-btn wh-btn-primary" id="play-again-button" type="button">Play again</button>
+                <button class="wh-btn wh-btn-ghost continue-button" id="continue-button" type="button">Menu</button>
             </div>
 
         </div>
@@ -630,7 +659,7 @@
                 </div>
                 <div id="chat-suggestions-container"></div>
                 <div class="actions">
-                    <input type="text" class="chat-message-input" id="chat-message-input" placeholder="Message">
+                    <input type="text" class="chat-message-input" id="chat-message-input" placeholder="Press Enter to chat">
                     <button class="chat-button" id="chat-button">Send</button>
                 </div>
             </div>

@@ -162,7 +162,7 @@ export default class Portal extends Building {
         context.beginPath();
         context.arc(0, 0, this.size, 0, Math.PI * 2);
         context.fillStyle = "#120626";
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.fill();
         context.stroke();

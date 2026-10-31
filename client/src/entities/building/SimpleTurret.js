@@ -95,18 +95,27 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = this.color;
+        context.fillStyle = this._body(0.38);
         context.fill();
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
+        context.strokeStyle = this._rim();
+        context.lineWidth = 3;
         context.stroke();
+
+        // Owner-coloured ring under the hub keeps the team readable
+        context.beginPath();
+        context.arc(0, 0, this.size * 0.72, 0, Math.PI * 2);
+        context.strokeStyle = this.color;
+        context.globalAlpha = 0.7;
+        context.lineWidth = 2;
+        context.stroke();
+        context.globalAlpha = 1;
     }
 
     _drawCannon (context, recoilOffset, cannonWidth, cannonLength) {
-        context.fillStyle = "#a8a8a8";
+        context.fillStyle = this._tone("#ffffff", 0.25);
         context.fillRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.25, cannonWidth, cannonLength);
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
+        context.strokeStyle = this._body(0.5);
+        context.lineWidth = 3;
         context.strokeRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.25, cannonWidth, cannonLength);
     }
 
@@ -120,9 +129,9 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.5, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -144,9 +153,9 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, circleRadius, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -167,8 +176,8 @@ export default class SimpleTurret extends Building {
         const rightCannonX = cannonSpacing / 2;
 
         // Draw both cannons
-        context.fillStyle = "#a8a8a8";
-        context.strokeStyle = "#666666";
+        context.fillStyle = this.metalLight;
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
 
         // Left Cannon
@@ -184,7 +193,7 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, circleRadius, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
         context.stroke();
     }
@@ -201,9 +210,9 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.6, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -217,8 +226,8 @@ export default class SimpleTurret extends Building {
         const spacing = this.cannonWidth * 0.55;
         const y = recoilOffset - cannonLength - this.size * 0.25;
 
-        context.fillStyle = "#a8a8a8";
-        context.strokeStyle = "#666666";
+        context.fillStyle = this.metalLight;
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 3.5;
 
         context.fillRect(-spacing - cannonWidth / 2, y, cannonWidth, cannonLength);
@@ -231,9 +240,9 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.56, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#d67a7a";
+        context.fillStyle = this._tone("#8F6BFF", 0.55);
         context.fill();
-        context.strokeStyle = "#7a3434";
+        context.strokeStyle = this._body(0.5);
         context.lineWidth = 4;
         context.stroke();
     }
@@ -249,9 +258,9 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.5, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8";
+        context.fillStyle = this.metalLight;
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -265,8 +274,8 @@ export default class SimpleTurret extends Building {
         const spacing = this.cannonWidth * 0.58;
         const y = recoilOffset - cannonLength - this.size * 0.24;
 
-        context.fillStyle = "#a8a8a8";
-        context.strokeStyle = "#666666";
+        context.fillStyle = this.metalLight;
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 3.5;
 
         context.fillRect(-spacing - cannonWidth / 2, y, cannonWidth, cannonLength);
@@ -277,9 +286,9 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.52, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#b4b4b4";
+        context.fillStyle = this.metalLight;
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -297,8 +306,8 @@ export default class SimpleTurret extends Building {
         const sideCannonLength = this.cannonLength * 0.62;
         const sideOffsetX = mainCannonWidth * 0.75;
         const sideY = recoilOffset - sideCannonLength - this.size * 0.18;
-        context.fillStyle = "#a8a8a8";
-        context.strokeStyle = "#666666";
+        context.fillStyle = this.metalLight;
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 3;
         context.fillRect(sideOffsetX, sideY, sideCannonWidth, sideCannonLength);
         context.strokeRect(sideOffsetX, sideY, sideCannonWidth, sideCannonLength);
@@ -308,9 +317,9 @@ export default class SimpleTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.52, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#b4b4b4";
+        context.fillStyle = this.metalLight;
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }

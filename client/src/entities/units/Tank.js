@@ -181,11 +181,13 @@ export default class Tank extends Unit {
             context.beginPath();
             context.arc(0, 0, this.size * 0.95, 0, Math.PI * 2);
             context.closePath();
-            context.fillStyle = this.color;
+            context.fillStyle = this.bodyColor;
             context.fill();
-            context.strokeStyle = "#666666";
-            context.lineWidth = 4;
+            context.strokeStyle = this.rimColor;
+            context.lineJoin = "round";
+            context.lineWidth = 3;
             context.stroke();
+            this.renderUnitCore(context, shape);
             this.renderTankModelOverlay(context, model, shape);
             return;
         }
@@ -200,13 +202,15 @@ export default class Tank extends Unit {
         context.closePath();
 
         // Fill and stroke the tank
-        context.fillStyle = this.color;
+        context.fillStyle = this.bodyColor;
         context.fill();
 
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
+        context.strokeStyle = this.rimColor;
+        context.lineJoin = "round";
+        context.lineWidth = 3;
         context.stroke();
-        this.renderTankModelOverlay(context, model, shape);
+        this.renderUnitCore(context, shape);
+            this.renderTankModelOverlay(context, model, shape);
     }
 
     renderTankModelOverlay (context, model, shape) {
@@ -308,7 +312,7 @@ export default class Tank extends Unit {
         context.fillRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.25, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.25, cannonWidth, cannonLength);
 
@@ -319,7 +323,7 @@ export default class Tank extends Unit {
         context.closePath();
         context.fillStyle = "#a8a8a8"; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -351,7 +355,7 @@ export default class Tank extends Unit {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.stroke();
 
@@ -363,7 +367,7 @@ export default class Tank extends Unit {
 
         context.fillStyle = "#9a9a9a";
         context.fillRect(tailX, tailY, tailWidth, tailHeight);
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 3;
         context.strokeRect(tailX, tailY, tailWidth, tailHeight);
 

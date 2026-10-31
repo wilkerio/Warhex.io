@@ -7,6 +7,11 @@ import { BuildingManager } from "./BuildingManager.js";
 import ThemeManager from "./ThemeManager.js";
 import UnitManager from "./UnitManager.js";
 import LanguageManager from "./LanguageManager.js";
+import Feedback from "../Feedback.js";
+import { addXp, getProgress, recordMatch, xpForMatch } from "../Progression.js";
+import { getMissions, reportMission, countCompleted, MISSION_BONUS_XP } from "../Missions.js";
+
+const baseSnapshotLoader = (ids) => (typeof supabaseClientApi?.fetchBaseLayoutSnapshots === "function" ? supabaseClientApi.fetchBaseLayoutSnapshots(ids) : Promise.resolve(new Map()));
 
 const fetchPublicBaseLayoutByIdSafe = async (layoutId) => {
     if (typeof supabaseClientApi?.fetchPublicBaseLayoutById === "function") {
@@ -95,6 +100,9 @@ export default class UIManager {
         this._baseLayoutHotkeyLoadInFlight = false;
         this._cameraZoomInitialized = false;
         this.tutorialPendingStart = false;
+        this.tutorialQuickPending = false;
+        this.tutorialQuickMode = false;
+        this.feedback = new Feedback(core);
         this.tutorialModeActive = false;
         this.tutorialPollTimer = null;
         this.tutorialStartedAt = 0;
@@ -127,6 +135,8 @@ export default class UIManager {
         this.addLoginDialogButtonListener();
         this.addPlayButtonListener();
         this.addContinueButtonListener();
+        this.addPlayAgainListener();
+        this.initMissionsUI();
         this.addMenuDialogButtonListener();
         this.core?.networkManager?.runStartupJoinBlockChecks?.();
         this.addTutorialButtonListener();
@@ -142,6 +152,13 @@ export default class UIManager {
         this.addChatButtonElementListener();
         this.addUnitControlsListener();
         this.addAutoBuildMenuButtons();
+        this.renderMenuSocials();
+        this.updateMenuOnline();
+        if (!this._menuOnlineTimer) {
+            this._menuOnlineTimer = setInterval(() => {
+                if (document.getElementById("menu-container")?.offsetParent) this.updateMenuOnline();
+            }, 20000);
+        }
         this.addMusicControls();
         this.placeGroupTroopsBesidePower();
         this.applyHudConfig();
@@ -277,6 +294,8 @@ export default class UIManager {
         const playButton = document.getElementById("play-button");
         if (playButton) {
             playButton.dataset.menuMode = normalizedMode;
+            // Shown next to "Play" so the button says exactly what you are joining
+            playButton.dataset.modeLabel = modeMeta[normalizedMode]?.title || normalizedMode.toUpperCase();
         }
 
         if (persist) {
@@ -462,6 +481,54 @@ export default class UIManager {
         });
     }
 
+    // Community links shown under the menu card. Empty url = not shown (nothing invented).
+    // Fill in youtube / tiktok / facebook with the real channel links.
+    static SOCIAL_LINKS = {
+        discord: "", // already in the footer links
+        youtube: "",
+        tiktok: "",
+        facebook: ""
+    };
+
+    renderMenuSocials () {
+        const nav = document.getElementById("menu-socials");
+        if (!nav) return;
+        nav.textContent = "";
+        const names = { discord: "Discord", youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook" };
+        Object.entries(UIManager.SOCIAL_LINKS).forEach(([key, url]) => {
+            if (!url) return;
+            const a = document.createElement("a");
+            a.href = url;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.className = `menu-social menu-social-${key}`;
+            a.textContent = names[key];
+            nav.appendChild(a);
+        });
+        nav.hidden = nav.children.length === 0;
+    }
+
+    // "N playing now" next to the logo; hidden when the count is unavailable or zero
+    async updateMenuOnline () {
+        const box = document.getElementById("menu-online");
+        const text = document.getElementById("menu-online-text");
+        if (!box || !text) return;
+        try {
+            const base = String(this.core?.networkManager?.network?.loadBalancerAddress || "").replace(/\/$/, "");
+            if (!base) return;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 4000);
+            const response = await fetch(`${base}/online`, { signal: controller.signal });
+            clearTimeout(timer);
+            const { online } = await response.json();
+            const count = Number(online) || 0;
+            box.hidden = count <= 0;
+            text.textContent = this.t("menu.online", { count });
+        } catch (error) {
+            box.hidden = true;
+        }
+    }
+
     applyLanguage ({ refreshLeaderboard = false } = {}) {
         const setText = (selector, key) => {
             const el = document.querySelector(selector);
@@ -475,10 +542,10 @@ export default class UIManager {
         document.documentElement.lang = this.languageManager.getLanguage();
         const lang = this.languageManager.getLanguage();
         const changelogButtonLabel = lang === "pt"
-            ? "Atualizacoes"
+            ? "Atualizações"
             : (lang === "es" ? "Actualizaciones" : "Changelog");
         const changelogSubtitle = lang === "pt"
-            ? "Ultimas atualizacoes e correcoes"
+            ? "Últimas atualizações e correções"
             : (lang === "es" ? "Ultimas actualizaciones y correcciones" : "Latest updates and fixes");
 
         setText("#language-label", "language.label");
@@ -572,11 +639,13 @@ export default class UIManager {
         this.renderLocalizedChangelog();
 
         setText("#game-over-content h1 span:first-child", "game.killedBy");
-        const scoreStrong = document.querySelector("#game-over-stats p:nth-child(1) strong");
-        const timeStrong = document.querySelector("#game-over-stats p:nth-child(2) strong");
-        if (scoreStrong) scoreStrong.textContent = `${this.t("menu.score")}:`;
-        if (timeStrong) timeStrong.textContent = `${this.t("game.time")}:`;
-        setText("#continue-button", "game.continue");
+        setText("#go-label-score", "menu.score");
+        setText("#go-label-time", "game.time");
+        setText("#go-label-kills", "menu.kills");
+        setText("#play-again-button", "go.playAgain");
+        setText("#continue-button", "go.menu");
+        setText("#daily-missions-label", "missions.title");
+        this.renderMissions?.();
         setText("#game-settings .slider button", "game.settings");
         setText("#game-settings .theme-settings p", "game.theme");
         const removeGridLabel = document.querySelector('label[for="remove-grid-checkbox"]');
@@ -592,8 +661,10 @@ export default class UIManager {
         setText("#chat-button", "game.send");
         this.syncGroupTroopsState(Boolean(this.groupUnitsActive), false);
         setText("#top-menu-pulltab", "game.menu");
+        setText("#menu-tagline", "menu.tagline");
+        this.updateMenuOnline?.();
         const topThemeBtn = document.getElementById("top-theme-btn");
-        if (topThemeBtn) topThemeBtn.textContent = this.t("game.theme").replace(":", "");
+        if (topThemeBtn) topThemeBtn.textContent = this.t("settings.title");
         const topDiscordBtn = document.getElementById("top-discord-btn");
         if (topDiscordBtn) topDiscordBtn.textContent = this.t("menu.discord");
         const statsLabels = document.querySelectorAll("#stats-container > div > p:first-child");
@@ -1292,7 +1363,7 @@ export default class UIManager {
             return this.normalizeKeybindValue(hotkeys[upgradeId]) === key;
         });
         if (matchingIds.length <= 1) return matchingIds[0] || "";
-        this.notifySystemWarning(`Key ${this.formatKeybindLabel(key)} is mapped to multiple upgrade actions. Keep only one.`);
+        this.notifySystemWarning(this.t("ui.keyMultiUpgrade", { key: this.formatKeybindLabel(key) }));
         return "";
     }
 
@@ -1417,13 +1488,13 @@ export default class UIManager {
             { key: "selectSiegeOnly", label: this.t("key.action.selectSiegeOnly"), group: this.t("key.group.selection") },
             { key: "selectCommander", label: this.t("key.action.selectCommander"), group: this.t("key.group.selection") },
             { key: "selectAllUnits", label: this.t("key.action.selectAllUnits"), group: this.t("key.group.selection") },
-            { key: "selectCommanderSoldiers", label: "Commander + Soldiers", group: this.t("key.group.selection") },
-            { key: "selectCommanderTanks", label: "Commander + Tanks", group: this.t("key.group.selection") },
-            { key: "selectCommanderSiege", label: "Commander + Siege", group: this.t("key.group.selection") },
-            { key: "selectCommanderSoldiersTanks", label: "Commander + Soldiers + Tanks", group: this.t("key.group.selection") },
-            { key: "selectCommanderSoldiersSiege", label: "Commander + Soldiers + Siege", group: this.t("key.group.selection") },
-            { key: "selectCommanderTanksSiege", label: "Commander + Tanks + Siege", group: this.t("key.group.selection") },
-            { key: "selectCommanderArmy", label: "Commander + Army", group: this.t("key.group.selection") },
+            { key: "selectCommanderSoldiers", label: this.t("key.action.selectCommanderSoldiers"), group: this.t("key.group.selection") },
+            { key: "selectCommanderTanks", label: this.t("key.action.selectCommanderTanks"), group: this.t("key.group.selection") },
+            { key: "selectCommanderSiege", label: this.t("key.action.selectCommanderSiege"), group: this.t("key.group.selection") },
+            { key: "selectCommanderSoldiersTanks", label: this.t("key.action.selectCommanderSoldiersTanks"), group: this.t("key.group.selection") },
+            { key: "selectCommanderSoldiersSiege", label: this.t("key.action.selectCommanderSoldiersSiege"), group: this.t("key.group.selection") },
+            { key: "selectCommanderTanksSiege", label: this.t("key.action.selectCommanderTanksSiege"), group: this.t("key.group.selection") },
+            { key: "selectCommanderArmy", label: this.t("key.action.selectCommanderArmy"), group: this.t("key.group.selection") },
             { key: "toggleMap", label: this.t("key.action.toggleMap"), group: this.t("key.group.hud") },
             { key: "returnToBase", label: this.t("key.action.returnToBase"), group: this.t("key.group.hud") },
             { key: "viewAllPlayers", label: this.t("key.action.viewAllPlayers"), group: this.t("key.group.hud") },
@@ -1431,18 +1502,17 @@ export default class UIManager {
             { key: "toggleGroupTroops", label: this.t("key.action.toggleGroupTroops"), group: this.t("key.group.hud") },
             { key: "defensePlacement", label: this.t("key.action.defensePlacement"), group: this.t("key.group.defense") },
             { key: "defenseRemount", label: this.t("key.action.defenseRemount"), group: this.t("key.group.defense") },
-            { key: "toggleHudMiniMap", label: "Toggle Minimap", group: this.t("key.group.hud") },
-            { key: "toggleHudChat", label: "Minimize Chat", group: this.t("key.group.hud") },
-            { key: "toggleHudLeaderboard", label: "Minimize Rank", group: this.t("key.group.hud") },
-            { key: "toggleHudToolbar", label: "Toggle Toolbar", group: this.t("key.group.hud") },
-            { key: "toggleHudGroupTroopsPanel", label: "Toggle Group Troops", group: this.t("key.group.hud") },
+            { key: "toggleHudChat", label: this.t("key.action.toggleHudChat"), group: this.t("key.group.hud") },
+            { key: "toggleHudLeaderboard", label: this.t("key.action.toggleHudLeaderboard"), group: this.t("key.group.hud") },
+            { key: "toggleHudToolbar", label: this.t("key.action.toggleHudToolbar"), group: this.t("key.group.hud") },
+            { key: "toggleHudGroupTroopsPanel", label: this.t("key.action.toggleHudGroupTroopsPanel"), group: this.t("key.group.hud") },
             { key: "upgrade1", label: this.t("key.action.upgrade1"), group: this.t("key.group.upgrades") },
             { key: "upgrade2", label: this.t("key.action.upgrade2"), group: this.t("key.group.upgrades") },
             { key: "upgrade3", label: this.t("key.action.upgrade3"), group: this.t("key.group.upgrades") },
             { key: "upgradeDestroy", label: this.t("key.action.upgradeDestroy"), group: this.t("key.group.upgrades") },
             { key: "upgradeBarracksToggle", label: this.t("key.action.upgradeBarracksToggle"), group: this.t("key.group.upgrades") },
-            { key: "upgradeAllMode", label: "Upgrade All Mode", group: this.t("key.group.upgrades") },
-            { key: "upgradeDestroyAll", label: "Sell All", group: this.t("key.group.upgrades") }
+            { key: "upgradeAllMode", label: this.t("key.action.upgradeAllMode"), group: this.t("key.group.upgrades") },
+            { key: "upgradeDestroyAll", label: this.t("key.action.upgradeDestroyAll"), group: this.t("key.group.upgrades") }
         ];
     }
 
@@ -1994,46 +2064,75 @@ export default class UIManager {
         const wrap = document.createElement("div");
         wrap.id = "hud-customization-panel";
         wrap.className = "hud-customization-panel";
+        const t = (key) => this.t(key);
         wrap.innerHTML = `
-            <h3>HUD Customization</h3>
-            <p class="hud-customization-help">Use Keybind Manager to configure all keys (selection, commander combos, upgrades and direct upgrade hotkeys with preview). Layout edit controls stay here.</p>
-            <div class="hud-customization-actions">
-                <button type="button" id="hud-open-keybind-screen">Keybind Manager</button>
-                <button type="button" id="hud-customize-toggle">Enable HUD Edit</button>
-                <button type="button" id="hud-customize-save">Save Layout</button>
-                <button type="button" id="hud-customize-reset">Reset HUD</button>
-            </div>
-            <div class="hud-camera-controls">
-                <label>Camera Speed <input id="hud-camera-speed" type="number" min="0.5" max="20" step="0.1" value="3"></label>
-                <label>Camera Zoom <input id="hud-camera-zoom" type="number" min="0.05" max="8" step="0.05" value="1.5"></label>
-                <label>Scroll Speed <input id="hud-camera-scroll-speed" type="number" min="0.1" max="10" step="0.1" value="1.5"></label>
-            </div>
-            <div class="hud-unit-shape-controls">
-                <label>Soldier Shape
-                    <select id="hud-shape-soldier">
-                        <option value="triangle">Triangle</option>
-                        <option value="round">Round</option>
-                    </select>
-                </label>
-                <label>Tank Shape
-                    <select id="hud-shape-tank">
-                        <option value="triangle">Triangle</option>
-                        <option value="round">Round</option>
-                    </select>
-                </label>
-                <label>Siege Shape
-                    <select id="hud-shape-siege">
-                        <option value="triangle">Triangle</option>
-                        <option value="round">Round</option>
-                    </select>
-                </label>
-                <button type="button" id="hud-open-model-screen" class="hud-open-model-btn">Unit Models</button>
-            </div>
-            <div class="hud-customization-shortcuts">
-                <span>Tip: Key changes are saved automatically while you edit in Keybind Manager.</span>
-            </div>
+            <section class="settings-section">
+                <h4 class="settings-section-title">${t("settings.camera")}</h4>
+                <div class="hud-camera-controls">
+                    <label class="settings-slider">
+                        <span class="settings-slider-head">${t("settings.cameraSpeed")} <output data-for="hud-camera-speed"></output></span>
+                        <input id="hud-camera-speed" type="range" min="0.5" max="12" step="0.5" value="3">
+                    </label>
+                    <label class="settings-slider">
+                        <span class="settings-slider-head">${t("settings.cameraZoom")} <output data-for="hud-camera-zoom"></output></span>
+                        <input id="hud-camera-zoom" type="range" min="0.3" max="3" step="0.05" value="1.5">
+                    </label>
+                    <label class="settings-slider">
+                        <span class="settings-slider-head">${t("settings.scrollSpeed")} <output data-for="hud-camera-scroll-speed"></output></span>
+                        <input id="hud-camera-scroll-speed" type="range" min="0.1" max="5" step="0.1" value="1.5">
+                    </label>
+                </div>
+            </section>
+            <section class="settings-section">
+                <h4 class="settings-section-title">${t("settings.units")}</h4>
+                <div class="hud-unit-shape-controls">
+                    <label>${t("settings.soldierShape")}
+                        <select id="hud-shape-soldier">
+                            <option value="triangle">${t("settings.shapeTriangle")}</option>
+                            <option value="round">${t("settings.shapeRound")}</option>
+                        </select>
+                    </label>
+                    <label>${t("settings.tankShape")}
+                        <select id="hud-shape-tank">
+                            <option value="triangle">${t("settings.shapeTriangle")}</option>
+                            <option value="round">${t("settings.shapeRound")}</option>
+                        </select>
+                    </label>
+                    <label>${t("settings.siegeShape")}
+                        <select id="hud-shape-siege">
+                            <option value="triangle">${t("settings.shapeTriangle")}</option>
+                            <option value="round">${t("settings.shapeRound")}</option>
+                        </select>
+                    </label>
+                    <button type="button" id="hud-open-model-screen" class="hud-open-model-btn">${t("settings.unitModels")}</button>
+                </div>
+            </section>
+            <section class="settings-section">
+                <h4 class="settings-section-title">${t("settings.hudAndKeys")}</h4>
+                <div class="hud-customization-actions">
+                    <button type="button" id="hud-open-keybind-screen" class="settings-btn-primary">${t("settings.keybindManager")}</button>
+                    <button type="button" id="hud-customize-toggle">${t("settings.editHud")}</button>
+                    <button type="button" id="hud-customize-save">${t("settings.saveLayout")}</button>
+                    <button type="button" id="hud-customize-reset" class="settings-btn-danger">${t("settings.resetHud")}</button>
+                </div>
+                <p class="hud-customization-help">${t("settings.hudHelp")}</p>
+            </section>
         `;
         settingsPanel.appendChild(wrap);
+
+        // Group the static Theme + Grid blocks from index.html under one "Visual" heading
+        const themeBlock = settingsPanel.querySelector(".theme-settings");
+        const gridBlock = settingsPanel.querySelector(".misc-settings");
+        if (themeBlock && !settingsPanel.querySelector(".settings-visual-section")) {
+            const visual = document.createElement("section");
+            visual.className = "settings-section settings-visual-section";
+            const heading = document.createElement("h4");
+            heading.className = "settings-section-title";
+            heading.textContent = this.t("settings.visual");
+            themeBlock.parentNode.insertBefore(visual, themeBlock);
+            visual.append(heading, themeBlock);
+            if (gridBlock) visual.appendChild(gridBlock);
+        }
 
         const openKeyScreenBtn = wrap.querySelector("#hud-open-keybind-screen");
         const openModelScreenBtn = wrap.querySelector("#hud-open-model-screen");
@@ -2097,11 +2196,22 @@ export default class UIManager {
         const bindCameraInput = (id, key) => {
             const el = wrap.querySelector(id);
             if (!el) return;
+            const output = wrap.querySelector(`output[data-for="${el.id}"]`);
+            const showValue = () => {
+                if (output) output.textContent = `${Number(el.value).toFixed(key === "zoom" ? 2 : 1)}×`;
+            };
             const applyFromField = () => {
+                showValue();
                 this.setCameraControlValue(key, el.value, { applyZoom: key === "zoom" });
             };
+            // Sliders apply live so the effect is visible while dragging
+            el.addEventListener("input", applyFromField);
             el.addEventListener("change", applyFromField);
-            el.addEventListener("blur", applyFromField);
+            showValue();
+            this._refreshCameraSliderLabels = () => wrap.querySelectorAll('input[type="range"]').forEach((input) => {
+                input.dispatchEvent(new CustomEvent("warhex:label"));
+            });
+            el.addEventListener("warhex:label", showValue);
         };
 
         openKeyScreenBtn?.addEventListener("click", () => this.showKeybindEditor(true));
@@ -2163,14 +2273,15 @@ export default class UIManager {
         setVal("#hud-camera-speed", String(this.getCameraControlValue("speed", 3)));
         setVal("#hud-camera-zoom", String(this.getCameraControlValue("zoom", 1.5)));
         setVal("#hud-camera-scroll-speed", String(this.getCameraControlValue("scrollSpeed", 1.5)));
+        this._refreshCameraSliderLabels?.();
         setVal("#hud-shape-soldier", this.hudConfig?.unitShapes?.soldier || "triangle");
         setVal("#hud-shape-tank", this.hudConfig?.unitShapes?.tank || "triangle");
         setVal("#hud-shape-siege", this.hudConfig?.unitShapes?.siege || "triangle");
         this.renderUpgradeHotkeySettingsUI(wrap);
         const keyScreenBtn = wrap.querySelector("#hud-open-keybind-screen");
-        if (keyScreenBtn) keyScreenBtn.textContent = "Keybind Manager";
+        if (keyScreenBtn) keyScreenBtn.textContent = this.t("ui.keybindManager");
         const toggleBtn = wrap.querySelector("#hud-customize-toggle");
-        if (toggleBtn) toggleBtn.textContent = this.hudCustomizeMode ? "Disable HUD Edit" : "Enable HUD Edit";
+        if (toggleBtn) toggleBtn.textContent = this.hudCustomizeMode ? this.t("settings.stopEditHud") : this.t("settings.editHud");
     }
 
     renderUpgradeHotkeySettingsUI (wrap = null) {
@@ -2220,7 +2331,7 @@ export default class UIManager {
             input.type = "text";
             input.maxLength = 24;
             input.value = this.getUpgradeHotkeyValue(def.id);
-            input.placeholder = "Set key";
+            input.placeholder = this.t("ui.setKey");
             input.dataset.upgradeHotkeyId = def.id;
 
             input.addEventListener("input", () => {
@@ -2300,12 +2411,12 @@ export default class UIManager {
         overlay.innerHTML = `
             <div class="keybind-editor-card">
                 <div class="keybind-editor-header">
-                    <h3>Keybind Manager</h3>
-                    <button type="button" class="keybind-editor-close">x</button>
+                    <h3>${this.t("kb.title")}</h3>
+                    <button type="button" class="keybind-editor-close" aria-label="${this.t("hud.close")}">&times;</button>
                 </div>
-                <p class="keybind-editor-help">${this.t("hud.keybindHelp")} Mouse buttons are supported (MOUSE 4/MOUSE 5).</p>
+                <p class="keybind-editor-help">${this.t("kb.help")}</p>
                 <div class="keybind-editor-toolbar">
-                    <input type="text" id="keybind-editor-filter" placeholder="Search keybind..." />
+                    <input type="search" id="keybind-editor-filter" placeholder="${this.t("kb.search")}" aria-label="${this.t("kb.search")}" />
                 </div>
                 <div class="keybind-editor-list"></div>
                 <div class="keybind-editor-footer">
@@ -2427,15 +2538,16 @@ export default class UIManager {
             label.className = "keybind-editor-label";
             label.textContent = labelText;
 
-            const value = document.createElement("div");
+            // The key cap is the control: click it, press a key. No separate Set button.
+            const value = document.createElement("button");
+            value.type = "button";
             value.className = "keybind-editor-value";
             value.textContent = valueText;
-
-            const setBtn = document.createElement("button");
-            setBtn.type = "button";
-            setBtn.className = "keybind-editor-btn";
-            setBtn.textContent = this.t("hud.set");
-            setBtn.addEventListener("click", () => {
+            value.title = this.t("kb.clickToChange");
+            const isUnset = valueText === this.t("hud.none");
+            if (isUnset) value.classList.add("is-unset");
+            value.addEventListener("click", () => {
+                value.classList.add("is-capturing");
                 startCapture(
                     value,
                     (nextValue) => options?.onSet?.(nextValue),
@@ -2445,13 +2557,15 @@ export default class UIManager {
 
             const clearBtn = document.createElement("button");
             clearBtn.type = "button";
-            clearBtn.className = "keybind-editor-btn ghost";
-            clearBtn.textContent = this.t("hud.clear");
+            clearBtn.className = "keybind-editor-clear";
+            clearBtn.textContent = "\u00D7";
+            clearBtn.title = this.t("hud.clear");
+            clearBtn.setAttribute("aria-label", `${this.t("hud.clear")}: ${labelText}`);
+            clearBtn.hidden = isUnset;
             clearBtn.addEventListener("click", () => options?.onClear?.());
 
             row.appendChild(label);
             row.appendChild(value);
-            row.appendChild(setBtn);
             row.appendChild(clearBtn);
             return row;
         };
@@ -2492,7 +2606,7 @@ export default class UIManager {
                 this.setDefenseRemountFlag("sellWallsInSlots", wallToggleInput.checked);
             });
             const wallToggleText = document.createElement("span");
-            wallToggleText.textContent = "Sell walls in saved slots before rebuilding";
+            wallToggleText.textContent = this.t("ui.sellWallsRebuild");
             wallToggle.appendChild(wallToggleInput);
             wallToggle.appendChild(wallToggleText);
             targetBody.appendChild(createSettingRow("Wall Cleanup", wallToggle));
@@ -2506,7 +2620,7 @@ export default class UIManager {
                 this.setDefenseRemountFlag("sellConflictingInSlots", conflictToggleInput.checked);
             });
             const conflictToggleText = document.createElement("span");
-            conflictToggleText.textContent = "Sell conflicting buildings in saved slots";
+            conflictToggleText.textContent = this.t("ui.sellConflicts");
             conflictToggle.appendChild(conflictToggleInput);
             conflictToggle.appendChild(conflictToggleText);
             targetBody.appendChild(createSettingRow("Conflict Handling", conflictToggle));
@@ -2597,7 +2711,7 @@ export default class UIManager {
                 return haystack.includes(filter);
             });
             if (visibleEntries.length === 0) return;
-            const body = createSection(groupName, "Specific upgrade hotkeys");
+            const body = createSection(groupName, this.t("kb.upgradeSection"));
             visibleEntries.forEach((entry) => {
                 body.appendChild(createRow(
                     entry.label,
@@ -2614,7 +2728,7 @@ export default class UIManager {
         if (!sectionsWrap.children.length) {
             const empty = document.createElement("div");
             empty.className = "keybind-editor-empty";
-            empty.textContent = "No keybinds found for this search.";
+            empty.textContent = this.t("ui.noKeybinds");
             list.appendChild(empty);
         }
     }
@@ -2741,12 +2855,13 @@ export default class UIManager {
     }
 
     placeGroupTroopsBesidePower () {
-        const resourceContainer = this.DOM?.game?.resources?.container;
+        // Group Troops is an army command, so it sits at the start of the build bar
+        const toolbarContainer = document.getElementById("toolbar-container");
         const unitControls = this.DOM?.game?.unitControls?.container;
-        if (!resourceContainer || !unitControls) return;
+        if (!toolbarContainer || !unitControls) return;
 
-        if (unitControls.parentElement !== resourceContainer) {
-            resourceContainer.appendChild(unitControls);
+        if (unitControls.parentElement !== toolbarContainer) {
+            toolbarContainer.insertBefore(unitControls, toolbarContainer.firstChild);
         }
     }
 
@@ -2770,6 +2885,7 @@ export default class UIManager {
                     });
 
                     this.availableSkins = this.buildAvailableSkins(skins);
+                    this.preloadSkinImages();
                     console.log('Skins loaded from localStorage cache:', skins.length);
                     
                     // Restore selected skin index by name
@@ -2895,6 +3011,7 @@ export default class UIManager {
                 
                 // Build available skins array (default + supabase skins)
                 this.availableSkins = this.buildAvailableSkins(skins);
+                this.preloadSkinImages();
                 
                 // Get currently equipped skin
                 const equippedSkinName = localStorage.getItem('equippedSkinName') || null;
@@ -2934,16 +3051,53 @@ export default class UIManager {
         }
     }
 
+    // Skin images are served with "Cache-Control: no-cache", so every picker open
+    // re-downloaded them. Keeping decoded Image objects alive lets the browser reuse
+    // them from memory for the rest of the session.
+    preloadSkinImages() {
+        if (!this._skinImagePreloads) this._skinImagePreloads = new Map();
+        const urls = (this.availableSkins || [])
+            .map((skin) => skin?.url)
+            .filter((url) => url && !this._skinImagePreloads.has(url));
+        if (urls.length === 0) return;
+
+        const run = () => {
+            urls.forEach((url) => {
+                const img = new Image();
+                img.decoding = "async";
+                img.src = url;
+                this._skinImagePreloads.set(url, img);
+            });
+        };
+        if (typeof window.requestIdleCallback === "function") {
+            window.requestIdleCallback(run, { timeout: 2000 });
+        } else {
+            setTimeout(run, 300);
+        }
+    }
+
     applyStartupRandomSkin() {
         if (this._startupRandomSkinApplied) return;
         if (!Array.isArray(this.availableSkins) || this.availableSkins.length === 0) return;
 
+        this._startupRandomSkinApplied = true;
+
+        // Respect a skin the player already picked; only randomize on a first visit
+        const savedName = localStorage.getItem('equippedSkinName');
+        if (savedName !== null) {
+            const savedIndex = savedName === ''
+                ? 0
+                : this.availableSkins.findIndex((skin) => skin.name === savedName);
+            if (savedIndex !== -1) {
+                this.currentSkinIndex = savedIndex;
+                this.updateSkinCircle();
+                return;
+            }
+        }
+
         const minIndex = this.availableSkins.length > 1 ? 1 : 0; // Prefer non-default skin when available
         const maxIndex = this.availableSkins.length - 1;
-        const randomIndex = Math.floor(Math.random() * (maxIndex - minIndex + 1)) + minIndex;
-
-        this.currentSkinIndex = randomIndex;
-        this._startupRandomSkinApplied = true;
+        this.currentSkinIndex = Math.floor(Math.random() * (maxIndex - minIndex + 1)) + minIndex;
 
         // Auto-equip the random skin so player doesn't need to press "Equipped".
         this.selectCurrentSkin({ persistRemote: true, refreshLibrary: false });
@@ -3218,7 +3372,7 @@ export default class UIManager {
                         const allButtons = this.DOM.skins.libraryList.querySelectorAll(".selected");
                         allButtons.forEach(btn => {
                             btn.classList.remove("selected");
-                            btn.textContent = "Select";
+                            btn.textContent = this.t("ui.select");
                         });
 
                         if (isSelected) {
@@ -3256,7 +3410,7 @@ export default class UIManager {
                     lockImage.src = "./assets/icons/lock.svg";
 
                     const requiredLevel = document.createElement("p");
-                    requiredLevel.innerText = `Level ${skinData.requiredLevel}`;
+                    requiredLevel.innerText = this.t("ui.levelN", { level: skinData.requiredLevel });
 
                     levelLocked.appendChild(lockImage);
                     levelLocked.appendChild(requiredLevel);
@@ -3848,7 +4002,7 @@ export default class UIManager {
 
         // Default values in case userData is null or incomplete
         const defaultUserData = {
-            discord: { username: "quest" },
+            discord: { username: "guest" },
             progression: { level: 1, xp: 0 },
             skins: { equipped: null, unlocked: [] },
             statistics: { highscore: 0, playtime: 0, kills: 0 }
@@ -3873,7 +4027,7 @@ export default class UIManager {
         const userData = networkManager?.userData || defaultUserData;
 
         // Ensure all necessary properties are initialized
-        ensureProperty(userData, 'discord', { username: 'quest' });
+        ensureProperty(userData, 'discord', { username: 'guest' });
         ensureProperty(userData, 'progression', { level: 1, xp: 0 });
         ensureProperty(userData, 'skins', { equipped: null, unlocked: [] });
         ensureProperty(userData, 'statistics', { highscore: 0, playtime: 0, kills: 0 });
@@ -3893,7 +4047,10 @@ export default class UIManager {
 
         // Update the username
         const username = userData.nickname || userData.discord?.username || 'Unknown User';
-        this.DOM.account.handle.textContent = `@${username}`;
+        const isGuest = !userData.nickname && username === 'guest';
+        // Guests already see their name in the input; tell them what logging in is for instead
+        this.DOM.account.handle.textContent = isGuest ? this.t("menu.guestHint") : `@${username}`;
+        this.DOM.account.handle.classList.toggle("is-guest", isGuest);
         if (userData.nickname) {
             this.DOM.account.handle.style.color = "#32CD32"; // Lime green for logged in users
         } else {
@@ -3909,7 +4066,7 @@ export default class UIManager {
             localStorage.setItem("playerName", displayName);
             this.DOM.menu.playerNameInput.style.display = 'none';
             this.DOM.menu.loggedInNickname.style.display = 'block';
-            this.DOM.menu.loggedInNickname.textContent = `Playing as: ${displayName}`;
+            this.DOM.menu.loggedInNickname.textContent = this.t("ui.playingAs", { name: displayName });
         } else {
             // Show input and hide nickname
             this.DOM.menu.playerNameInput.style.display = 'block';
@@ -3917,8 +4074,10 @@ export default class UIManager {
         }
 
         // Handle progression data safely
-        let level = userData.progression?.level || 1;
-        let userXP = userData.progression?.xp || 0;
+        // Guests use the local progression; accounts keep the server-synced one.
+        const localProgress = networkManager?.loggedIn ? null : getProgress();
+        let level = localProgress ? localProgress.level : (userData.progression?.level || 1);
+        let userXP = localProgress ? localProgress.xp : (userData.progression?.xp || 0);
 
         // Cap the level and XP at MAX_LEVEL
         if (level > MAX_LEVEL) {
@@ -3926,7 +4085,7 @@ export default class UIManager {
             userXP = 0; // Ensure XP doesn't exceed when max level is reached
         }
 
-        const requiredXP = level < MAX_LEVEL ? calculateRequiredXP(level) : 0;
+        const requiredXP = localProgress ? localProgress.needed : (level < MAX_LEVEL ? calculateRequiredXP(level) : 0);
         const progressBarColor = getColorForLevel(level);
         const progressPercentage = level < MAX_LEVEL ? Math.max(10, requiredXP ? (userXP / requiredXP) * 100 : 0) : 100;
 
@@ -3934,8 +4093,8 @@ export default class UIManager {
         this.DOM.account.progression.progressIcon.style.backgroundColor = progressBarColor;
         this.DOM.account.progression.progressText.textContent =
             level < MAX_LEVEL ? `${userXP} / ${requiredXP} XP` : `Max Level`;
-        this.DOM.account.progression.progressBar.style.width = `${progressPercentage}%`;
-        this.DOM.account.progression.progressBar.style.backgroundColor = progressBarColor;
+        this.DOM.account.progression.progressBar.style.setProperty("--progress", `${progressPercentage}%`);
+        this.DOM.account.progression.progressBar.setAttribute("aria-valuenow", String(Math.round(progressPercentage)));
 
         // Keep the existing skin carousel DOM intact; only refresh its data/state.
         if (this.DOM?.skins?.previewButton) {
@@ -4117,7 +4276,7 @@ export default class UIManager {
         }
         const accountProgress = document.getElementById("level-progression");
         if (accountProgress) {
-            accountProgress.style.display = "none";
+            accountProgress.style.display = "";
         }
         // Also update the account display
         this.updateAccount();
@@ -4227,7 +4386,7 @@ export default class UIManager {
         xpTop.style.gap = "8px";
 
         const xpLabel = document.createElement("div");
-        xpLabel.textContent = `Level ${profileLevel}`;
+        xpLabel.textContent = this.t("ui.levelN", { level: profileLevel });
         xpLabel.style.fontWeight = "800";
         xpLabel.style.color = "#eaf6ff";
 
@@ -4747,11 +4906,15 @@ export default class UIManager {
         if (!nameDisplay) {
             nameDisplay = document.createElement('p');
             nameDisplay.id = 'skin-name-display';
-            nameDisplay.textContent = 'Default';
+            nameDisplay.textContent = this.t("ui.default");
             circle.appendChild(nameDisplay);
         }
         
         const currentSkin = this.availableSkins[this.currentSkinIndex];
+        const skinLabel = document.getElementById('menu-skin-label');
+        if (skinLabel) {
+            skinLabel.textContent = currentSkin?.name || 'Default';
+        }
         
         if (currentSkin) {
             nameDisplay.textContent = '';
@@ -4841,6 +5004,22 @@ export default class UIManager {
         await this.selectCurrentSkin({ persistRemote: true, refreshLibrary: false });
     }
 
+    async goRandomSkin(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        const total = this.availableSkins.length;
+        if (total <= 1) return;
+        const minIndex = 1; // never roll the plain Default skin
+        let next = this.currentSkinIndex;
+        while (next === this.currentSkinIndex && total > 2) {
+            next = Math.floor(Math.random() * (total - minIndex)) + minIndex;
+        }
+        this.currentSkinIndex = next;
+        await this.selectCurrentSkin({ persistRemote: true, refreshLibrary: false });
+    }
+
     bindSkinNavButtons() {
         const prevBtn = document.getElementById('skin-carousel-prev-menu');
         const nextBtn = document.getElementById('skin-carousel-next-menu');
@@ -4853,6 +5032,12 @@ export default class UIManager {
         if (nextBtn && !nextBtn.dataset.boundNav) {
             nextBtn.addEventListener('click', (e) => this.goNextSkin(e));
             nextBtn.dataset.boundNav = '1';
+        }
+
+        const randomBtn = document.getElementById('skin-random-menu');
+        if (randomBtn && !randomBtn.dataset.boundNav) {
+            randomBtn.addEventListener('click', (e) => this.goRandomSkin(e));
+            randomBtn.dataset.boundNav = '1';
         }
     }
 
@@ -4941,6 +5126,7 @@ export default class UIManager {
                 // Populate skins before showing dialog
                 this.populateSkinLibrary();
                 this.showSkinLibraryDialog(true);
+                document.querySelector('#skin-grid-container .skin-item.equipped')?.scrollIntoView({ block: 'nearest' });
             });
         }
     }
@@ -4955,46 +5141,98 @@ export default class UIManager {
         console.log('Populating skin library with', this.availableSkins.length, 'skins');
         
         container.innerHTML = '';
-        
+
         let currentEquippedName = localStorage.getItem('equippedSkinName') || '';
-        
+
+        const makePlaceholder = (name) => {
+            const placeholder = document.createElement('div');
+            placeholder.classList.add('skin-placeholder');
+            placeholder.setAttribute('aria-hidden', 'true');
+            placeholder.textContent = name === 'Default'
+                ? ''
+                : name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+            return placeholder;
+        };
+
         this.availableSkins.forEach((skin, index) => {
             if (!skin || !skin.name) return;
-            const skinCard = document.createElement('div');
+            const skinCard = document.createElement('button');
+            skinCard.type = 'button';
             skinCard.classList.add('skin-item');
             skinCard.title = skin.name;
-            skinCard.setAttribute('aria-label', skin.name);
-            
-            const isEquipped = (skin.name === 'Default' && (!currentEquippedName || currentEquippedName === '')) || 
+            skinCard.dataset.name = skin.name.toLowerCase();
+
+            const isEquipped = (skin.name === 'Default' && (!currentEquippedName || currentEquippedName === '')) ||
                                (skin.name === currentEquippedName);
-            
+
             if (isEquipped) {
                 skinCard.classList.add('equipped');
+                skinCard.setAttribute('aria-pressed', 'true');
             }
-            
+
+            const token = document.createElement('div');
+            token.classList.add('skin-token');
             if (skin.url) {
                 const img = document.createElement('img');
                 img.src = skin.url;
-                img.alt = skin.name;
+                img.alt = '';
                 img.loading = 'lazy';
-                skinCard.appendChild(img);
+                // Broken or expired image URLs fall back to initials instead of an empty card
+                img.addEventListener('error', () => img.replaceWith(makePlaceholder(skin.name)), { once: true });
+                token.appendChild(img);
             } else {
-                const placeholder = document.createElement('div');
-                placeholder.classList.add('skin-placeholder');
-                placeholder.setAttribute('aria-hidden', 'true');
-                placeholder.textContent = 'S';
-                skinCard.appendChild(placeholder);
+                token.appendChild(makePlaceholder(skin.name));
             }
-            
+            skinCard.appendChild(token);
+
+            const label = document.createElement('span');
+            label.classList.add('skin-label');
+            label.textContent = skin.name;
+            skinCard.appendChild(label);
+
+            if (isEquipped) {
+                const badge = document.createElement('span');
+                badge.classList.add('skin-equipped-badge');
+                badge.textContent = this.t("ui.equipped");
+                skinCard.appendChild(badge);
+            }
+
             skinCard.addEventListener('click', async () => {
                 this.currentSkinIndex = index;
                 this.updateSkinCircle();
                 await this.selectCurrentSkin();
                 this.showSkinLibraryDialog(false); // Close dialog after selection
             });
-            
+
             container.appendChild(skinCard);
         });
+
+        const emptyState = document.createElement('p');
+        emptyState.classList.add('skin-empty');
+        emptyState.textContent = this.t("ui.noSkinMatch");
+        emptyState.hidden = true;
+        container.appendChild(emptyState);
+
+        const countEl = document.getElementById('skin-library-count');
+        const searchEl = document.getElementById('skin-library-search');
+        const cards = Array.from(container.querySelectorAll('.skin-item'));
+        const applyFilter = () => {
+            const query = (searchEl?.value || '').trim().toLowerCase();
+            let visible = 0;
+            cards.forEach(card => {
+                const match = !query || card.dataset.name.includes(query);
+                card.hidden = !match;
+                if (match) visible++;
+            });
+            emptyState.hidden = visible > 0;
+            if (countEl) {
+                countEl.textContent = query ? `${visible} of ${cards.length}` : `${cards.length} skins`;
+            }
+        };
+        if (searchEl) {
+            searchEl.oninput = applyFilter;
+        }
+        applyFilter();
     }
 
 
@@ -5322,13 +5560,18 @@ export default class UIManager {
             const description = document.createElement("div");
             description.classList.add("description");
 
+            // name stays the internal id (used by click handlers); labels are translated
+            const hqKey = { Commander: "commander", Repair: "repair", "Relocate Base": "relocate" }[upgradeInfo.name];
+            const title = hqKey ? this.t(`hq.${hqKey}.name`) : upgradeInfo.name;
+            const text = hqKey ? this.t(`hq.${hqKey}.desc`) : upgradeInfo.description;
             description.innerHTML = `
-                <p class="header">${upgradeInfo.name}</p>
-                <p class="text">${upgradeInfo.description}</p>
-                <p class="hotkey">[CLICK]</p>
-                <p class="cost">${upgradeInfo.cost} Power</p>
+                <p class="header"></p>
+                <p class="text"></p>
+                <p class="cost"></p>
             `;
-            this.upgradeCostElements.push({ cost: upgradeInfo.cost, element: description.querySelector(".cost") });
+            description.querySelector(".header").textContent = title;
+            description.querySelector(".text").textContent = text;
+            this.upgradeCostElements.push({ cost: upgradeInfo.cost, element: description.querySelector(".cost"), showMissing: true });
 
             upgradeItem.appendChild(preview);
             upgradeItem.appendChild(description);
@@ -5360,7 +5603,7 @@ export default class UIManager {
         const availableUpgrades = getAvailableUpgrades();
 
         // Set the building name in the header
-        document.querySelector("#upgrade-container h1").textContent = "Headquarters";
+        document.querySelector("#upgrade-container h1").textContent = this.t("ui.headquarters");
 
         // Stop and clear previous animations, then clear the upgrade list
         this.hideUpgrades();
@@ -5799,12 +6042,16 @@ export default class UIManager {
     }
 
     _updateCost () {
+        const current = Number(this.core.gameManager.resources.power.current) || 0;
         this.upgradeCostElements.forEach(i => {
-            const { cost, element } = i;
-            if (cost > this.core.gameManager.resources.power.current) {
-                element.style.color = "red";
-            } else {
-                element.style.color = "white";
+            const { cost, element, showMissing } = i;
+            const affordable = cost <= current;
+            element.style.color = affordable ? "#bff6ff" : "#ff9b9b";
+            element.closest(".upgrade-item")?.classList.toggle("unaffordable", !affordable);
+            if (showMissing) {
+                element.textContent = affordable
+                    ? `${cost} Power`
+                    : this.t("hq.costMissing", { cost, missing: cost - current });
             }
         });
     }
@@ -5856,20 +6103,18 @@ export default class UIManager {
                     textColor: "#ffeec9",
                     borderColor: "rgba(255, 205, 120, 0.82)"
                 });
-            } else if (isSuccess) {
+                return;
+            }
+            if (isSuccess) {
                 this.showScreenNotice(safeMessage, {
                     textColor: "#e8ffef",
                     borderColor: "rgba(120, 255, 165, 0.78)",
                     background: "linear-gradient(145deg, rgba(14, 48, 34, 0.92), rgba(18, 62, 40, 0.92))"
                 });
-            } else {
-                this.showScreenNotice(safeMessage, {
-                    textColor: "#eaf4ff",
-                    borderColor: "rgba(120, 205, 255, 0.82)",
-                    background: "linear-gradient(145deg, rgba(14, 23, 56, 0.95), rgba(20, 35, 72, 0.95))"
-                });
+                return;
             }
-            return;
+            // Plain info (tips, links) goes to the chat feed instead of covering
+            // the middle of the arena; only warnings/successes get the centre notice.
         }
 
         if (!this.DOM.chat.messages) return;
@@ -5886,7 +6131,8 @@ export default class UIManager {
         // Create and set username span
         const usernameSpan = document.createElement("span");
         usernameSpan.classList.add("name");
-        usernameSpan.textContent = safeUsername;
+        // System lines show a translated label; player names stay as typed
+        usernameSpan.textContent = safeUsername.toLowerCase() === "system" ? this.t("chat.systemLabel") : safeUsername;
         usernameSpan.style.color = color;
         const currentPlayerName = String(this.core?.gameManager?.player?.name || "");
         const isSelfByPlayer = Boolean(player && player.isClient);
@@ -5980,6 +6226,17 @@ export default class UIManager {
         });
     }
 
+    warnNotEnoughPower (cost) {
+        const current = Number(this.core?.gameManager?.resources?.power?.current) || 0;
+        const missing = Math.max(0, Math.ceil(Number(cost) - current));
+        if (missing <= 0) return;
+        // Clicking repeatedly should not stack identical notices
+        const now = Date.now();
+        if (now - (this._lastPowerWarningAt || 0) < 1200) return;
+        this._lastPowerWarningAt = now;
+        this.notifySystemWarning(this.t("game.notEnoughPower", { missing }));
+    }
+
     notifySystemInfo (message) {
         const text = String(message || "").trim();
         if (!text) return;
@@ -6001,9 +6258,24 @@ export default class UIManager {
         const groupUnitsButton = this.DOM?.game?.unitControls?.groupUnitsButton;
         if (groupUnitsButton) {
             groupUnitsButton.classList.toggle("active", this.groupUnitsActive);
-            groupUnitsButton.innerText = this.groupUnitsActive
+            groupUnitsButton.setAttribute("aria-pressed", this.groupUnitsActive ? "true" : "false");
+            const groupLabel = this.groupUnitsActive
                 ? this.t("game.groupTroopsOn")
                 : this.t("game.groupTroopsOff");
+            const groupKey = String(this.getHudKeybind?.("toggleGroupTroops", "z") || "").toUpperCase();
+            groupUnitsButton.textContent = "";
+            const indicator = document.createElement("span");
+            indicator.className = "group-toggle-indicator";
+            indicator.setAttribute("aria-hidden", "true");
+            const labelEl = document.createElement("span");
+            labelEl.textContent = groupLabel;
+            groupUnitsButton.append(indicator, labelEl);
+            if (groupKey) {
+                const kbd = document.createElement("kbd");
+                kbd.className = "hud-kbd";
+                kbd.textContent = groupKey;
+                groupUnitsButton.appendChild(kbd);
+            }
         }
 
         const topGroupToggle = document.getElementById("top-group-toggle-btn");
@@ -6183,7 +6455,7 @@ export default class UIManager {
             return button;
         };
 
-        const autogensBtn = createActionButton("Autogens", () => {
+        const autogensBtn = createActionButton(this.t("hud.autogens"), () => {
             this.tutorialActionMarks.autogensAt = Date.now();
             this.core.buildingManager.autoPlaceGenerators();
         });
@@ -6193,7 +6465,7 @@ export default class UIManager {
             this.core.buildingManager.placeExternalAtkArmory();
         });
         externatkBtn.id = "top-externatk-btn";
-        const defendBtn = createActionButton("Defend", () => {
+        const defendBtn = createActionButton(this.t("hud.defend"), () => {
             this.tutorialActionMarks.defendAt = Date.now();
             const playerName = String(this.core?.gameManager?.player?.name || "").trim();
             const isNick01 = playerName === "01";
@@ -6206,12 +6478,12 @@ export default class UIManager {
             });
         });
         defendBtn.id = "top-defend-btn";
-        const saveBaseBtn = createActionButton("Save Base", () => {
+        const saveBaseBtn = createActionButton(this.t("hud.saveBase"), () => {
             this.tutorialActionMarks.saveBaseAt = Date.now();
             this.showSaveBaseLayoutDialog();
         });
         saveBaseBtn.id = "top-save-base-btn";
-        const loadBaseBtn = createActionButton("Load Base", () => {
+        const loadBaseBtn = createActionButton(this.t("hud.loadBase"), () => {
             this.tutorialActionMarks.loadBaseAt = Date.now();
             this.showLoadBaseLayoutDialog();
         });
@@ -6220,7 +6492,7 @@ export default class UIManager {
             window.open("https://discord.gg/YAEG9qJGMh", "_blank", "noopener,noreferrer");
         });
         topDiscordBtn.id = "top-discord-btn";
-        const themeBtn = createActionButton(this.t("game.theme").replace(":", ""), () => {
+        const themeBtn = createActionButton(this.t("settings.title"), () => {
             this.tutorialActionMarks.themeAt = Date.now();
             this.positionSettingsPanelForTopMenu(themeBtn);
             this._pinAutoBuildMenuOpen = false;
@@ -6288,10 +6560,34 @@ export default class UIManager {
         this._autoBuildShowActions = showActions;
         this._autoBuildShowMenu = showMenu;
 
-        const topMenuButtons = useCompactFfaTopMenu
-            ? [themeBtn, topDiscordBtn]
-            : [autogensBtn, externatkBtn, defendBtn, saveBaseBtn, loadBaseBtn, topDiscordBtn, themeBtn];
-        topMenuButtons.forEach((button) => actionsPanel.appendChild(button));
+        const musicBtn = createActionButton(this.t("hud.music"), () => {
+            this._pinAutoBuildMenuOpen = false;
+            if (typeof this._autoBuildShowMenu === "function") {
+                this._autoBuildShowMenu();
+            }
+            this.toggleMusicPanel();
+        });
+        musicBtn.id = "top-music-btn";
+        musicBtn.style.height = themeBtn.style.height;
+        musicBtn.style.background = themeBtn.style.background;
+        musicBtn.style.borderColor = themeBtn.style.borderColor;
+        // Grouped by what they act on: base automation | base layouts | settings
+        const settingsGroup = [themeBtn, musicBtn, topDiscordBtn];
+        const topMenuGroups = useCompactFfaTopMenu
+            ? [settingsGroup]
+            : [[autogensBtn, externatkBtn, defendBtn], [saveBaseBtn, loadBaseBtn], settingsGroup];
+        topMenuGroups.forEach((group, groupIndex) => {
+            if (groupIndex > 0) {
+                const separator = document.createElement("span");
+                separator.className = "top-menu-sep";
+                separator.setAttribute("aria-hidden", "true");
+                actionsPanel.appendChild(separator);
+            }
+            group.forEach((button) => {
+                button.classList.add("top-menu-btn");
+                actionsPanel.appendChild(button);
+            });
+        });
         container.appendChild(pullTab);
         container.appendChild(actionsPanel);
         gameContainer.appendChild(container);
@@ -6316,74 +6612,23 @@ export default class UIManager {
             container.addEventListener(eventName, swallowMusicEvent);
         });
 
-        const launcher = document.createElement("button");
-        launcher.type = "button";
-        launcher.textContent = "MUSIC";
-        launcher.style.height = "28px";
-        launcher.style.padding = "0 12px";
-        launcher.style.borderRadius = "999px";
-        launcher.style.border = "1px solid rgba(180, 160, 255, 0.38)";
-        launcher.style.background = "rgba(20, 10, 40, 0.74)";
-        launcher.style.color = "#e5dcff";
-        launcher.style.fontSize = "11px";
-        launcher.style.fontWeight = "800";
-        launcher.style.letterSpacing = "0.4px";
-        launcher.style.cursor = "pointer";
-        launcher.style.boxShadow = "0 6px 16px rgba(0, 0, 0, 0.35)";
 
         const panel = document.createElement("div");
-        panel.style.display = "none";
-        panel.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
-        panel.style.gap = "6px";
-        panel.style.width = "220px";
-        panel.style.padding = "10px";
-        panel.style.borderRadius = "12px";
-        panel.style.border = "1px solid rgba(180, 160, 255, 0.30)";
-        panel.style.background = "rgba(12, 6, 26, 0.86)";
-        panel.style.backdropFilter = "blur(8px)";
-        panel.style.boxShadow = "0 8px 24px rgba(0, 0, 0, 0.36)";
+        panel.className = "music-panel";
+        panel.hidden = true;
 
+        const header = document.createElement("div");
+        header.className = "music-panel-header";
         const trackLabel = document.createElement("div");
-        trackLabel.style.gridColumn = "1 / span 3";
-        trackLabel.style.fontSize = "11px";
-        trackLabel.style.fontWeight = "700";
-        trackLabel.style.color = "#f0e7ff";
-        trackLabel.style.whiteSpace = "nowrap";
-        trackLabel.style.overflow = "hidden";
-        trackLabel.style.textOverflow = "ellipsis";
-        trackLabel.textContent = "Track: loading";
-
-        const volumeLabel = document.createElement("div");
-        volumeLabel.style.gridColumn = "1 / span 3";
-        volumeLabel.style.fontSize = "10px";
-        volumeLabel.style.fontWeight = "700";
-        volumeLabel.style.color = "#c7b7f4";
-        volumeLabel.textContent = "VOL 0%";
-
-        const createControlButton = (label, onClick) => {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = label;
-            button.style.height = "24px";
-            button.style.borderRadius = "8px";
-            button.style.border = "1px solid rgba(180, 160, 255, 0.28)";
-            button.style.background = "rgba(22, 12, 42, 0.74)";
-            button.style.color = "#e0d6ff";
-            button.style.fontSize = "10px";
-            button.style.fontWeight = "700";
-            button.style.cursor = "pointer";
-            button.style.transition = "background 0.15s ease, border-color 0.15s ease";
-            button.addEventListener("mouseenter", () => {
-                button.style.background = "rgba(34, 18, 64, 0.88)";
-                button.style.borderColor = "rgba(180, 160, 255, 0.42)";
-            });
-            button.addEventListener("mouseleave", () => {
-                button.style.background = "rgba(22, 12, 42, 0.74)";
-                button.style.borderColor = "rgba(180, 160, 255, 0.28)";
-            });
-            button.addEventListener("click", onClick);
-            return button;
-        };
+        trackLabel.className = "music-track";
+        trackLabel.textContent = this.t("music.loading");
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.className = "music-close";
+        closeButton.textContent = "×";
+        closeButton.setAttribute("aria-label", this.t("music.close"));
+        closeButton.addEventListener("click", () => this.toggleMusicPanel(false));
+        header.append(trackLabel, closeButton);
 
         const runMusicAction = async (action) => {
             const musicManager = this.core?.musicManager;
@@ -6393,40 +6638,58 @@ export default class UIManager {
             this.refreshMusicControls();
         };
 
-        const prevButton = createControlButton("PREV", () => runMusicAction((musicManager) => musicManager.playPrevious()));
-        const playPauseButton = createControlButton("PLAY", () => runMusicAction((musicManager) => musicManager.togglePlayPause()));
-        const nextButton = createControlButton("NEXT", () => runMusicAction((musicManager) => musicManager.playNext()));
-        const volDownButton = createControlButton("VOL-", () => runMusicAction((musicManager) => {
-            musicManager.setMasterVolume((musicManager.masterVolume || 0) - 0.1);
-        }));
-        const muteButton = createControlButton("MUTE", () => runMusicAction((musicManager) => {
+        const createControlButton = (icon, label, onClick) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "music-btn";
+            button.textContent = icon;
+            button.title = label;
+            button.setAttribute("aria-label", label);
+            button.addEventListener("click", onClick);
+            return button;
+        };
+
+        const prevButton = createControlButton("⏮", this.t("music.prev"), () => runMusicAction((musicManager) => musicManager.playPrevious()));
+        const playPauseButton = createControlButton("▶", this.t("music.play"), () => runMusicAction((musicManager) => musicManager.togglePlayPause()));
+        playPauseButton.classList.add("music-btn-main");
+        const nextButton = createControlButton("⏭", this.t("music.next"), () => runMusicAction((musicManager) => musicManager.playNext()));
+
+        const transport = document.createElement("div");
+        transport.className = "music-transport";
+        transport.append(prevButton, playPauseButton, nextButton);
+
+        const muteButton = createControlButton("🔊", this.t("music.mute"), () => runMusicAction((musicManager) => {
             musicManager.setMuted(!musicManager.muted);
         }));
-        const volUpButton = createControlButton("VOL+", () => runMusicAction((musicManager) => {
-            musicManager.setMasterVolume((musicManager.masterVolume || 0) + 0.1);
+        const volumeSlider = document.createElement("input");
+        volumeSlider.type = "range";
+        volumeSlider.min = "0";
+        volumeSlider.max = "100";
+        volumeSlider.step = "5";
+        volumeSlider.className = "music-volume";
+        volumeSlider.setAttribute("aria-label", this.t("music.volume"));
+        volumeSlider.addEventListener("input", () => runMusicAction((musicManager) => {
+            if (musicManager.muted) musicManager.setMuted(false);
+            musicManager.setMasterVolume(Number(volumeSlider.value) / 100);
         }));
+        const volumeLabel = document.createElement("span");
+        volumeLabel.className = "music-volume-value";
 
-        launcher.addEventListener("click", () => {
-            panel.style.display = panel.style.display === "none" ? "grid" : "none";
-            this.refreshMusicControls();
-        });
+        const volumeRow = document.createElement("div");
+        volumeRow.className = "music-volume-row";
+        volumeRow.append(muteButton, volumeSlider, volumeLabel);
 
-        panel.appendChild(trackLabel);
-        panel.appendChild(volumeLabel);
-        panel.appendChild(prevButton);
-        panel.appendChild(playPauseButton);
-        panel.appendChild(nextButton);
-        panel.appendChild(volDownButton);
-        panel.appendChild(muteButton);
-        panel.appendChild(volUpButton);
+        panel.append(header, transport, volumeRow);
 
+        // Opened from the top Menu ("Music"); no separate launcher on the HUD anymore
         container.appendChild(panel);
-        container.appendChild(launcher);
         gameContainer.appendChild(container);
 
         this.musicControlsElement = container;
+        this.musicControlsPanel = panel;
         this.musicControlsTrackLabel = trackLabel;
         this.musicControlsVolumeLabel = volumeLabel;
+        this.musicControlsVolumeSlider = volumeSlider;
         this.musicControlsPlayPauseButton = playPauseButton;
         this.musicControlsMuteButton = muteButton;
 
@@ -6443,29 +6706,44 @@ export default class UIManager {
         this.refreshMusicControls();
     }
 
+    toggleMusicPanel (open) {
+        const panel = this.musicControlsPanel;
+        if (!panel) return;
+        const shouldOpen = typeof open === "boolean" ? open : panel.hidden;
+        panel.hidden = !shouldOpen;
+        if (shouldOpen) this.refreshMusicControls();
+    }
+
     refreshMusicControls () {
         if (!this.musicControlsTrackLabel || !this.musicControlsVolumeLabel) return;
         const musicManager = this.core?.musicManager;
+        const playPause = this.musicControlsPlayPauseButton;
+        const mute = this.musicControlsMuteButton;
+        const slider = this.musicControlsVolumeSlider;
         if (!musicManager || typeof musicManager.getState !== "function") {
-            this.musicControlsTrackLabel.textContent = "Track: unavailable";
-            this.musicControlsVolumeLabel.textContent = "VOL 0%";
-            if (this.musicControlsPlayPauseButton) this.musicControlsPlayPauseButton.textContent = "PLAY";
-            if (this.musicControlsMuteButton) this.musicControlsMuteButton.textContent = "MUTE";
+            this.musicControlsTrackLabel.textContent = this.t("music.unavailable");
+            this.musicControlsVolumeLabel.textContent = "0%";
+            if (slider) slider.value = "0";
             return;
         }
 
         const state = musicManager.getState();
         const rawTitle = state?.trackTitle || "";
-        const clippedTitle = rawTitle.length > 30 ? `${rawTitle.slice(0, 27)}...` : rawTitle;
-        this.musicControlsTrackLabel.textContent = clippedTitle ? `Track: ${clippedTitle}` : "Track: none";
-        this.musicControlsTrackLabel.title = rawTitle || "";
-        this.musicControlsVolumeLabel.textContent = `VOL ${Math.round((state?.masterVolume || 0) * 100)}%`;
+        this.musicControlsTrackLabel.textContent = rawTitle || "No track";
+        this.musicControlsTrackLabel.title = rawTitle;
+        const volumePct = state?.muted ? 0 : Math.round((state?.masterVolume || 0) * 100);
+        this.musicControlsVolumeLabel.textContent = `${volumePct}%`;
+        if (slider && document.activeElement !== slider) slider.value = String(volumePct);
 
-        if (this.musicControlsPlayPauseButton) {
-            this.musicControlsPlayPauseButton.textContent = state?.playing ? "PAUSE" : "PLAY";
+        if (playPause) {
+            playPause.textContent = state?.playing ? "⏸" : "▶";
+            playPause.title = state?.playing ? this.t("music.pause") : this.t("music.play");
+            playPause.setAttribute("aria-label", playPause.title);
         }
-        if (this.musicControlsMuteButton) {
-            this.musicControlsMuteButton.textContent = state?.muted ? "UNMUTE" : "MUTE";
+        if (mute) {
+            mute.textContent = state?.muted ? "🔇" : "🔊";
+            mute.title = state?.muted ? this.t("music.unmute") : this.t("music.mute");
+            mute.setAttribute("aria-label", mute.title);
         }
     }
 
@@ -6556,21 +6834,21 @@ export default class UIManager {
 
             // Repeated same message too soon.
             if (normalized === this.lastSendMessage && (now - this.lastSendMessageAt) < 3000) {
-                this.addChatMessage("System", "Please avoid repeating the same message.");
+                this.addChatMessage("System", this.t("chat.repeat"));
                 return;
             }
 
             // Flood protection: too many messages in short interval.
             const shortWindow = this.chatSendHistory.filter((entry) => now - entry.time <= 2500);
             if (shortWindow.length >= 4) {
-                this.addChatMessage("System", "You're sending messages too fast.");
+                this.addChatMessage("System", this.t("chat.fast"));
                 return;
             }
 
             // Repeated message pattern in a longer window.
             const sameCount = this.chatSendHistory.filter((entry) => entry.text === normalized).length;
             if (sameCount >= 2) {
-                this.addChatMessage("System", "Spam detected. Try a different message.");
+                this.addChatMessage("System", this.t("chat.spam"));
                 return;
             }
 
@@ -6627,20 +6905,11 @@ export default class UIManager {
         if (!this.DOM.menu.playButton) return;
 
         this.DOM.menu.playButton.addEventListener("click", async () => {
+            // Skin is picked on the menu card itself, so Play joins right away
+            // (the old "Choose Your Skin" step asked for the same choice twice).
             this.core?.musicManager?.handleUserGestureStart?.();
-            let confirmed = true;
-            try {
-                confirmed = await this.showPrePlaySkinPrompt();
-            } catch (error) {
-                console.warn("Pre-play skin prompt failed, starting directly:", error);
-                confirmed = true;
-            }
-        if (!confirmed) {
-            this.core?.setGameplayActive?.(false);
-            return;
-        }
-        this.core?.musicManager?.handleUserGestureStart?.();
-        await this.startGameWithSelectedSkin();
+            this.queueTutorialForFirstMatch();
+            await this.startGameWithSelectedSkin();
     });
 }
 
@@ -6685,7 +6954,7 @@ export default class UIManager {
         } catch (error) {
             console.error("Failed to start match from Play button:", error);
             this.core?.setGameplayActive?.(false);
-            this.notifySystemWarning?.("Falha ao iniciar. Tente novamente.");
+            this.notifySystemWarning?.(this.t("ui.startFailed"));
         }
     }
 
@@ -6734,15 +7003,17 @@ export default class UIManager {
                     } else {
                         const ph = document.createElement("div");
                         ph.className = "preplay-skin-placeholder";
-                        ph.textContent = "Default";
+                        ph.textContent = this.t("ui.default");
                         card.appendChild(ph);
                     }
 
                     card.addEventListener("click", async () => {
                         selectedIndex = index;
                         this.currentSkinIndex = index;
+                        // Highlight right away; saving the choice remotely can take a while
+                        grid.querySelectorAll(".preplay-skin-card.selected").forEach((el) => el.classList.remove("selected"));
+                        card.classList.add("selected");
                         await this.selectCurrentSkin({ persistRemote: true, refreshLibrary: false });
-                        renderCards();
                     });
 
                     grid.appendChild(card);
@@ -6756,11 +7027,11 @@ export default class UIManager {
             modal.className = "preplay-skin-modal";
 
             const title = document.createElement("h3");
-            title.textContent = "Choose Your Skin";
+            title.textContent = this.t("ui.chooseSkin");
 
             const subtitle = document.createElement("div");
             subtitle.className = "preplay-skin-subtitle";
-            subtitle.textContent = "Select a skin before joining, or use Random.";
+            subtitle.textContent = this.t("ui.chooseSkinSub");
 
             const grid = document.createElement("div");
             grid.className = "preplay-skin-grid";
@@ -6771,13 +7042,13 @@ export default class UIManager {
             const cancelBtn = document.createElement("button");
             cancelBtn.type = "button";
             cancelBtn.className = "preplay-skin-btn secondary";
-            cancelBtn.textContent = "Cancel";
+            cancelBtn.textContent = this.t("ui.cancel");
             cancelBtn.addEventListener("click", () => close(false));
 
             const randomBtn = document.createElement("button");
             randomBtn.type = "button";
             randomBtn.className = "preplay-skin-btn";
-            randomBtn.textContent = "Random";
+            randomBtn.textContent = this.t("ui.random");
             randomBtn.addEventListener("click", async () => {
                 const minIndex = this.availableSkins.length > 1 ? 1 : 0;
                 const randomIndex = Math.floor(Math.random() * (this.availableSkins.length - minIndex)) + minIndex;
@@ -6790,7 +7061,7 @@ export default class UIManager {
             const playBtn = document.createElement("button");
             playBtn.type = "button";
             playBtn.className = "preplay-skin-btn primary";
-            playBtn.textContent = "Start";
+            playBtn.textContent = this.t("ui.start");
             playBtn.addEventListener("click", async () => {
                 this.currentSkinIndex = selectedIndex;
                 await this.selectCurrentSkin({ persistRemote: true, refreshLibrary: false });
@@ -6825,6 +7096,227 @@ export default class UIManager {
         });
     }
 
+    isGameOverVisible () {
+        return this.DOM?.game?.over?.container?.style?.display === "flex";
+    }
+
+    // Death -> new match in one click: same name + equipped skin, no menu in between.
+    async playAgain () {
+        if (this._replaying || !this.isGameOverVisible()) return;
+        this._replaying = true;
+        try {
+            this.core?.musicManager?.handleUserGestureStart?.();
+            this.showGameOverContainer(false);
+            await this.startGameWithSelectedSkin();
+            // Safety net: never leave the player on an empty screen if the join stalls.
+            setTimeout(() => {
+                if (!this.core?._gameplayActive && !this.isGameOverVisible() && !this.menuOpen) {
+                    this.showMenuUIElements(true);
+                }
+            }, 12000);
+        } catch (error) {
+            this.showMenuUIElements(true);
+        } finally {
+            setTimeout(() => { this._replaying = false; }, 1200);
+        }
+    }
+
+    addPlayAgainListener () {
+        document.getElementById("play-again-button")?.addEventListener("click", () => this.playAgain());
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" || event.repeat || !this.isGameOverVisible()) return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.playAgain();
+        }, true);
+    }
+
+    // ----- Daily missions (menu card button + popover) -----
+    missionLabel (mission) {
+        const key = `missions.${mission.type}`;
+        const n = mission.type === "score" ? Number(mission.target).toLocaleString(this.languageManager.getLanguage()) : mission.target;
+        return this.t(key, { n });
+    }
+
+    initMissionsUI () {
+        const btn = document.getElementById("daily-missions-btn");
+        const panel = document.getElementById("daily-missions-panel");
+        if (!btn || !panel) return;
+        btn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const open = panel.hidden;
+            if (open) this.renderMissions();
+            panel.hidden = !open;
+            btn.setAttribute("aria-expanded", String(open));
+        });
+        document.addEventListener("click", (event) => {
+            if (panel.hidden || panel.contains(event.target)) return;
+            panel.hidden = true;
+            btn.setAttribute("aria-expanded", "false");
+        });
+        this.renderMissions();
+    }
+
+    renderMissions () {
+        try {
+            const panel = document.getElementById("daily-missions-panel");
+            const badge = document.getElementById("daily-missions-badge");
+            if (!panel) return;
+            const state = getMissions();
+            if (badge) {
+                badge.textContent = `${countCompleted(state)}/${state.list.length}`;
+                badge.classList.toggle("is-complete", countCompleted(state) === state.list.length);
+            }
+            panel.textContent = "";
+            state.list.forEach((mission) => {
+                const row = document.createElement("div");
+                row.className = `daily-mission${mission.done ? " is-done" : ""}`;
+                const check = document.createElement("span");
+                check.className = "daily-mission-check";
+                check.textContent = mission.done ? "\u2713" : "";
+                const text = document.createElement("span");
+                text.className = "daily-mission-text";
+                text.textContent = this.missionLabel(mission);
+                const prog = document.createElement("span");
+                prog.className = "daily-mission-progress";
+                prog.textContent = `${Math.floor(mission.progress)}/${mission.target}`;
+                const bar = document.createElement("span");
+                bar.className = "daily-mission-bar";
+                bar.style.setProperty("--p", `${Math.min(100, (mission.progress / mission.target) * 100)}%`);
+                row.append(check, text, prog, bar);
+                panel.appendChild(row);
+            });
+            const foot = document.createElement("div");
+            foot.className = "daily-missions-foot";
+            foot.textContent = `${this.t("missions.resets")} \u00b7 ${this.t("missions.bonus", { n: MISSION_BONUS_XP })}`;
+            panel.appendChild(foot);
+        } catch (error) {}
+    }
+
+    // Returns the XP bonus granted for newly completed missions (and fires toast + sound).
+    handleCompletedMissions (completed) {
+        if (!Array.isArray(completed) || completed.length === 0) return 0;
+        completed.forEach((mission) => {
+            this.feedback.toast(this.t("missions.done"), `${this.missionLabel(mission)} \u00b7 ${this.t("missions.bonus", { n: MISSION_BONUS_XP })}`);
+        });
+        this.feedback.play("mission");
+        this.renderMissions();
+        return completed.length * MISSION_BONUS_XP;
+    }
+
+    // In-match bonus XP (mission completed while playing).
+    grantBonusXp (amount) {
+        if (!(amount > 0)) return null;
+        try {
+            if (this.core?.networkManager?.loggedIn) {
+                this.core.networkManager._updateUserDataLocally?.(0, amount, 0, 0);
+                return null;
+            }
+            const result = addXp(amount);
+            if (result.leveledUp) {
+                this.feedback.toast(this.t("toast.levelUp", { n: result.level }));
+                setTimeout(() => this.feedback.play("levelup"), 350);
+            }
+            this.updateAccount?.();
+            return result;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    onMissionProgress (type, value) {
+        try {
+            const bonus = this.handleCompletedMissions(reportMission(type, value));
+            if (bonus > 0) {
+                this.feedback.floatText(this.t("go.xp", { n: bonus }));
+                this.grantBonusXp(bonus);
+            }
+            this.renderMissions();
+        } catch (error) {}
+    }
+
+    onBuildingPlaced (buildingType) {
+        try {
+            this.feedback.play("build");
+            this.onMissionProgress("build", 1);
+            if (buildingType === BuildingTypes.SIMPLE_TURRET || buildingType === BuildingTypes.SNIPER_TURRET) {
+                this.onMissionProgress("turret", 1);
+            }
+        } catch (error) {}
+    }
+
+    showProtectedChip (show) {
+        try {
+            let chip = document.getElementById("wh-protect-chip");
+            if (!show) {
+                if (chip) chip.remove();
+                return;
+            }
+            if (!chip) {
+                chip = document.createElement("div");
+                chip.id = "wh-protect-chip";
+                chip.setAttribute("role", "status");
+                document.body.appendChild(chip);
+            }
+            chip.textContent = this.t("hud.protected");
+        } catch (error) {}
+    }
+
+    // Fills the three numbers, personal-best line and XP summary on the game-over screen.
+    showMatchSummary (score, extra = {}) {
+        try {
+            const safeScore = Math.max(0, Math.floor(Number(score) || 0));
+            const kills = Math.max(0, Math.floor(Number(extra.kills) || 0));
+            const startedAt = this.core?.gameManager?.stats?.time;
+            const timeMs = startedAt ? Math.max(0, Date.now() - startedAt) : 0;
+            const killsEl = document.getElementById("game-over-kills");
+            if (killsEl) killsEl.textContent = String(kills);
+
+            const result = recordMatch({ score: safeScore, kills, timeMs });
+            const recordEl = document.getElementById("game-over-record");
+            if (recordEl) {
+                recordEl.hidden = false;
+                recordEl.classList.toggle("is-new", result.newScoreRecord);
+                recordEl.textContent = result.newScoreRecord
+                    ? this.t("go.newRecord")
+                    : this.t("go.toRecord", { n: result.pointsToRecord.toLocaleString(this.languageManager.getLanguage()) });
+                if (!result.newScoreRecord && result.pointsToRecord <= 0) recordEl.hidden = true;
+            }
+
+            if (kills > 0) this.feedback.play("kill");
+
+            const missionXp = this.handleCompletedMissionsForMatch(kills, safeScore, timeMs);
+            const xpEl = document.getElementById("game-over-xp");
+            let line = "";
+            if (this.core?.networkManager?.loggedIn) {
+                const serverXp = Math.max(0, Math.floor(Number(extra.xp) || 0));
+                if (missionXp > 0) this.grantBonusXp(missionXp);
+                if (serverXp + missionXp > 0) line = this.t("go.xp", { n: serverXp + missionXp });
+            } else {
+                const gained = xpForMatch({ score: safeScore, kills, timeMs }) + missionXp;
+                const progress = addXp(gained);
+                line = this.t("go.xp", { n: gained });
+                if (progress.leveledUp) {
+                    line += ` \u00b7 ${this.t("go.levelUp", { n: progress.level })}`;
+                    setTimeout(() => this.feedback.play("levelup"), 500);
+                }
+                this.updateAccount?.();
+            }
+            if (xpEl) {
+                xpEl.hidden = !line;
+                xpEl.textContent = line;
+            }
+        } catch (error) {}
+    }
+
+    handleCompletedMissionsForMatch (kills, score, timeMs) {
+        let bonus = 0;
+        bonus += this.handleCompletedMissions(reportMission("kills", kills));
+        bonus += this.handleCompletedMissions(reportMission("score", score));
+        bonus += this.handleCompletedMissions(reportMission("time", Math.floor(timeMs / 60000)));
+        return bonus;
+    }
+
     addMenuDialogButtonListener () {
         const dialogButton = document.getElementById("menu-dialog-button");
         if (dialogButton) {
@@ -6841,6 +7333,7 @@ export default class UIManager {
         tutorialButton.addEventListener("click", async () => {
             this.core?.musicManager?.handleUserGestureStart?.();
             this.tutorialPendingStart = true;
+            this.tutorialQuickPending = false; // Tutorial link = full 36-step tutorial
             this.notifySystemInfo(this.tutorialText(
                 "Iniciando tutorial. Aguarde a entrada na partida...",
                 "Starting tutorial. Waiting to enter the match...",
@@ -6848,6 +7341,19 @@ export default class UIManager {
             ));
             await this.startGameWithSelectedSkin();
         });
+    }
+
+    // Brand-new players get the guided tutorial once, on their first match.
+    // A saved player name means this browser has played before.
+    queueTutorialForFirstMatch () {
+        try {
+            const seenKey = "warhex_first_match_seen";
+            if (localStorage.getItem(seenKey) === "1") return;
+            localStorage.setItem(seenKey, "1");
+            if (localStorage.getItem("playerName")) return;
+            this.tutorialPendingStart = true;
+            this.tutorialQuickPending = true; // brand-new players get the short tour
+        } catch (error) {}
     }
 
     openTutorial () {
@@ -7272,6 +7778,16 @@ export default class UIManager {
                     "At the top of FFA you only get quick shortcuts for Theme and Discord.",
                     "En la parte superior de FFA solo tienes accesos rapidos a Tema y Discord."
                 );
+            }
+        }
+        this.tutorialQuickMode = Boolean(this.tutorialQuickPending);
+        this.tutorialQuickPending = false;
+        if (this.tutorialQuickMode) {
+            // Quick tour: build, Power, defend, units, group, upgrades.
+            const quickKeys = ["generator", "power_info", "turret", "unit_select", "group", "upgrade_any", "finish"];
+            const filtered = this.tutorialSteps.filter((step) => quickKeys.includes(step?.key));
+            if (filtered.length >= 5) {
+                this.tutorialSteps = quickKeys.map((key) => filtered.find((step) => step.key === key)).filter(Boolean);
             }
         }
         this.tutorialIndex = 0;
@@ -8473,13 +8989,16 @@ export default class UIManager {
             this.core.setGameplayActive(show);
         }
         if (show) {
+            this.showProtectedChip(Boolean(this.core?.gameManager?.player?.hasSpawnProtection));
             if (this.tutorialPendingStart) {
                 this.tutorialPendingStart = false;
                 this.openTutorial();
             }
         } else {
+            this.showProtectedChip(false);
             this.closeTutorial({ silent: true });
             this.tutorialPendingStart = false;
+            this.tutorialQuickPending = false;
         }
     }
 
@@ -8497,10 +9016,9 @@ export default class UIManager {
 
         const panel = document.createElement("div");
         panel.style.position = "fixed";
-        panel.style.top = "20px";
-        panel.style.left = "50%";
-        panel.style.transform = "translateX(-50%)";
-        panel.style.width = "min(520px, calc(100vw - 24px))";
+        panel.style.top = "12px";
+        panel.style.left = "12px";
+        panel.style.width = "min(340px, calc(100vw - 24px))";
         panel.style.zIndex = "22000";
         panel.style.pointerEvents = "all";
         panel.style.background = "linear-gradient(145deg, rgba(12,18,40,0.96), rgba(20,32,66,0.96))";
@@ -8512,14 +9030,14 @@ export default class UIManager {
         panel.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
 
         const title = document.createElement("div");
-        title.textContent = "Welcome to Warhex.io";
+        title.textContent = this.t("ui.welcome");
         title.style.fontSize = "16px";
         title.style.fontWeight = "900";
         title.style.letterSpacing = "0.3px";
         title.style.color = "#9fe8ff";
 
         const subtitle = document.createElement("div");
-        subtitle.textContent = "Join our Discord community for updates, events, and support.";
+        subtitle.textContent = this.t("ui.joinDiscordSub");
         subtitle.style.marginTop = "5px";
         subtitle.style.fontSize = "13px";
         subtitle.style.fontWeight = "600";
@@ -8540,7 +9058,7 @@ export default class UIManager {
 
         const laterButton = document.createElement("button");
         laterButton.type = "button";
-        laterButton.textContent = "Later";
+        laterButton.textContent = this.t("ui.later");
         laterButton.style.border = "1px solid rgba(190, 200, 230, 0.45)";
         laterButton.style.background = "rgba(24, 28, 50, 0.65)";
         laterButton.style.color = "#dbe9ff";
@@ -8552,7 +9070,7 @@ export default class UIManager {
 
         const joinButton = document.createElement("button");
         joinButton.type = "button";
-        joinButton.textContent = "Join Discord";
+        joinButton.textContent = this.t("ui.joinDiscord");
         joinButton.style.border = "1px solid rgba(120, 255, 165, 0.75)";
         joinButton.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
         joinButton.style.color = "#e8ffef";
@@ -8579,6 +9097,8 @@ export default class UIManager {
 
         document.body.appendChild(panel);
         this.discordJoinPromptElement = panel;
+        clearTimeout(this._discordPromptAutoHide);
+        this._discordPromptAutoHide = setTimeout(() => this.hideDiscordJoinPrompt(), 15000);
     }
 
     hideDiscordJoinPrompt () {
@@ -8643,7 +9163,22 @@ export default class UIManager {
         const { power } = this.core.gameManager.resources;
         const effectiveRate = Number(power.generationRate || 0);
         const gainLabel = `+${effectiveRate}/s`;
-        let powerText = `Power: <span>${power.current}/${power.max} (${gainLabel})</span>`;
+        const current = Number(power.current) || 0;
+        const max = Number(power.max) || 0;
+        const fillPct = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
+        // Highlight the slice of the bar a hovered toolbar building would consume
+        const previewCost = Number(this._powerCostPreview) || 0;
+        const previewPct = max > 0 && previewCost > 0 ? Math.min(fillPct, (previewCost / max) * 100) : 0;
+        const previewBlocked = previewCost > current;
+        let powerText = `<div class="power-readout">`
+            + `<span class="power-label">Power</span>`
+            + `<span class="power-value">${current}<small>/${max}</small></span>`
+            + `<span class="power-rate">${gainLabel}</span>`
+            + `</div>`
+            + `<div class="power-bar${previewBlocked ? " power-bar-blocked" : ""}">`
+            + `<div class="power-bar-fill" style="width:${fillPct}%"></div>`
+            + (previewPct > 0 ? `<div class="power-bar-cost" style="left:${fillPct - previewPct}%;width:${previewPct}%"></div>` : "")
+            + `</div>`;
 
         const x1PowerInfo = this.core?.gameManager?.x1PowerInfo;
         const x1Status = Number(x1PowerInfo?.status || 0);
@@ -8658,9 +9193,15 @@ export default class UIManager {
         }
 
         this.DOM.game.resources.power.innerHTML = powerText;
+        this.core?.toolbar?.updateAffordability?.(current);
 
 
         this._updateCost(); // Update the upgrade panel
+    }
+
+    setPowerCostPreview (cost) {
+        this._powerCostPreview = cost;
+        this.updateResources();
     }
 
     showSpawnProtectionTimer () {
@@ -8786,17 +9327,18 @@ export default class UIManager {
         document.getElementById("game-over-score").textContent = score || 0;
     }
 
-    gameOver (killer, score) {
+    gameOver (killer, score, extra = {}) {
         this.core.camera.setPosition(killer.position, true);
         this.core.camera.setZoom(0.75);
 
         this.updateGameOverStats(killer.name, score);
+        this.showMatchSummary(score, extra);
 
         this.showGameUIElements(false);
         this.showGameOverUIElements(true);
     }
 
-    kicked (reason, score) {
+    kicked (reason, score, extra = {}) {
         this.core.camera.setZoom(0.75);
 
         let killedBy = reason;
@@ -8805,6 +9347,7 @@ export default class UIManager {
         }
 
         this.updateGameOverStats(killedBy, score);
+        this.showMatchSummary(score, extra);
 
         this.showGameUIElements(false);
         this.showGameOverUIElements(true);
@@ -9000,33 +9543,23 @@ export default class UIManager {
         let selectedMode = this.normalizeX1DuelMode(defaultMode);
 
         const wrap = document.createElement("div");
-        wrap.style.marginTop = options?.compact ? "8px" : "10px";
+        wrap.className = "x1-mode" + (options?.compact ? " is-compact" : "");
 
         const label = document.createElement("div");
+        label.className = "x1-mode-label";
         label.textContent = String(options?.label || "Base mode");
-        label.style.fontSize = "11px";
-        label.style.fontWeight = "800";
-        label.style.letterSpacing = "0.2px";
-        label.style.textTransform = "uppercase";
-        label.style.color = "rgba(215, 237, 255, 0.9)";
         wrap.appendChild(label);
 
         const group = document.createElement("div");
-        group.style.display = "flex";
-        group.style.gap = "8px";
-        group.style.marginTop = "6px";
+        group.className = "x1-mode-group";
+        group.setAttribute("role", "radiogroup");
 
         const makeOptionButton = (mode, text) => {
             const button = document.createElement("button");
             button.type = "button";
+            button.className = "x1-mode-option";
+            button.setAttribute("role", "radio");
             button.textContent = text;
-            button.style.flex = "1";
-            button.style.padding = "8px 10px";
-            button.style.borderRadius = "8px";
-            button.style.fontSize = "12px";
-            button.style.fontWeight = "800";
-            button.style.cursor = "pointer";
-            button.style.transition = "all 0.12s ease";
             button.addEventListener("click", () => {
                 selectedMode = mode;
                 refresh();
@@ -9042,32 +9575,17 @@ export default class UIManager {
 
         if (typeof options?.hint === "string" && options.hint.trim().length > 0) {
             const hint = document.createElement("div");
+            hint.className = "x1-mode-hint";
             hint.textContent = options.hint;
-            hint.style.marginTop = "6px";
-            hint.style.fontSize = "11px";
-            hint.style.fontWeight = "600";
-            hint.style.color = "rgba(224, 240, 255, 0.8)";
             wrap.appendChild(hint);
         }
 
         const refresh = () => {
             const currentActive = selectedMode === X1DuelModes.CURRENT_BASE;
-            currentButton.style.border = currentActive
-                ? "1px solid rgba(128, 255, 175, 0.85)"
-                : "1px solid rgba(124, 181, 255, 0.55)";
-            currentButton.style.background = currentActive
-                ? "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))"
-                : "rgba(34, 74, 128, 0.35)";
-            currentButton.style.color = currentActive ? "#ecfff2" : "#d7ecff";
-
-            const traditionalActive = selectedMode === X1DuelModes.TRADITIONAL_BASE;
-            traditionalButton.style.border = traditionalActive
-                ? "1px solid rgba(128, 255, 175, 0.85)"
-                : "1px solid rgba(124, 181, 255, 0.55)";
-            traditionalButton.style.background = traditionalActive
-                ? "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))"
-                : "rgba(34, 74, 128, 0.35)";
-            traditionalButton.style.color = traditionalActive ? "#ecfff2" : "#d7ecff";
+            currentButton.classList.toggle("is-active", currentActive);
+            currentButton.setAttribute("aria-checked", String(currentActive));
+            traditionalButton.classList.toggle("is-active", !currentActive);
+            traditionalButton.setAttribute("aria-checked", String(!currentActive));
         };
 
         refresh();
@@ -9083,34 +9601,15 @@ export default class UIManager {
         this.hideX1ChallengePrompt();
 
         const panel = document.createElement("div");
-        panel.style.position = "fixed";
-        panel.style.top = "18px";
-        panel.style.left = "50%";
-        panel.style.transform = "translateX(-50%)";
-        panel.style.width = "min(460px, calc(100vw - 20px))";
-        panel.style.zIndex = "21000";
-        panel.style.pointerEvents = "all";
-        panel.style.background = "linear-gradient(145deg, rgba(10,20,44,0.96), rgba(20,38,78,0.96))";
-        panel.style.border = "1px solid rgba(110, 200, 255, 0.7)";
-        panel.style.borderRadius = "12px";
-        panel.style.padding = "12px 14px";
-        panel.style.boxShadow = "0 10px 28px rgba(0,0,0,0.42), 0 0 18px rgba(90,180,255,0.24)";
-        panel.style.color = "#eaf6ff";
-        panel.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
+        panel.className = "x1-panel is-centered";
 
         const title = document.createElement("div");
-        title.textContent = "X1 challenge received";
-        title.style.fontSize = "15px";
-        title.style.fontWeight = "900";
-        title.style.letterSpacing = "0.3px";
-        title.style.color = "#9fe8ff";
+        title.className = "x1-panel-title";
+        title.textContent = this.t("x1.received");
 
         const subtitle = document.createElement("div");
-        subtitle.textContent = `${challengerName} challenged you to a protected X1.`;
-        subtitle.style.marginTop = "4px";
-        subtitle.style.fontSize = "13px";
-        subtitle.style.fontWeight = "600";
-        subtitle.style.color = "#ffffff";
+        subtitle.className = "x1-panel-text";
+        subtitle.textContent = this.t("x1.challengedYou", { name: challengerName });
 
         const challengerModeLabel = this.normalizeX1DuelMode(challengerMode) === X1DuelModes.TRADITIONAL_BASE
             ? "Traditional base"
@@ -9121,34 +9620,17 @@ export default class UIManager {
         });
 
         const actions = document.createElement("div");
-        actions.style.marginTop = "10px";
-        actions.style.display = "flex";
-        actions.style.gap = "8px";
-        actions.style.justifyContent = "flex-end";
+        actions.className = "x1-panel-actions";
 
         const declineButton = document.createElement("button");
         declineButton.type = "button";
-        declineButton.textContent = "Decline";
-        declineButton.style.border = "1px solid rgba(255, 120, 120, 0.65)";
-        declineButton.style.background = "rgba(150, 30, 30, 0.28)";
-        declineButton.style.color = "#ffd6d6";
-        declineButton.style.fontSize = "12px";
-        declineButton.style.fontWeight = "700";
-        declineButton.style.padding = "8px 12px";
-        declineButton.style.borderRadius = "8px";
-        declineButton.style.cursor = "pointer";
+        declineButton.className = "x1-btn x1-btn-secondary";
+        declineButton.textContent = this.t("ui.decline");
 
         const acceptButton = document.createElement("button");
         acceptButton.type = "button";
-        acceptButton.textContent = "Accept";
-        acceptButton.style.border = "1px solid rgba(120, 255, 165, 0.75)";
-        acceptButton.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
-        acceptButton.style.color = "#e8ffef";
-        acceptButton.style.fontSize = "12px";
-        acceptButton.style.fontWeight = "800";
-        acceptButton.style.padding = "8px 14px";
-        acceptButton.style.borderRadius = "8px";
-        acceptButton.style.cursor = "pointer";
+        acceptButton.className = "x1-btn x1-btn-primary";
+        acceptButton.textContent = this.t("ui.accept");
 
         declineButton.addEventListener("click", () => {
             this.hideX1ChallengePrompt();
@@ -9195,34 +9677,15 @@ export default class UIManager {
         this.hideEnemyCoreActions();
 
         const panel = document.createElement("div");
-        panel.style.position = "fixed";
-        panel.style.top = "8px";
-        panel.style.left = "8px";
-        panel.style.transform = "none";
-        panel.style.width = "min(300px, calc(100vw - 18px))";
-        panel.style.zIndex = "20999";
-        panel.style.pointerEvents = "all";
-        panel.style.background = "linear-gradient(145deg, rgba(10,20,44,0.96), rgba(20,38,78,0.96))";
-        panel.style.border = "1px solid rgba(102, 225, 255, 0.65)";
-        panel.style.borderRadius = "12px";
-        panel.style.padding = "12px 14px";
-        panel.style.boxShadow = "0 10px 24px rgba(0,0,0,0.42), 0 0 16px rgba(96,193,255,0.21)";
-        panel.style.color = "#eaf6ff";
-        panel.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
+        panel.className = "x1-panel";
 
         const title = document.createElement("div");
-        title.textContent = "Challenge X1";
-        title.style.fontSize = "14px";
-        title.style.fontWeight = "900";
-        title.style.letterSpacing = "0.3px";
-        title.style.color = "#9fe8ff";
+        title.className = "x1-panel-title";
+        title.textContent = this.t("x1.challenge");
 
         const subtitle = document.createElement("div");
-        subtitle.textContent = `Send protected X1 challenge to ${targetName}?`;
-        subtitle.style.marginTop = "4px";
-        subtitle.style.fontSize = "13px";
-        subtitle.style.fontWeight = "600";
-        subtitle.style.color = "#ffffff";
+        subtitle.className = "x1-panel-text";
+        subtitle.textContent = this.t("x1.sendTo", { name: targetName });
 
         const modeSelector = this.createX1ModeSelector(X1DuelModes.CURRENT_BASE, {
             label: "Choose base mode for this X1",
@@ -9230,34 +9693,17 @@ export default class UIManager {
         });
 
         const actions = document.createElement("div");
-        actions.style.marginTop = "10px";
-        actions.style.display = "flex";
-        actions.style.gap = "8px";
-        actions.style.justifyContent = "flex-end";
+        actions.className = "x1-panel-actions";
 
         const cancelButton = document.createElement("button");
         cancelButton.type = "button";
-        cancelButton.textContent = "Cancel";
-        cancelButton.style.border = "1px solid rgba(255, 130, 130, 0.65)";
-        cancelButton.style.background = "rgba(120, 36, 36, 0.25)";
-        cancelButton.style.color = "#ffd6d6";
-        cancelButton.style.fontSize = "12px";
-        cancelButton.style.fontWeight = "700";
-        cancelButton.style.padding = "8px 12px";
-        cancelButton.style.borderRadius = "8px";
-        cancelButton.style.cursor = "pointer";
+        cancelButton.className = "x1-btn x1-btn-secondary";
+        cancelButton.textContent = this.t("ui.cancel");
 
         const confirmButton = document.createElement("button");
         confirmButton.type = "button";
-        confirmButton.textContent = "Send";
-        confirmButton.style.border = "1px solid rgba(120, 255, 165, 0.75)";
-        confirmButton.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
-        confirmButton.style.color = "#e8ffef";
-        confirmButton.style.fontSize = "12px";
-        confirmButton.style.fontWeight = "800";
-        confirmButton.style.padding = "8px 14px";
-        confirmButton.style.borderRadius = "8px";
-        confirmButton.style.cursor = "pointer";
+        confirmButton.className = "x1-btn x1-btn-primary";
+        confirmButton.textContent = this.t("ui.send");
 
         cancelButton.addEventListener("click", () => {
             this.hideX1SendPrompt();
@@ -9303,62 +9749,28 @@ export default class UIManager {
         this.hideEnemyCoreActions();
 
         const panel = document.createElement("div");
-        panel.style.position = "fixed";
-        panel.style.top = "8px";
-        panel.style.left = "8px";
-        panel.style.zIndex = "20996";
-        panel.style.width = "min(320px, calc(100vw - 18px))";
-        panel.style.pointerEvents = "all";
-        panel.style.background = "linear-gradient(180deg, rgba(18,26,56,0.96), rgba(10,15,33,0.96))";
-        panel.style.border = "1px solid rgba(129, 214, 255, 0.55)";
-        panel.style.borderRadius = "10px";
-        panel.style.padding = "10px";
-        panel.style.boxShadow = "0 8px 20px rgba(0,0,0,0.36), 0 0 14px rgba(96,193,255,0.2)";
-        panel.style.color = "#e8f6ff";
-        panel.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
+        panel.className = "x1-panel";
 
         const title = document.createElement("div");
-        title.textContent = "X1 Round Win Request";
-        title.style.fontSize = "14px";
-        title.style.fontWeight = "900";
-        title.style.color = "#9fe8ff";
+        title.className = "x1-panel-title";
+        title.textContent = this.t("x1.rwTitle");
 
         const subtitle = document.createElement("div");
-        subtitle.textContent = `${requesterName || "Player"} requested a round win.`;
-        subtitle.style.marginTop = "5px";
-        subtitle.style.fontSize = "13px";
-        subtitle.style.fontWeight = "600";
-        subtitle.style.color = "#ffffff";
+        subtitle.className = "x1-panel-text";
+        subtitle.textContent = this.t("x1.rwRequested", { name: requesterName || this.t("ui.player") });
 
         const actions = document.createElement("div");
-        actions.style.marginTop = "10px";
-        actions.style.display = "flex";
-        actions.style.gap = "8px";
-        actions.style.justifyContent = "flex-end";
+        actions.className = "x1-panel-actions";
 
         const declineButton = document.createElement("button");
         declineButton.type = "button";
-        declineButton.textContent = "Decline";
-        declineButton.style.border = "1px solid rgba(255, 130, 130, 0.65)";
-        declineButton.style.background = "rgba(120, 36, 36, 0.25)";
-        declineButton.style.color = "#ffd6d6";
-        declineButton.style.fontSize = "12px";
-        declineButton.style.fontWeight = "700";
-        declineButton.style.padding = "7px 11px";
-        declineButton.style.borderRadius = "8px";
-        declineButton.style.cursor = "pointer";
+        declineButton.className = "x1-btn x1-btn-secondary";
+        declineButton.textContent = this.t("ui.decline");
 
         const acceptButton = document.createElement("button");
         acceptButton.type = "button";
-        acceptButton.textContent = "Accept";
-        acceptButton.style.border = "1px solid rgba(110, 255, 180, 0.7)";
-        acceptButton.style.background = "rgba(38, 136, 80, 0.35)";
-        acceptButton.style.color = "#dbffe9";
-        acceptButton.style.fontSize = "12px";
-        acceptButton.style.fontWeight = "800";
-        acceptButton.style.padding = "7px 11px";
-        acceptButton.style.borderRadius = "8px";
-        acceptButton.style.cursor = "pointer";
+        acceptButton.className = "x1-btn x1-btn-primary";
+        acceptButton.textContent = this.t("ui.accept");
 
         declineButton.addEventListener("click", () => {
             this.hideX1RoundWinPrompt();
@@ -9402,106 +9814,65 @@ export default class UIManager {
         this.hideX1SendPrompt();
         this.hideEnemyCoreActions();
 
-        const panel = document.createElement("div");
-        panel.style.position = "fixed";
-        panel.style.top = "8px";
-        panel.style.left = "8px";
-        panel.style.transform = "none";
-        panel.style.zIndex = "20998";
-        panel.style.width = "min(300px, calc(100vw - 18px))";
-        panel.style.pointerEvents = "all";
-        panel.style.background = "linear-gradient(180deg, rgba(22,8,46,0.96), rgba(12,6,28,0.96))";
-        panel.style.border = "1px solid rgba(183, 123, 255, 0.48)";
-        panel.style.borderRadius = "10px";
-        panel.style.padding = "8px";
-        panel.style.boxShadow = "0 8px 20px rgba(0,0,0,0.36), 0 0 14px rgba(174, 96, 255, 0.2)";
-        panel.style.color = "#efe6ff";
-        panel.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
-
-        const header = document.createElement("div");
-        header.style.display = "flex";
-        header.style.alignItems = "center";
-        header.style.justifyContent = "space-between";
-
-        const title = document.createElement("div");
-        title.textContent = "Enemy Base";
-        title.style.fontSize = "15px";
-        title.style.fontWeight = "900";
-        title.style.letterSpacing = "0.2px";
-        title.style.color = "#efe6ff";
-
-        const closeTopButton = document.createElement("button");
-        closeTopButton.type = "button";
-        closeTopButton.textContent = "x";
-        closeTopButton.style.width = "16px";
-        closeTopButton.style.height = "16px";
-        closeTopButton.style.display = "inline-flex";
-        closeTopButton.style.alignItems = "center";
-        closeTopButton.style.justifyContent = "center";
-        closeTopButton.style.border = "1px solid rgba(206, 141, 255, 0.48)";
-        closeTopButton.style.background = "rgba(57, 24, 86, 0.8)";
-        closeTopButton.style.color = "#f3e9ff";
-        closeTopButton.style.fontSize = "10px";
-        closeTopButton.style.fontWeight = "800";
-        closeTopButton.style.borderRadius = "5px";
-        closeTopButton.style.cursor = "pointer";
-        closeTopButton.style.lineHeight = "1";
-        closeTopButton.addEventListener("click", () => {
+        const close = () => {
             this.hideEnemyCoreActions();
             if (typeof onCancel === "function") onCancel();
-        });
-        header.appendChild(title);
-        header.appendChild(closeTopButton);
+        };
 
-        const subtitle = document.createElement("div");
-        subtitle.textContent = targetName || "Player";
-        subtitle.style.marginTop = "4px";
-        subtitle.style.fontSize = "12px";
-        subtitle.style.fontWeight = "700";
-        subtitle.style.color = "#d9c6ff";
+        const panel = document.createElement("div");
+        panel.className = "enemy-panel";
+        panel.setAttribute("role", "dialog");
+        panel.setAttribute("aria-label", this.t("ui.enemyBase"));
+
+        const header = document.createElement("div");
+        header.className = "enemy-panel-header";
+
+        const heading = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "enemy-panel-title";
+        title.textContent = this.t("ui.enemyBase");
+        const player = document.createElement("div");
+        player.className = "enemy-panel-player";
+        player.textContent = targetName || "Player";
+        heading.appendChild(title);
+        heading.appendChild(player);
+
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.className = "enemy-panel-close";
+        closeButton.innerHTML = "&times;";
+        closeButton.setAttribute("aria-label", this.t("ui.close"));
+        closeButton.title = this.t("ui.close") + " (Esc)";
+        closeButton.addEventListener("click", close);
+        header.appendChild(heading);
+        header.appendChild(closeButton);
 
         const actions = document.createElement("div");
-        actions.style.marginTop = "8px";
-        actions.style.display = "grid";
-        actions.style.gap = "8px";
+        actions.className = "enemy-panel-actions";
 
-        const createActionButton = (label, description, clickHandler) => {
+        const createActionButton = (icon, label, description, clickHandler, primary = false) => {
             const btn = document.createElement("button");
             btn.type = "button";
-            btn.style.width = "100%";
-            btn.style.textAlign = "left";
-            btn.style.border = "1px solid rgba(177, 126, 255, 0.45)";
-            btn.style.background = "rgba(37, 14, 66, 0.72)";
-            btn.style.color = "#f3ebff";
-            btn.style.borderRadius = "8px";
-            btn.style.padding = "9px 10px";
-            btn.style.cursor = "pointer";
-            btn.style.display = "block";
-            btn.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
-            btn.style.transition = "filter 120ms ease, border-color 120ms ease";
+            btn.className = "enemy-action" + (primary ? " is-primary" : "");
 
-            const t = document.createElement("div");
+            const iconEl = document.createElement("span");
+            iconEl.className = "enemy-action-icon";
+            iconEl.textContent = icon;
+            iconEl.setAttribute("aria-hidden", "true");
+
+            const text = document.createElement("span");
+            text.className = "enemy-action-text";
+            const t = document.createElement("span");
+            t.className = "enemy-action-title";
             t.textContent = label;
-            t.style.fontSize = "12px";
-            t.style.fontWeight = "800";
-
-            const d = document.createElement("div");
+            const d = document.createElement("span");
+            d.className = "enemy-action-desc";
             d.textContent = description;
-            d.style.marginTop = "2px";
-            d.style.fontSize = "11px";
-            d.style.opacity = "0.9";
+            text.appendChild(t);
+            text.appendChild(d);
 
-            btn.addEventListener("mouseenter", () => {
-                btn.style.filter = "brightness(1.07)";
-                btn.style.borderColor = "rgba(205, 156, 255, 0.82)";
-            });
-            btn.addEventListener("mouseleave", () => {
-                btn.style.filter = "brightness(1)";
-                btn.style.borderColor = "rgba(177, 126, 255, 0.45)";
-            });
-
-            btn.appendChild(t);
-            btn.appendChild(d);
+            btn.appendChild(iconEl);
+            btn.appendChild(text);
             btn.addEventListener("click", () => {
                 this.hideEnemyCoreActions();
                 if (typeof clickHandler === "function") clickHandler();
@@ -9511,66 +9882,45 @@ export default class UIManager {
 
         if (typeof onChallengeX1 === "function") {
             actions.appendChild(createActionButton(
-                "Challenge to X1",
-                "Send a protected X1 challenge to this player.",
-                onChallengeX1
+                "\u2694", this.t("x1.challengeTo"), this.t("x1.challengeDesc"), onChallengeX1, true
             ));
         }
         if (typeof onGiveX1RoundWin === "function") {
             actions.appendChild(createActionButton(
-                "Request X1 Win",
-                "Ask this duel opponent to accept one round win for you.",
-                onGiveX1RoundWin
+                "\u2691", this.t("x1.requestWin"), this.t("x1.requestWinDesc"), onGiveX1RoundWin
             ));
         }
         if (typeof onNotifyLeaveBase === "function") {
             actions.appendChild(createActionButton(
-                "Notify When They Leave Base",
-                "Get a chat alert when this player loses spawn protection.",
-                onNotifyLeaveBase
+                "\u{1F514}", this.t("x1.notifyLeave"), this.t("x1.notifyLeaveDesc"), onNotifyLeaveBase
             ));
         }
 
         if (actions.children.length === 0) {
             const empty = document.createElement("div");
-            empty.textContent = "No actions available right now.";
-            empty.style.fontSize = "13px";
-            empty.style.opacity = "0.9";
+            empty.className = "enemy-panel-empty";
+            empty.textContent = this.t("ui.noActions");
             actions.appendChild(empty);
         }
 
-        const cancelRow = document.createElement("div");
-        cancelRow.style.marginTop = "8px";
-        cancelRow.style.display = "flex";
-        cancelRow.style.justifyContent = "flex-end";
-
-        const cancelButton = document.createElement("button");
-        cancelButton.type = "button";
-        cancelButton.textContent = "Close";
-        cancelButton.style.border = "1px solid rgba(206, 141, 255, 0.48)";
-        cancelButton.style.background = "rgba(57, 24, 86, 0.8)";
-        cancelButton.style.color = "#f3e9ff";
-        cancelButton.style.fontSize = "12px";
-        cancelButton.style.fontWeight = "700";
-        cancelButton.style.padding = "6px 10px";
-        cancelButton.style.borderRadius = "7px";
-        cancelButton.style.cursor = "pointer";
-        cancelButton.addEventListener("click", () => {
-            this.hideEnemyCoreActions();
-            if (typeof onCancel === "function") onCancel();
-        });
-        cancelRow.appendChild(cancelButton);
-
         panel.appendChild(header);
-        panel.appendChild(subtitle);
         panel.appendChild(actions);
-        panel.appendChild(cancelRow);
+
+        // Esc closes it, like the other dialogs
+        this._enemyPanelKeyHandler = (event) => {
+            if (event.key === "Escape") close();
+        };
+        document.addEventListener("keydown", this._enemyPanelKeyHandler);
 
         document.body.appendChild(panel);
         this.enemyCoreActionsElement = panel;
     }
 
     hideEnemyCoreActions() {
+        if (this._enemyPanelKeyHandler) {
+            document.removeEventListener("keydown", this._enemyPanelKeyHandler);
+            this._enemyPanelKeyHandler = null;
+        }
         if (this.enemyCoreActionsElement && this.enemyCoreActionsElement.parentNode) {
             this.enemyCoreActionsElement.parentNode.removeChild(this.enemyCoreActionsElement);
         }
@@ -9760,10 +10110,10 @@ export default class UIManager {
         const keyLabel = this.formatKeybindLabel(keyValue || "");
         const targetLabel = String(conflictEntry?.label || "another action").trim();
         if (options?.assigned) {
-            this.notifySystemWarning(`Key ${keyLabel} is already used by "${targetLabel}". Assigned anyway.`);
+            this.notifySystemWarning(this.t("ui.keyUsedAssigned", { key: keyLabel, target: targetLabel }));
             return;
         }
-        this.notifySystemWarning(`Key ${keyLabel} is already used by "${targetLabel}". Choose another key.`);
+        this.notifySystemWarning(this.t("ui.keyUsedChoose", { key: keyLabel, target: targetLabel }));
     }
 
     triggerBaseLayoutHotkeyLoad (keyValue) {
@@ -9787,17 +10137,17 @@ export default class UIManager {
         if (localLayouts.length === 0 && publicMatches.length === 0) return false;
 
         if (localLayouts.length > 0 && publicMatches.length > 0) {
-            this.notifySystemWarning(`Key ${this.formatKeybindLabel(key)} is assigned to both Local and Public base. Pick a unique key.`);
+            this.notifySystemWarning(this.t("ui.keyLocalPublic", { key: this.formatKeybindLabel(key) }));
             return true;
         }
 
         if (localLayouts.length > 0) {
             const targetLayout = localLayouts[0];
             if (!Array.isArray(targetLayout.buildings) || targetLayout.buildings.length === 0) {
-                this.notifySystemWarning("This local base has no buildings to load.");
+                this.notifySystemWarning(this.t("ui.localEmpty"));
                 return true;
             }
-            this.showScreenNotice(`Loading base "${targetLayout.name || "Base"}"...`, {
+            this.showScreenNotice(this.t("ui.loadingBase", { name: targetLayout.name || "Base" }), {
                 textColor: "#e8ffef",
                 borderColor: "rgba(120, 255, 165, 0.74)"
             });
@@ -9809,19 +10159,19 @@ export default class UIManager {
         const match = /^id:(.+)$/.exec(String(targetPublicKey || ""));
         const publicId = match && match[1] ? match[1] : "";
         if (!publicId) {
-            this.notifySystemWarning("Public base hotkey is outdated. Open Load Base and set the key again.");
+            this.notifySystemWarning(this.t("ui.publicOutdated"));
             return true;
         }
 
         this._baseLayoutHotkeyLoadInFlight = true;
-        this.showScreenNotice("Loading public base...", {
+        this.showScreenNotice(this.t("ui.loadingPublic"), {
             textColor: "#e8ffef",
             borderColor: "rgba(120, 205, 255, 0.74)"
         });
 
         fetchPublicBaseLayoutByIdSafe(publicId).then((result) => {
             if (!result?.success || !result?.data) {
-                this.notifySystemWarning("Could not load this public base.");
+                this.notifySystemWarning(this.t("ui.publicFail"));
                 return;
             }
             const details = result.data;
@@ -9831,12 +10181,12 @@ export default class UIManager {
                 name: details?.name || publicMeta?.[targetPublicKey]?.name || `Public Base #${publicId}`
             });
             if (!Array.isArray(normalized.buildings) || normalized.buildings.length === 0) {
-                this.notifySystemWarning("This public base has no buildings to load.");
+                this.notifySystemWarning(this.t("ui.publicEmpty"));
                 return;
             }
             this.core.buildingManager.loadBaseLayout(normalized);
         }).catch(() => {
-            this.notifySystemWarning("Could not load this public base.");
+            this.notifySystemWarning(this.t("ui.publicFail"));
         }).finally(() => {
             this._baseLayoutHotkeyLoadInFlight = false;
         });
@@ -9905,6 +10255,17 @@ export default class UIManager {
         return null;
     }
 
+    downscaleCanvasToThumb (canvas, maxSide = 220) {
+        const scale = Math.min(1, maxSide / Math.max(canvas.width, canvas.height, 1));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(canvas.width * scale));
+        c.height = Math.max(1, Math.round(canvas.height * scale));
+        const ctx = c.getContext("2d");
+        if (!ctx) return null;
+        ctx.drawImage(canvas, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", 0.7);
+    }
+
     captureCurrentBaseSnapshot (options = {}) {
         const forceCenter = Boolean(options?.forceCenter);
         const restoreViewAfterCapture = Boolean(options?.restoreViewAfterCapture);
@@ -9916,7 +10277,7 @@ export default class UIManager {
         let previousCameraState = null;
         try {
             if (!player || !camera) {
-                return canvas.toDataURL("image/jpeg", 0.75);
+                return this.downscaleCanvasToThumb(canvas);
             }
 
             const bounds = this.getCurrentBaseCaptureBounds(player);
@@ -10009,20 +10370,20 @@ export default class UIManager {
             const sw = Math.max(1, Math.min(canvas.width - sx, sourceSize));
             const sh = Math.max(1, Math.min(canvas.height - sy, sourceSize));
 
-            // Fixed output size avoids "zoomed" previews and scales large bases down to fit.
-            const outputSize = 640;
+            // Small thumbnail (a few KB) keeps the base list fast to download.
+            const outputSize = 220;
 
             const offscreen = document.createElement("canvas");
             offscreen.width = outputSize;
             offscreen.height = outputSize;
             const context = offscreen.getContext("2d");
             if (!context) {
-                return canvas.toDataURL("image/jpeg", 0.75);
+                return this.downscaleCanvasToThumb(canvas);
             }
             context.fillStyle = "#03060f";
             context.fillRect(0, 0, outputSize, outputSize);
             context.drawImage(canvas, sx, sy, sw, sh, 0, 0, outputSize, outputSize);
-            return offscreen.toDataURL("image/jpeg", 0.8);
+            return offscreen.toDataURL("image/jpeg", 0.7);
         } catch (error) {
             console.error("Could not capture base snapshot:", error);
             return null;
@@ -10072,94 +10433,60 @@ export default class UIManager {
         overlay.style.justifyContent = "center";
         overlay.style.pointerEvents = "all";
 
+        overlay.className = "wh-modal-overlay";
+
         const card = document.createElement("div");
-        card.style.width = "min(560px, 94vw)";
-        card.style.background = "linear-gradient(145deg, rgba(9,17,34,0.97), rgba(16,30,58,0.97))";
-        card.style.border = "2px solid rgba(102, 225, 255, 0.65)";
-        card.style.borderRadius = "14px";
-        card.style.padding = "18px";
-        card.style.color = "#eaf6ff";
-        card.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
+        card.className = "wh-modal";
+        card.setAttribute("role", "dialog");
+        card.setAttribute("aria-modal", "true");
 
-        const title = document.createElement("div");
-        title.textContent = "SAVE BASE";
-        title.style.fontSize = "20px";
-        title.style.fontWeight = "900";
-        title.style.letterSpacing = "1px";
-        title.style.color = "#9fe8ff";
+        const title = document.createElement("h2");
+        title.className = "wh-modal-title";
+        title.textContent = this.t("ui.saveBaseTitle");
 
-        const subtitle = document.createElement("div");
-        subtitle.textContent = "Name your base. Save will auto center and capture preview.";
-        subtitle.style.marginTop = "6px";
-        subtitle.style.fontSize = "14px";
-        subtitle.style.opacity = "0.92";
+        const subtitle = document.createElement("p");
+        subtitle.className = "wh-modal-sub";
+        subtitle.textContent = this.t("ui.saveBaseSub");
 
         const input = document.createElement("input");
         input.type = "text";
-        input.placeholder = "Layout name (e.g. Aggro Ring)";
+        input.className = "wh-input";
+        input.placeholder = this.t("ui.layoutName");
+        input.setAttribute("aria-label", this.t("ui.layoutName"));
         input.maxLength = 30;
         input.value = `Base ${new Date().toLocaleTimeString()}`;
-        input.style.width = "100%";
-        input.style.marginTop = "12px";
-        input.style.height = "40px";
-        input.style.borderRadius = "10px";
-        input.style.border = "1px solid rgba(120, 180, 255, 0.55)";
-        input.style.background = "rgba(8,18,40,0.65)";
-        input.style.color = "#eaf6ff";
-        input.style.padding = "0 12px";
-        input.style.outline = "none";
 
         const publishRow = document.createElement("label");
-        publishRow.style.display = "flex";
-        publishRow.style.alignItems = "center";
-        publishRow.style.gap = "8px";
-        publishRow.style.marginTop = "10px";
-        publishRow.style.fontSize = "13px";
-        publishRow.style.opacity = "0.95";
+        publishRow.className = "wh-check";
 
         const publishCheckbox = document.createElement("input");
         publishCheckbox.type = "checkbox";
         publishCheckbox.checked = false;
-        publishCheckbox.style.width = "16px";
-        publishCheckbox.style.height = "16px";
-        publishCheckbox.style.cursor = "pointer";
 
         const publishText = document.createElement("span");
-        publishText.textContent = "Make this base public (other players can load it)";
+        publishText.textContent = this.t("ui.makePublic");
         publishRow.appendChild(publishCheckbox);
         publishRow.appendChild(publishText);
 
         const actions = document.createElement("div");
-        actions.style.marginTop = "14px";
-        actions.style.display = "flex";
-        actions.style.gap = "10px";
-        actions.style.justifyContent = "flex-end";
+        actions.className = "wh-modal-actions";
 
         const cancel = document.createElement("button");
-        cancel.textContent = "Cancel";
-        cancel.style.border = "1px solid rgba(255, 130, 130, 0.65)";
-        cancel.style.background = "rgba(120, 36, 36, 0.25)";
-        cancel.style.color = "#ffd6d6";
-        cancel.style.padding = "10px 14px";
-        cancel.style.borderRadius = "10px";
-        cancel.style.cursor = "pointer";
+        cancel.type = "button";
+        cancel.className = "wh-btn wh-btn-ghost";
+        cancel.textContent = this.t("ui.cancel");
         cancel.addEventListener("click", () => this.hideBaseLayoutDialog());
 
         const save = document.createElement("button");
-        save.textContent = "Save";
-        save.style.border = "1px solid rgba(120, 255, 165, 0.75)";
-        save.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
-        save.style.color = "#e8ffef";
-        save.style.padding = "10px 16px";
-        save.style.borderRadius = "10px";
-        save.style.cursor = "pointer";
-        save.style.fontWeight = "800";
+        save.type = "button";
+        save.className = "wh-btn wh-btn-primary";
+        save.textContent = this.t("ui.save");
         save.addEventListener("click", async () => {
             if (save.disabled) return;
             const wasPublishing = publishCheckbox.checked;
             const originalButtonText = save.textContent;
             save.disabled = true;
-            save.textContent = wasPublishing ? "Saving + Publishing..." : "Saving...";
+            save.textContent = wasPublishing ? this.t("ui.savingPublishing") : this.t("ui.saving");
             const watchdogId = setTimeout(() => {
                 save.disabled = false;
                 save.textContent = originalButtonText;
@@ -10171,19 +10498,23 @@ export default class UIManager {
 
                 const layout = this.core.buildingManager.exportCurrentBaseLayout(input.value, snapshot);
                 if (!layout) {
-                    this.addChatMessage("System", "Could not save base right now.", "#ffcc66");
+                    this.addChatMessage("System", this.t("ui.saveFail"), "#ffcc66");
                     save.disabled = false;
                     save.textContent = originalButtonText;
                     return;
                 }
                 const existing = this.getSavedBaseLayouts().slice(0, 29);
                 this.setSavedBaseLayouts([layout, ...existing]);
-                this.addChatMessage("System", `Base "${layout.name}" saved.`, "#60c1ff");
+                this.addChatMessage("System", this.t("ui.baseSaved", { name: layout.name }), "#60c1ff");
 
-                if (wasPublishing) {
-                    const userId = this.core.networkManager?.userId || this.core.networkManager?.userData?.id || null;
-                    const authorName = this.core.networkManager?.userData?.nickname || this.core.gameManager?.player?.name || "Guest";
-                    this.addChatMessage("System", `Publishing "${layout.name}"...`, "#60c1ff");
+                const nm = this.core.networkManager;
+                const isLoggedIn = Boolean(nm?.loggedIn && (nm?.userId || nm?.userData?.id));
+                if (wasPublishing || isLoggedIn) {
+                    const userId = nm?.userId || nm?.userData?.id || null;
+                    const authorName = nm?.userData?.nickname || this.core.gameManager?.player?.name || "Guest";
+                    if (wasPublishing) {
+                        this.addChatMessage("System", this.t("ui.publishing", { name: layout.name }), "#60c1ff");
+                    }
                     this.hideBaseLayoutDialog();
                     save.disabled = false;
                     save.textContent = originalButtonText;
@@ -10197,20 +10528,20 @@ export default class UIManager {
                                 name: layout.name,
                                 snapshot: layout.snapshot,
                                 buildings: layout.buildings,
-                                isPublic: true
+                                isPublic: wasPublishing
                             });
                         } catch (error) {
-                            this.addChatMessage(
-                                "System",
-                                "Could not publish base (network error).",
-                                "#ffcc66"
-                            );
+                            if (wasPublishing) {
+                                this.addChatMessage("System", "Could not publish base (network error).", "#ffcc66");
+                            }
                             return;
                         }
 
                         if (result?.success) {
-                            this.addChatMessage("System", `Base "${layout.name}" published.`, "#7CFC00");
-                        } else {
+                            if (wasPublishing) {
+                                this.addChatMessage("System", this.t("ui.basePublished", { name: layout.name }), "#7CFC00");
+                            }
+                        } else if (wasPublishing) {
                             const reason = String(result?.error?.message || result?.error?.details || result?.error || "").trim();
                             this.addChatMessage(
                                 "System",
@@ -10242,6 +10573,15 @@ export default class UIManager {
         this.baseLayoutDialogElement = overlay;
         this.baseLayoutDialogCleanup = null;
 
+        // Enter saves, Esc closes: keyboard players never need the mouse here
+        input.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") { event.preventDefault(); save.click(); }
+            if (event.key === "Escape") { event.preventDefault(); this.hideBaseLayoutDialog(); }
+            event.stopPropagation();
+        });
+        overlay.addEventListener("click", (event) => {
+            if (event.target === overlay) this.hideBaseLayoutDialog();
+        });
         input.focus();
         input.select();
     }
@@ -10253,7 +10593,8 @@ export default class UIManager {
         let localLayouts = this.getSavedBaseLayouts();
         let publicLayouts = [];
         let publicLayoutCache = {};
-        let activeSource = "local";
+        let mineRemoteRows = null; // null = not loaded yet
+        let activeSource = "mine";
         let visibleLayouts = [];
         let layoutLoadInFlight = false;
         let draggedLocalLayoutKey = null;
@@ -10263,58 +10604,35 @@ export default class UIManager {
         const savePublicHotkeyMap = (map) => this.setSavedPublicBaseHotkeys(map);
         let publicLayoutHotkeys = loadPublicHotkeyMap();
         let publicLayoutHotkeyMeta = this.getSavedPublicBaseHotkeyMeta();
+        const nm = this.core.networkManager;
+        const isLoggedIn = () => Boolean(nm?.loggedIn && (nm?.userId || nm?.userData?.id));
+        // Hotkey/load storage kind of a row: DB-only rows behave like public rows.
+        const srcOf = (layout) => (activeSource === "public" || layout?._remote) ? "public" : "local";
 
         const overlay = document.createElement("div");
-        overlay.style.position = "fixed";
-        overlay.style.inset = "0";
-        overlay.style.background = "rgba(0, 0, 0, 0.5)";
-        overlay.style.zIndex = "20020";
-        overlay.style.display = "flex";
-        overlay.style.alignItems = "center";
-        overlay.style.justifyContent = "center";
-        overlay.style.pointerEvents = "all";
+        overlay.className = "wh-modal-overlay wh-lb-overlay";
 
         const card = document.createElement("div");
-        card.style.width = "min(760px, 96vw)";
-        card.style.maxHeight = "86vh";
-        card.style.overflow = "hidden";
-        card.style.display = "flex";
-        card.style.flexDirection = "column";
-        card.style.background = "linear-gradient(145deg, rgba(9,17,34,0.97), rgba(16,30,58,0.97))";
-        card.style.border = "2px solid rgba(102, 225, 255, 0.65)";
-        card.style.borderRadius = "14px";
-        card.style.padding = "16px";
-        card.style.color = "#eaf6ff";
-        card.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
+        card.className = "wh-modal wh-lb-card";
+        card.setAttribute("role", "dialog");
+        card.setAttribute("aria-modal", "true");
 
-        const title = document.createElement("div");
-        title.textContent = "LOAD BASE";
-        title.style.fontSize = "20px";
-        title.style.fontWeight = "900";
-        title.style.letterSpacing = "1px";
-        title.style.color = "#9fe8ff";
+        const title = document.createElement("h2");
+        title.className = "wh-modal-title";
+        title.textContent = this.t("ui.loadBaseTitle");
 
-        const subtitle = document.createElement("div");
-        subtitle.textContent = "Pick a source and load a base layout.";
-        subtitle.style.marginTop = "6px";
-        subtitle.style.fontSize = "13px";
-        subtitle.style.opacity = "0.92";
+        const subtitle = document.createElement("p");
+        subtitle.className = "wh-modal-sub";
+        subtitle.textContent = this.t("ui.loadBaseSub");
 
         const tabsRow = document.createElement("div");
-        tabsRow.style.marginTop = "10px";
-        tabsRow.style.display = "flex";
-        tabsRow.style.gap = "8px";
-
+        tabsRow.className = "wh-lb-tabs";
         const createTabButton = (label, source) => {
             const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "wh-lb-tab";
             btn.textContent = label;
-            btn.style.border = "1px solid rgba(120, 180, 255, 0.55)";
-            btn.style.background = "rgba(10,22,48,0.65)";
-            btn.style.color = "#eaf6ff";
-            btn.style.padding = "7px 12px";
-            btn.style.borderRadius = "9px";
-            btn.style.cursor = "pointer";
-            btn.style.fontWeight = "700";
+            btn.dataset.source = source;
             btn.addEventListener("click", async () => {
                 activeSource = source;
                 updateTabStyles();
@@ -10322,146 +10640,39 @@ export default class UIManager {
             });
             return btn;
         };
-
-        const localTab = createTabButton("Local", "local");
-        const publicTab = createTabButton("Public", "public");
-        tabsRow.appendChild(localTab);
+        const mineTab = createTabButton(this.t("ui.myBases"), "mine");
+        const publicTab = createTabButton(this.t("ui.tabPublic"), "public");
+        tabsRow.appendChild(mineTab);
         tabsRow.appendChild(publicTab);
-
         const updateTabStyles = () => {
-            const activeStyle = "linear-gradient(135deg, rgba(33, 180, 118, 0.45), rgba(41, 225, 132, 0.25))";
-            const inactiveStyle = "rgba(10,22,48,0.65)";
-            localTab.style.background = activeSource === "local" ? activeStyle : inactiveStyle;
-            publicTab.style.background = activeSource === "public" ? activeStyle : inactiveStyle;
+            mineTab.classList.toggle("is-active", activeSource === "mine");
+            publicTab.classList.toggle("is-active", activeSource === "public");
         };
         updateTabStyles();
 
         const searchInput = document.createElement("input");
         searchInput.type = "text";
-        searchInput.placeholder = "Search base layout...";
-        searchInput.style.width = "100%";
-        searchInput.style.marginTop = "10px";
-        searchInput.style.height = "38px";
-        searchInput.style.borderRadius = "10px";
-        searchInput.style.border = "1px solid rgba(120, 180, 255, 0.55)";
-        searchInput.style.background = "rgba(8,18,40,0.65)";
-        searchInput.style.color = "#eaf6ff";
-        searchInput.style.padding = "0 12px";
-        searchInput.style.outline = "none";
-        searchInput.style.boxSizing = "border-box";
+        searchInput.className = "wh-input";
+        searchInput.placeholder = this.t("ui.searchLayout");
+        searchInput.setAttribute("aria-label", this.t("ui.searchLayout"));
+        searchInput.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") { event.preventDefault(); this.hideBaseLayoutDialog(); }
+            event.stopPropagation();
+        });
 
         const hotkeyHint = document.createElement("div");
-        hotkeyHint.style.marginTop = "8px";
-        hotkeyHint.style.fontSize = "12px";
-        hotkeyHint.style.opacity = "0.86";
-        hotkeyHint.style.letterSpacing = "0.03em";
-        hotkeyHint.textContent = "Local: drag the grip icon to reorder, click Key to set a shortcut (keyboard or mouse side button).";
+        hotkeyHint.className = "wh-lb-hint";
 
         const list = document.createElement("div");
-        list.style.marginTop = "12px";
-        list.style.maxHeight = "none";
-        list.style.minHeight = "140px";
-        list.style.flex = "1 1 auto";
-        list.style.minWidth = "0";
-        list.style.overflowY = "auto";
-        list.style.display = "grid";
-        list.style.gap = "10px";
-        list.style.paddingRight = "4px";
+        list.className = "wh-lb-list";
         let renderRequestId = 0;
 
-        const ensureLoadBaseLoadingStyles = () => {
-            if (document.getElementById("warhex-load-base-loading-style")) return;
-            const styleElement = document.createElement("style");
-            styleElement.id = "warhex-load-base-loading-style";
-            styleElement.textContent = `
-                @keyframes warhexLoadBaseShimmer {
-                    0% { background-position: 200% 0; }
-                    100% { background-position: -200% 0; }
-                }
-                .warhex-load-base-skeleton {
-                    background: linear-gradient(
-                        90deg,
-                        rgba(35, 63, 108, 0.28) 0%,
-                        rgba(110, 181, 255, 0.34) 50%,
-                        rgba(35, 63, 108, 0.28) 100%
-                    );
-                    background-size: 240% 100%;
-                    animation: warhexLoadBaseShimmer 1.25s linear infinite;
-                }
-                .warhex-load-base-preview-loading {
-                    background: linear-gradient(
-                        90deg,
-                        rgba(12, 31, 66, 0.35) 0%,
-                        rgba(54, 127, 216, 0.42) 50%,
-                        rgba(12, 31, 66, 0.35) 100%
-                    );
-                    background-size: 220% 100%;
-                    animation: warhexLoadBaseShimmer 1.2s linear infinite;
-                }
-            `;
-            document.head.appendChild(styleElement);
-        };
-        ensureLoadBaseLoadingStyles();
-
-        const renderLoadingRows = (message = "Loading layouts...") => {
+        const renderLoadingRows = (message) => {
             list.innerHTML = "";
-
             const header = document.createElement("div");
-            header.textContent = message;
-            header.style.fontSize = "12px";
-            header.style.fontWeight = "700";
-            header.style.opacity = "0.86";
-            header.style.marginBottom = "2px";
+            header.className = "wh-lb-loading";
+            header.textContent = message || this.t("ui.loadingList");
             list.appendChild(header);
-
-            for (let i = 0; i < 3; i++) {
-                const item = document.createElement("div");
-                item.style.display = "grid";
-                item.style.gridTemplateColumns = "180px 1fr auto";
-                item.style.gap = "10px";
-                item.style.alignItems = "center";
-                item.style.padding = "10px";
-                item.style.border = "1px solid rgba(120, 180, 255, 0.3)";
-                item.style.borderRadius = "10px";
-                item.style.background = "rgba(10, 22, 48, 0.45)";
-
-                const previewSkeleton = document.createElement("div");
-                previewSkeleton.className = "warhex-load-base-skeleton";
-                previewSkeleton.style.width = "180px";
-                previewSkeleton.style.height = "100px";
-                previewSkeleton.style.borderRadius = "8px";
-                previewSkeleton.style.border = "1px solid rgba(120, 180, 255, 0.25)";
-
-                const info = document.createElement("div");
-                info.style.display = "grid";
-                info.style.gap = "8px";
-
-                const titleLine = document.createElement("div");
-                titleLine.className = "warhex-load-base-skeleton";
-                titleLine.style.height = "18px";
-                titleLine.style.width = "60%";
-                titleLine.style.borderRadius = "6px";
-
-                const metaLine = document.createElement("div");
-                metaLine.className = "warhex-load-base-skeleton";
-                metaLine.style.height = "12px";
-                metaLine.style.width = "90%";
-                metaLine.style.borderRadius = "6px";
-
-                info.appendChild(titleLine);
-                info.appendChild(metaLine);
-
-                const actionSkeleton = document.createElement("div");
-                actionSkeleton.className = "warhex-load-base-skeleton";
-                actionSkeleton.style.width = "64px";
-                actionSkeleton.style.height = "36px";
-                actionSkeleton.style.borderRadius = "9px";
-
-                item.appendChild(previewSkeleton);
-                item.appendChild(info);
-                item.appendChild(actionSkeleton);
-                list.appendChild(item);
-            }
         };
 
         const withUiTimeout = (promise, ms = 9000, timeoutMessage = "public_layouts_timeout") => {
@@ -10474,6 +10685,55 @@ export default class UIManager {
             ]).finally(() => {
                 if (timeoutId) clearTimeout(timeoutId);
             });
+        };
+
+        // ---- Lazy thumbnails: only rows scrolled into view, chunks of 6 ----
+        const snapshotWaiters = new Map(); // id -> [fn]
+        const snapshotQueue = [];
+        let snapshotWorkerRunning = false;
+        const pumpSnapshots = async () => {
+            if (snapshotWorkerRunning) return;
+            snapshotWorkerRunning = true;
+            try {
+                while (snapshotQueue.length > 0 && this.baseLayoutDialogElement === overlay) {
+                    const chunk = snapshotQueue.splice(0, 6);
+                    let result = new Map();
+                    try { result = await baseSnapshotLoader(chunk); } catch {}
+                    chunk.forEach((id) => {
+                        const snap = result.get(Number(id)) || null;
+                        (snapshotWaiters.get(id) || []).forEach((fn) => { try { fn(snap); } catch {} });
+                        snapshotWaiters.delete(id);
+                    });
+                }
+            } finally {
+                snapshotWorkerRunning = false;
+            }
+        };
+        const requestSnapshot = (id, apply) => {
+            const key = Number(id);
+            if (!Number.isFinite(key) || key <= 0) { apply(null); return; }
+            if (!snapshotWaiters.has(key)) {
+                snapshotWaiters.set(key, []);
+                snapshotQueue.push(key);
+            }
+            snapshotWaiters.get(key).push(apply);
+            pumpSnapshots();
+        };
+        let thumbObserver = null;
+        const observeThumb = (element, id, apply) => {
+            if (typeof IntersectionObserver !== "function") { requestSnapshot(id, apply); return; }
+            if (!thumbObserver) {
+                thumbObserver = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (!entry.isIntersecting) return;
+                        thumbObserver.unobserve(entry.target);
+                        const job = entry.target.__thumbJob;
+                        if (job) { entry.target.__thumbJob = null; requestSnapshot(job.id, job.apply); }
+                    });
+                }, { root: list, rootMargin: "120px" });
+            }
+            element.__thumbJob = { id, apply };
+            thumbObserver.observe(element);
         };
 
         const normalizeLayout = (layout) => this.normalizeBaseLayoutForLoading(layout);
@@ -10577,7 +10837,7 @@ export default class UIManager {
         const beginLayoutHotkeyCapture = (layout, source, keyBtn) => {
             clearPendingLayoutKeyCapture();
             isCapturingLayoutKey = true;
-            keyBtn.textContent = "Press key/mouse...";
+            keyBtn.textContent = this.t("ui.pressKey");
 
             const finalizeCapture = async () => {
                 clearPendingLayoutKeyCapture();
@@ -10642,7 +10902,7 @@ export default class UIManager {
             layoutLoadInFlight = true;
             if (button) {
                 button.disabled = true;
-                button.textContent = "Loading...";
+                button.textContent = this.t("ui.loadingDots");
             }
             try {
                 let layoutToLoad = this.normalizeBaseLayoutForLoading(layout);
@@ -10650,7 +10910,7 @@ export default class UIManager {
                 if (source === "public" && !hasBuildings) {
                     const detailResult = await fetchPublicBaseLayoutByIdSafe(layout.id);
                     if (!detailResult?.success || !detailResult?.data) {
-                        this.notifySystemWarning("Could not load this public base.");
+                        this.notifySystemWarning(this.t("ui.publicFail"));
                         return false;
                     }
                     const details = detailResult.data;
@@ -10660,7 +10920,7 @@ export default class UIManager {
                     });
                 }
                 if (!Array.isArray(layoutToLoad?.buildings) || layoutToLoad.buildings.length === 0) {
-                    this.notifySystemWarning("Layout has no buildings to load.");
+                    this.notifySystemWarning(this.t("bm.layoutEmpty"));
                     return false;
                 }
                 this.hideBaseLayoutDialog();
@@ -10675,34 +10935,248 @@ export default class UIManager {
             }
         };
 
+        const filterByQuery = (rows, q) => {
+            const needle = (q || "").trim().toLowerCase();
+            if (!needle) return rows;
+            return rows.filter((l) => String(l.name || "").toLowerCase().includes(needle)
+                || String(l.authorName || "").toLowerCase().includes(needle));
+        };
+
+        const buildMineList = () => {
+            const local = localLayouts.map(normalizeLayout);
+            const remote = (mineRemoteRows || []).map(normalizeLayout);
+            const merged = [...local];
+            remote.forEach((row) => {
+                const rowTime = row.createdAt ? new Date(row.createdAt).getTime() : 0;
+                const dup = local.some((l) => {
+                    if (String(l.name) !== String(row.name)) return false;
+                    const t = Number(l.createdAt) || new Date(l.createdAt || 0).getTime() || 0;
+                    return Math.abs(t - rowTime) < 5 * 60 * 1000;
+                });
+                if (!dup) merged.push({ ...row, _remote: true });
+            });
+            return merged;
+        };
+
+        const makeBtn = (label, cls, onClick) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = cls;
+            btn.textContent = label;
+            btn.addEventListener("click", onClick);
+            return btn;
+        };
+
+        const buildItem = (layout) => {
+            const layoutSource = srcOf(layout);
+            const isLocalRow = layoutSource === "local";
+            const localLayoutKey = isLocalRow ? getLayoutKey(layout) : "";
+            const item = document.createElement("div");
+            item.className = "wh-lb-item";
+
+            if (isLocalRow) {
+                item.draggable = true;
+                item.addEventListener("dragstart", (event) => {
+                    draggedLocalLayoutKey = localLayoutKey;
+                    item.classList.add("is-dragging");
+                    if (event.dataTransfer) {
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", localLayoutKey);
+                    }
+                });
+                item.addEventListener("dragend", () => {
+                    draggedLocalLayoutKey = null;
+                    item.classList.remove("is-dragging", "is-dragover");
+                });
+                item.addEventListener("dragover", (event) => {
+                    if (!draggedLocalLayoutKey || draggedLocalLayoutKey === localLayoutKey) return;
+                    event.preventDefault();
+                    item.classList.add("is-dragover");
+                });
+                item.addEventListener("dragleave", () => item.classList.remove("is-dragover"));
+                item.addEventListener("drop", async (event) => {
+                    if (!draggedLocalLayoutKey || draggedLocalLayoutKey === localLayoutKey) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    item.classList.remove("is-dragover");
+                    const changed = reorderLocalLayouts(draggedLocalLayoutKey, localLayoutKey);
+                    draggedLocalLayoutKey = null;
+                    if (changed) await renderLayouts(searchInput.value);
+                });
+            }
+
+            // Thumbnail (64px)
+            const preview = document.createElement("div");
+            preview.className = "wh-lb-thumb";
+            const img = document.createElement("img");
+            img.alt = layout.name || "Base";
+            img.style.display = "none";
+            preview.appendChild(img);
+            const setThumbState = (state) => {
+                preview.classList.toggle("is-loading", state === "loading");
+                preview.classList.toggle("is-empty", state === "empty");
+                preview.title = state === "empty" ? this.t("ui.noPreview") : "";
+            };
+            const applySnapshot = (value) => {
+                const snap = this.normalizeBaseLayoutSnapshot(value);
+                if (!snap) { setThumbState("empty"); return false; }
+                img.onerror = () => { img.style.display = "none"; setThumbState("empty"); };
+                img.src = snap;
+                img.style.display = "block";
+                setThumbState("ready");
+                layout.snapshot = snap;
+                return true;
+            };
+            if (!applySnapshot(layout.snapshot)) {
+                if (layout.id && Number.isFinite(Number(layout.id))) {
+                    setThumbState("loading");
+                    observeThumb(preview, layout.id, (snap) => applySnapshot(snap));
+                } else {
+                    setThumbState("empty");
+                }
+            }
+
+            // Info
+            const info = document.createElement("div");
+            info.className = "wh-lb-info";
+            const nameRow = document.createElement("div");
+            nameRow.className = "wh-lb-name";
+            if (isLocalRow) {
+                const dragHandle = document.createElement("span");
+                dragHandle.className = "wh-lb-grip";
+                dragHandle.textContent = "↕";
+                dragHandle.title = this.t("ui.dragReorder");
+                nameRow.appendChild(dragHandle);
+            }
+            const nameText = document.createElement("span");
+            nameText.textContent = layout.name || "Unnamed Base";
+            nameRow.appendChild(nameText);
+            const meta = document.createElement("div");
+            meta.className = "wh-lb-meta";
+            const parts = [];
+            const count = Array.isArray(layout.buildings) ? layout.buildings.length : 0;
+            if (count > 0) parts.push(`${count} buildings`);
+            if (layout.createdAt) parts.push(new Date(layout.createdAt).toLocaleDateString());
+            if (layout.authorName) parts.push(layout.authorName);
+            const hk = this.formatKeybindLabel(getLayoutHotkey(layout, layoutSource) || "");
+            if (hk && hk !== this.t("hud.none")) parts.push(`key: ${hk}`);
+            meta.textContent = parts.join(" · ");
+            info.appendChild(nameRow);
+            info.appendChild(meta);
+
+            // Actions
+            const actions = document.createElement("div");
+            actions.className = "wh-lb-actions";
+            const hkLabel = this.formatKeybindLabel(getLayoutHotkey(layout, layoutSource) || "");
+            const keyBtn = makeBtn(hkLabel === this.t("hud.none") ? "Key" : `Key: ${hkLabel}`, "wh-btn wh-btn-ghost wh-lb-mini", () => {
+                beginLayoutHotkeyCapture(layout, layoutSource, keyBtn);
+            });
+            const loadBtn = makeBtn(this.t("ui.load"), "wh-btn wh-btn-primary wh-lb-mini", async () => {
+                await loadLayoutFromDialog(layout, layoutSource, loadBtn);
+            });
+            actions.appendChild(loadBtn);
+            actions.appendChild(keyBtn);
+
+            if (isLocalRow) {
+                const publishBtn = makeBtn(this.t("ui.publish"), "wh-btn wh-btn-ghost wh-lb-mini", async () => {
+                    if (publishBtn.dataset.publishBusy === "1") return;
+                    publishBtn.dataset.publishBusy = "1";
+                    publishBtn.disabled = true;
+                    const oldText = publishBtn.textContent;
+                    publishBtn.textContent = this.t("ui.publishingDots");
+                    const watchdogId = setTimeout(() => {
+                        publishBtn.disabled = false;
+                        publishBtn.textContent = oldText;
+                        publishBtn.dataset.publishBusy = "0";
+                    }, 35000);
+                    try {
+                        const userId = nm?.userId || nm?.userData?.id || null;
+                        const authorName = nm?.userData?.nickname || this.core.gameManager?.player?.name || "Guest";
+                        const snapshotForPublish = this.normalizeBaseLayoutSnapshot(layout.snapshot)
+                            || this.normalizeBaseLayoutSnapshot(this.captureCurrentBaseSnapshot({ forceCenter: true }))
+                            || this.normalizeBaseLayoutSnapshot(this.captureCurrentBaseSnapshot({ forceCenter: false }))
+                            || null;
+                        if (snapshotForPublish && !layout.snapshot) layout.snapshot = snapshotForPublish;
+                        const result = await publishBaseLayout({
+                            userId,
+                            authorName,
+                            name: layout.name,
+                            snapshot: snapshotForPublish,
+                            buildings: layout.buildings,
+                            isPublic: true
+                        });
+                        if (result?.success) {
+                            this.addChatMessage("System", this.t("ui.basePublished", { name: layout.name }), "#7CFC00");
+                            mineRemoteRows = null;
+                            await renderLayouts(searchInput.value);
+                        } else {
+                            const reason = String(result?.error?.message || result?.error?.details || result?.error || "").trim();
+                            this.addChatMessage("System", reason ? `Could not publish base: ${reason}` : "Could not publish base (check DB table/config).", "#ffcc66");
+                        }
+                    } catch (error) {
+                        this.addChatMessage("System", "Could not publish base (network error).", "#ffcc66");
+                    } finally {
+                        clearTimeout(watchdogId);
+                        publishBtn.disabled = false;
+                        publishBtn.textContent = oldText;
+                        publishBtn.dataset.publishBusy = "0";
+                    }
+                });
+                const deleteBtn = makeBtn(this.t("ui.delete"), "wh-btn wh-btn-ghost wh-lb-mini", () => {
+                    const targetKey = getLayoutKey(layout);
+                    const remaining = this.getSavedBaseLayouts().filter(entry => getLayoutKey(entry) !== targetKey);
+                    this.setSavedBaseLayouts(remaining);
+                    this.showLoadBaseLayoutDialog();
+                });
+                actions.appendChild(publishBtn);
+                actions.appendChild(deleteBtn);
+            }
+
+            item.appendChild(preview);
+            item.appendChild(info);
+            item.appendChild(actions);
+            return item;
+        };
+
+        const drawList = (filtered, emptyKey) => {
+            list.innerHTML = "";
+            visibleLayouts = filtered;
+            if (activeSource === "mine" && !isLoggedIn()) {
+                const guest = document.createElement("div");
+                guest.className = "wh-lb-guest";
+                guest.textContent = this.t("ui.guestHint");
+                list.appendChild(guest);
+            }
+            if (filtered.length === 0) {
+                const empty = document.createElement("div");
+                empty.className = "wh-lb-empty";
+                empty.textContent = emptyKey === "none" ? "No saved layouts yet." : "No layouts match your search.";
+                list.appendChild(empty);
+                return;
+            }
+            filtered.forEach((layout) => list.appendChild(buildItem(layout)));
+        };
+
         const renderLayouts = async (queryText = "") => {
             const requestId = ++renderRequestId;
             try {
-                list.innerHTML = "";
-                visibleLayouts = [];
                 const query = (queryText || "").trim();
-                let filtered = [];
-
                 if (activeSource === "public") {
-                    renderLoadingRows("Loading public layouts...");
+                    hotkeyHint.textContent = "Public: click Key to set a shortcut (keyboard or mouse side button), then press it to load.";
+                    renderLoadingRows(this.t("ui.loadingList"));
                     const response = await withUiTimeout(fetchPublicBaseLayouts(query, 40), 9000);
                     if (requestId !== renderRequestId) return;
-
                     const responseRows = Array.isArray(response?.data)
                         ? response.data.filter((row) => row && typeof row === "object")
                         : [];
                     if (!response?.success && responseRows.length === 0) {
-                        const errorMessage = String(response?.error?.message || response?.error || "public_layouts_failed");
-                        throw new Error(errorMessage);
+                        throw new Error(String(response?.error?.message || response?.error || "public_layouts_failed"));
                     }
-
                     publicLayouts = responseRows.map(normalizeLayout);
-                    publicLayouts.forEach((layout) => {
-                        publicLayoutCache[getLayoutKey(layout)] = layout;
-                    });
                     const nextMeta = { ...publicLayoutHotkeyMeta };
                     publicLayouts.forEach((layout) => {
                         const layoutKey = getLayoutKey(layout);
+                        publicLayoutCache[layoutKey] = layout;
                         nextMeta[layoutKey] = {
                             id: layout?.id ?? null,
                             name: layout?.name || "Public Base",
@@ -10711,359 +11185,50 @@ export default class UIManager {
                     });
                     publicLayoutHotkeyMeta = nextMeta;
                     this.setSavedPublicBaseHotkeyMeta(nextMeta);
-                    filtered = publicLayouts.map((layout) => ({
+                    const filtered = publicLayouts.map((layout) => ({
                         ...layout,
                         hotkey: getLayoutHotkey(layout, "public")
                     }));
-                } else {
-                    const q = query.toLowerCase();
-                    filtered = !q
-                        ? localLayouts.map(normalizeLayout)
-                        : localLayouts.map(normalizeLayout).filter(layout => layout.name.toLowerCase().includes(q));
-                    filtered = filtered.map((layout) => ({
-                        ...layout,
-                        hotkey: getLayoutHotkey(layout, "local")
-                    }));
-                }
-
-                hotkeyHint.textContent = activeSource === "local"
-                    ? "Local: drag the grip icon to reorder, click Key to set a shortcut (keyboard or mouse side button), then press it to load."
-                    : "Public: click Key to set a shortcut (keyboard or mouse side button), then press it to load.";
-                visibleLayouts = filtered;
-
-                // Replace loading skeleton/content from previous render before drawing final rows.
-                list.innerHTML = "";
-
-                if (filtered.length === 0) {
-                    visibleLayouts = [];
-                    const empty = document.createElement("div");
-                    empty.textContent = (activeSource === "local" ? localLayouts.length : publicLayouts.length) === 0
-                        ? "No saved layouts yet."
-                        : "No layouts match your search.";
-                    empty.style.padding = "14px";
-                    empty.style.border = "1px dashed rgba(120, 180, 255, 0.45)";
-                    empty.style.borderRadius = "10px";
-                    empty.style.opacity = "0.9";
-                    list.appendChild(empty);
+                    drawList(filtered, publicLayouts.length === 0 ? "none" : "search");
                     return;
                 }
 
-                filtered.forEach((layout) => {
-                const layoutSource = activeSource;
-                const localLayoutKey = layoutSource === "local" ? getLayoutKey(layout) : "";
-                const item = document.createElement("div");
-                item.style.display = "grid";
-                item.style.gridTemplateColumns = "180px 1fr auto";
-                item.style.gap = "10px";
-                item.style.alignItems = "center";
-                item.style.padding = "10px";
-                item.style.border = "1px solid rgba(120, 180, 255, 0.4)";
-                item.style.borderRadius = "10px";
-                item.style.background = "rgba(10, 22, 48, 0.55)";
-                const resetItemBorder = () => {
-                    item.style.border = "1px solid rgba(120, 180, 255, 0.4)";
+                hotkeyHint.textContent = "Drag the grip icon to reorder, click Key to set a shortcut (keyboard or mouse side button), then press it to load.";
+                localLayouts = this.getSavedBaseLayouts();
+                const draw = () => {
+                    const all = buildMineList().map((layout) => ({
+                        ...layout,
+                        hotkey: getLayoutHotkey(layout, layout._remote ? "public" : "local")
+                    }));
+                    drawList(filterByQuery(all, query), all.length === 0 ? "none" : "search");
                 };
-
-                if (layoutSource === "local") {
-                    item.draggable = true;
-                    item.addEventListener("dragstart", (event) => {
-                        draggedLocalLayoutKey = localLayoutKey;
-                        item.style.opacity = "0.72";
-                        if (event.dataTransfer) {
-                            event.dataTransfer.effectAllowed = "move";
-                            event.dataTransfer.setData("text/plain", localLayoutKey);
-                        }
+                draw();
+                if (isLoggedIn() && mineRemoteRows === null) {
+                    const userId = nm?.userId || nm?.userData?.id;
+                    const res = await withUiTimeout(
+                        supabaseClientApi.fetchMyBaseLayouts(userId, 60),
+                        12000
+                    ).catch(() => ({ success: false, data: [] }));
+                    mineRemoteRows = res?.success ? (res.data || []) : [];
+                    const nextMeta = { ...publicLayoutHotkeyMeta };
+                    mineRemoteRows.forEach((row) => {
+                        const k = getLayoutKey(row);
+                        nextMeta[k] = { id: row.id ?? null, name: row.name || "Base", createdAt: row.created_at || null };
                     });
-                    item.addEventListener("dragend", () => {
-                        draggedLocalLayoutKey = null;
-                        item.style.opacity = "1";
-                        resetItemBorder();
-                    });
-                    item.addEventListener("dragover", (event) => {
-                        if (!draggedLocalLayoutKey || draggedLocalLayoutKey === localLayoutKey) return;
-                        event.preventDefault();
-                        item.style.border = "1px solid rgba(255, 210, 120, 0.95)";
-                    });
-                    item.addEventListener("dragleave", () => {
-                        resetItemBorder();
-                    });
-                    item.addEventListener("drop", async (event) => {
-                        if (!draggedLocalLayoutKey || draggedLocalLayoutKey === localLayoutKey) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        resetItemBorder();
-                        const changed = reorderLocalLayouts(draggedLocalLayoutKey, localLayoutKey);
-                        draggedLocalLayoutKey = null;
-                        if (changed) {
-                            await renderLayouts(searchInput.value);
-                        }
-                    });
+                    publicLayoutHotkeyMeta = nextMeta;
+                    if (requestId !== renderRequestId || activeSource !== "mine") return;
+                    if (mineRemoteRows.length > 0) draw();
                 }
-
-                const preview = document.createElement("div");
-                preview.style.width = "180px";
-                preview.style.height = "100px";
-                preview.style.borderRadius = "8px";
-                preview.style.overflow = "hidden";
-                preview.style.border = "1px solid rgba(120, 180, 255, 0.35)";
-                preview.style.background = "rgba(4, 12, 28, 0.7)";
-
-                const noPreviewLabel = document.createElement("div");
-                noPreviewLabel.textContent = "No preview";
-                noPreviewLabel.style.width = "100%";
-                noPreviewLabel.style.height = "100%";
-                noPreviewLabel.style.display = "grid";
-                noPreviewLabel.style.placeItems = "center";
-                noPreviewLabel.style.fontSize = "12px";
-                noPreviewLabel.style.opacity = "0.65";
-                noPreviewLabel.style.letterSpacing = "0.03em";
-
-                const img = document.createElement("img");
-                img.alt = layout.name || "Base";
-                img.style.width = "100%";
-                img.style.height = "100%";
-                img.style.objectFit = "contain";
-                img.style.objectPosition = "center";
-                img.style.background = "rgba(4, 12, 28, 0.7)";
-                img.style.display = "none";
-                img.onerror = () => {
-                    img.style.display = "none";
-                    noPreviewLabel.classList.remove("warhex-load-base-preview-loading");
-                    noPreviewLabel.textContent = "No preview";
-                    if (!preview.contains(noPreviewLabel)) preview.appendChild(noPreviewLabel);
-                };
-
-                const applySnapshotToPreview = (snapshotValue) => {
-                    const normalizedSnapshot = this.normalizeBaseLayoutSnapshot(snapshotValue);
-                    if (!normalizedSnapshot) return false;
-                    img.src = normalizedSnapshot;
-                    img.style.display = "block";
-                    noPreviewLabel.classList.remove("warhex-load-base-preview-loading");
-                    if (preview.contains(noPreviewLabel)) preview.removeChild(noPreviewLabel);
-                    if (!preview.contains(img)) preview.appendChild(img);
-                    layout.snapshot = normalizedSnapshot;
-                    return true;
-                };
-
-                if (!applySnapshotToPreview(layout.snapshot)) {
-                    preview.appendChild(noPreviewLabel);
-                }
-
-                const info = document.createElement("div");
-                const nameRow = document.createElement("div");
-                nameRow.style.display = "flex";
-                nameRow.style.alignItems = "center";
-                nameRow.style.gap = "8px";
-                if (layoutSource === "local") {
-                    const dragHandle = document.createElement("span");
-                    dragHandle.textContent = "↕";
-                    dragHandle.title = "Drag to reorder";
-                    dragHandle.style.display = "inline-grid";
-                    dragHandle.style.placeItems = "center";
-                    dragHandle.style.width = "22px";
-                    dragHandle.style.height = "22px";
-                    dragHandle.style.borderRadius = "6px";
-                    dragHandle.style.border = "1px solid rgba(255, 210, 120, 0.65)";
-                    dragHandle.style.background = "rgba(112, 84, 32, 0.24)";
-                    dragHandle.style.color = "#ffe9bc";
-                    dragHandle.style.fontSize = "14px";
-                    dragHandle.style.fontWeight = "900";
-                    dragHandle.style.cursor = "grab";
-                    nameRow.appendChild(dragHandle);
-                }
-                const name = document.createElement("div");
-                name.textContent = layout.name || "Unnamed Base";
-                name.style.fontSize = "16px";
-                name.style.fontWeight = "800";
-                nameRow.appendChild(name);
-                const meta = document.createElement("div");
-                const created = layout.createdAt ? new Date(layout.createdAt).toLocaleString() : "Unknown date";
-                const count = Array.isArray(layout.buildings) ? layout.buildings.length : 0;
-                const author = layout.authorName ? ` by ${layout.authorName}` : "";
-                const layoutHotkeyLabel = this.formatKeybindLabel(getLayoutHotkey(layout, layoutSource) || "");
-                meta.textContent = `${count} buildings - ${created}${author} - key: ${layoutHotkeyLabel}`;
-                meta.style.marginTop = "6px";
-                meta.style.fontSize = "12px";
-                meta.style.opacity = "0.86";
-                info.appendChild(nameRow);
-                info.appendChild(meta);
-
-                const actions = document.createElement("div");
-                actions.style.display = "grid";
-                actions.style.gap = "8px";
-
-                if (layoutSource === "public") {
-                    const keyBtn = document.createElement("button");
-                    const keyLabel = this.formatKeybindLabel(getLayoutHotkey(layout, layoutSource) || "");
-                    keyBtn.textContent = keyLabel === this.t("hud.none") ? "Key" : `Key: ${keyLabel}`;
-                    keyBtn.style.border = "1px solid rgba(120, 255, 165, 0.75)";
-                    keyBtn.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
-                    keyBtn.style.color = "#e8ffef";
-                    keyBtn.style.padding = "8px 12px";
-                    keyBtn.style.borderRadius = "9px";
-                    keyBtn.style.cursor = "pointer";
-                    keyBtn.style.fontWeight = "800";
-                    keyBtn.addEventListener("click", () => {
-                        beginLayoutHotkeyCapture(layout, layoutSource, keyBtn);
-                    });
-
-                    const loadBtn = document.createElement("button");
-                    loadBtn.textContent = "Load";
-                    loadBtn.style.border = "1px solid rgba(120, 255, 165, 0.75)";
-                    loadBtn.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
-                    loadBtn.style.color = "#e8ffef";
-                    loadBtn.style.padding = "8px 12px";
-                    loadBtn.style.borderRadius = "9px";
-                    loadBtn.style.cursor = "pointer";
-                    loadBtn.style.fontWeight = "800";
-                    loadBtn.addEventListener("click", async () => {
-                        await loadLayoutFromDialog(layout, layoutSource, loadBtn);
-                    });
-                    actions.appendChild(keyBtn);
-                    actions.appendChild(loadBtn);
-                }
-
-                if (layoutSource === "public" && !layout.snapshot && layout.id) {
-                    noPreviewLabel.textContent = "Loading preview...";
-                    noPreviewLabel.classList.add("warhex-load-base-preview-loading");
-                    const previewTimeout = setTimeout(() => {
-                        noPreviewLabel.classList.remove("warhex-load-base-preview-loading");
-                        noPreviewLabel.textContent = "No preview";
-                    }, 5000);
-                    fetchPublicBaseLayoutByIdSafe(layout.id).then((detailResult) => {
-                        clearTimeout(previewTimeout);
-                        if (!detailResult?.success || !detailResult?.data) {
-                            noPreviewLabel.classList.remove("warhex-load-base-preview-loading");
-                            noPreviewLabel.textContent = "No preview";
-                            return;
-                        }
-                        const didApply = applySnapshotToPreview(detailResult.data.snapshot);
-                        if (!didApply) {
-                            noPreviewLabel.classList.remove("warhex-load-base-preview-loading");
-                            noPreviewLabel.textContent = "No preview";
-                        }
-                    }).catch(() => {
-                        clearTimeout(previewTimeout);
-                        noPreviewLabel.classList.remove("warhex-load-base-preview-loading");
-                        noPreviewLabel.textContent = "No preview";
-                    });
-                }
-
-                if (layoutSource === "local") {
-                    const publishBtn = document.createElement("button");
-                    publishBtn.textContent = "Publish";
-                    publishBtn.style.border = "1px solid rgba(120, 205, 255, 0.7)";
-                    publishBtn.style.background = "linear-gradient(135deg, rgba(43, 122, 255, 0.5), rgba(72, 184, 255, 0.35))";
-                    publishBtn.style.color = "#eaf6ff";
-                    publishBtn.style.padding = "8px 12px";
-                    publishBtn.style.borderRadius = "9px";
-                    publishBtn.style.cursor = "pointer";
-                    publishBtn.style.fontWeight = "700";
-                    publishBtn.addEventListener("click", async () => {
-                        if (publishBtn.dataset.publishBusy === "1") return;
-                        publishBtn.dataset.publishBusy = "1";
-                        publishBtn.disabled = true;
-                        const oldText = publishBtn.textContent;
-                        publishBtn.textContent = "Publishing...";
-                        const watchdogId = setTimeout(() => {
-                            publishBtn.disabled = false;
-                            publishBtn.textContent = oldText;
-                            publishBtn.dataset.publishBusy = "0";
-                        }, 35000);
-                        try {
-                            const userId = this.core.networkManager?.userId || this.core.networkManager?.userData?.id || null;
-                            const authorName = this.core.networkManager?.userData?.nickname || this.core.gameManager?.player?.name || "Guest";
-                            const snapshotForPublish = this.normalizeBaseLayoutSnapshot(layout.snapshot)
-                                || this.normalizeBaseLayoutSnapshot(this.captureCurrentBaseSnapshot({ forceCenter: true }))
-                                || this.normalizeBaseLayoutSnapshot(this.captureCurrentBaseSnapshot({ forceCenter: false }))
-                                || null;
-                            if (snapshotForPublish && !layout.snapshot) {
-                                layout.snapshot = snapshotForPublish;
-                            }
-                            const result = await publishBaseLayout({
-                                userId,
-                                authorName,
-                                name: layout.name,
-                                snapshot: snapshotForPublish,
-                                buildings: layout.buildings,
-                                isPublic: true
-                            });
-                            if (result?.success) {
-                                this.addChatMessage("System", `Base "${layout.name}" published.`, "#7CFC00");
-                                await renderLayouts(searchInput.value);
-                            } else {
-                                const reason = String(result?.error?.message || result?.error?.details || result?.error || "").trim();
-                                this.addChatMessage(
-                                    "System",
-                                    reason ? `Could not publish base: ${reason}` : "Could not publish base (check DB table/config).",
-                                    "#ffcc66"
-                                );
-                            }
-                        } catch (error) {
-                            this.addChatMessage(
-                                "System",
-                                "Could not publish base (network error).",
-                                "#ffcc66"
-                            );
-                        } finally {
-                            clearTimeout(watchdogId);
-                            publishBtn.disabled = false;
-                            publishBtn.textContent = oldText;
-                            publishBtn.dataset.publishBusy = "0";
-                        }
-                    });
-
-                    const keyBtn = document.createElement("button");
-                    const keyLabel = this.formatKeybindLabel(getLayoutHotkey(layout, layoutSource) || "");
-                    keyBtn.textContent = keyLabel === this.t("hud.none") ? "Key" : `Key: ${keyLabel}`;
-                    keyBtn.style.border = "1px solid rgba(120, 255, 165, 0.75)";
-                    keyBtn.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
-                    keyBtn.style.color = "#e8ffef";
-                    keyBtn.style.padding = "8px 12px";
-                    keyBtn.style.borderRadius = "9px";
-                    keyBtn.style.cursor = "pointer";
-                    keyBtn.style.fontWeight = "800";
-                    keyBtn.addEventListener("click", () => {
-                        beginLayoutHotkeyCapture(layout, layoutSource, keyBtn);
-                    });
-
-                    const deleteBtn = document.createElement("button");
-                    deleteBtn.textContent = "Delete";
-                    deleteBtn.style.border = "1px solid rgba(255, 130, 130, 0.65)";
-                    deleteBtn.style.background = "rgba(120, 36, 36, 0.25)";
-                    deleteBtn.style.color = "#ffd6d6";
-                    deleteBtn.style.padding = "8px 12px";
-                    deleteBtn.style.borderRadius = "9px";
-                    deleteBtn.style.cursor = "pointer";
-                    deleteBtn.addEventListener("click", () => {
-                        const targetKey = getLayoutKey(layout);
-                        const remaining = this.getSavedBaseLayouts().filter(item => getLayoutKey(item) !== targetKey);
-                        this.setSavedBaseLayouts(remaining);
-                        this.showLoadBaseLayoutDialog();
-                    });
-                    actions.appendChild(keyBtn);
-                    actions.appendChild(publishBtn);
-                    actions.appendChild(deleteBtn);
-                }
-
-                item.appendChild(preview);
-                item.appendChild(info);
-                item.appendChild(actions);
-                list.appendChild(item);
-                });
             } catch (error) {
                 if (requestId !== renderRequestId) return;
                 list.innerHTML = "";
                 visibleLayouts = [];
                 const isTimeout = String(error?.message || "").toLowerCase().includes("timeout");
                 const errorInfo = document.createElement("div");
+                errorInfo.className = "wh-lb-empty";
                 errorInfo.textContent = isTimeout
                     ? "Public base loading timed out. Please try again."
                     : "Could not load public bases.";
-                errorInfo.style.padding = "14px";
-                errorInfo.style.border = "1px dashed rgba(255, 140, 140, 0.45)";
-                errorInfo.style.borderRadius = "10px";
-                errorInfo.style.opacity = "0.9";
                 list.appendChild(errorInfo);
             }
         };
@@ -11073,52 +11238,51 @@ export default class UIManager {
         });
         renderLayouts();
 
+        const findHotkeyLayout = (key) => {
+            const sourceLayouts = activeSource === "public"
+                ? Object.values(publicLayoutCache).map(normalizeLayout)
+                : buildMineList();
+            return visibleLayouts.find((layout) => {
+                const layoutKey = this.normalizeKeybindValue(layout?.hotkey || "");
+                return layoutKey && layoutKey === key;
+            }) || sourceLayouts.find((layout) => {
+                const layoutKey = getLayoutHotkey(layout, srcOf(layout));
+                return layoutKey && layoutKey === key;
+            });
+        };
+
         const onDialogKeyDown = async (event) => {
             if (!this.baseLayoutDialogElement || !this.baseLayoutDialogElement.parentNode) return;
             if (event.repeat) return;
             if (isCapturingLayoutKey) return;
-
+            if (event.key === "Escape") {
+                event.preventDefault();
+                this.hideBaseLayoutDialog();
+                return;
+            }
+            if (event.target === searchInput) return; // typing in search never fires hotkeys
             const key = this.normalizeKeybindValue(event.key);
             if (!key) return;
-            const sourceLayouts = activeSource === "public"
-                ? Object.values(publicLayoutCache).map(normalizeLayout)
-                : localLayouts.map(normalizeLayout);
-            const selectedLayout = visibleLayouts.find((layout) => {
-                const layoutKey = this.normalizeKeybindValue(layout?.hotkey || "");
-                return layoutKey && layoutKey === key;
-            }) || sourceLayouts.find((layout) => {
-                const layoutKey = getLayoutHotkey(layout, activeSource);
-                return layoutKey && layoutKey === key;
-            });
+            const selectedLayout = findHotkeyLayout(key);
             if (selectedLayout) {
                 event.preventDefault();
                 event.stopPropagation();
                 event.stopImmediatePropagation?.();
-                await loadLayoutFromDialog(selectedLayout, activeSource, null);
+                await loadLayoutFromDialog(selectedLayout, srcOf(selectedLayout), null);
             }
         };
 
         const onDialogMouseDown = async (event) => {
             if (!this.baseLayoutDialogElement || !this.baseLayoutDialogElement.parentNode) return;
             if (isCapturingLayoutKey) return;
-
             const key = normalizeMouseButtonHotkey(event.button);
             if (!key || event.button < 3) return;
-            const sourceLayouts = activeSource === "public"
-                ? Object.values(publicLayoutCache).map(normalizeLayout)
-                : localLayouts.map(normalizeLayout);
-            const selectedLayout = visibleLayouts.find((layout) => {
-                const layoutKey = this.normalizeKeybindValue(layout?.hotkey || "");
-                return layoutKey && layoutKey === key;
-            }) || sourceLayouts.find((layout) => {
-                const layoutKey = getLayoutHotkey(layout, activeSource);
-                return layoutKey && layoutKey === key;
-            });
+            const selectedLayout = findHotkeyLayout(key);
             if (selectedLayout) {
                 event.preventDefault();
                 event.stopPropagation();
                 event.stopImmediatePropagation?.();
-                await loadLayoutFromDialog(selectedLayout, activeSource, null);
+                await loadLayoutFromDialog(selectedLayout, srcOf(selectedLayout), null);
             }
         };
 
@@ -11126,19 +11290,11 @@ export default class UIManager {
         document.addEventListener("mousedown", onDialogMouseDown, true);
 
         const closeRow = document.createElement("div");
-        closeRow.style.marginTop = "10px";
-        closeRow.style.flex = "0 0 auto";
-        closeRow.style.display = "flex";
-        closeRow.style.justifyContent = "flex-end";
-
+        closeRow.className = "wh-modal-actions";
         const closeButton = document.createElement("button");
-        closeButton.textContent = "Close";
-        closeButton.style.border = "1px solid rgba(255, 130, 130, 0.65)";
-        closeButton.style.background = "rgba(120, 36, 36, 0.25)";
-        closeButton.style.color = "#ffd6d6";
-        closeButton.style.padding = "10px 16px";
-        closeButton.style.borderRadius = "10px";
-        closeButton.style.cursor = "pointer";
+        closeButton.type = "button";
+        closeButton.className = "wh-btn wh-btn-ghost";
+        closeButton.textContent = this.t("ui.close");
         closeButton.addEventListener("click", () => this.hideBaseLayoutDialog());
         closeRow.appendChild(closeButton);
 
@@ -11150,11 +11306,15 @@ export default class UIManager {
         card.appendChild(list);
         card.appendChild(closeRow);
         overlay.appendChild(card);
+        overlay.addEventListener("click", (event) => {
+            if (event.target === overlay) this.hideBaseLayoutDialog();
+        });
         document.body.appendChild(overlay);
         this.baseLayoutDialogElement = overlay;
         this.baseLayoutDialogCleanup = () => {
             document.removeEventListener("keydown", onDialogKeyDown, true);
             document.removeEventListener("mousedown", onDialogMouseDown, true);
+            if (thumbObserver) { try { thumbObserver.disconnect(); } catch {} }
             clearPendingLayoutKeyCapture();
         };
     }
@@ -11178,21 +11338,21 @@ export default class UIManager {
         panel.style.fontFamily = "'Ubuntu', 'Trebuchet MS', sans-serif";
 
         const title = document.createElement("div");
-        title.textContent = "RELOCATE BASE";
+        title.textContent = this.t("ui.relocateTitle");
         title.style.fontSize = "15px";
         title.style.fontWeight = "900";
         title.style.letterSpacing = "0.2px";
         title.style.color = "#efe6ff";
 
         const subtitle = document.createElement("div");
-        subtitle.textContent = `Confirm relocation for ${cost} power?`;
+        subtitle.textContent = this.t("ui.relocateConfirm", { cost });
         subtitle.style.marginTop = "4px";
         subtitle.style.fontSize = "12px";
         subtitle.style.fontWeight = "700";
         subtitle.style.color = "#d9c6ff";
 
         const description = document.createElement("div");
-        description.textContent = "Your base and owned entities will move to the selected empty slot.";
+        description.textContent = this.t("ui.relocateDesc");
         description.style.marginTop = "2px";
         description.style.fontSize = "11px";
         description.style.opacity = "0.92";
@@ -11205,7 +11365,7 @@ export default class UIManager {
 
         const cancelButton = document.createElement("button");
         cancelButton.type = "button";
-        cancelButton.textContent = "Cancel";
+        cancelButton.textContent = this.t("ui.cancel");
         cancelButton.style.border = "1px solid rgba(206, 141, 255, 0.48)";
         cancelButton.style.background = "rgba(57, 24, 86, 0.8)";
         cancelButton.style.color = "#f3e9ff";
@@ -11217,7 +11377,7 @@ export default class UIManager {
 
         const confirmButton = document.createElement("button");
         confirmButton.type = "button";
-        confirmButton.textContent = "Relocate";
+        confirmButton.textContent = this.t("ui.relocate");
         confirmButton.style.border = "1px solid rgba(120, 255, 165, 0.75)";
         confirmButton.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
         confirmButton.style.color = "#e8ffef";
@@ -11278,7 +11438,7 @@ export default class UIManager {
         title.style.fontWeight = "900";
         title.style.fontSize = "16px";
         title.style.letterSpacing = "0.4px";
-        title.textContent = `${opponentName} accepted your X1`;
+        title.textContent = this.t("x1.acceptedYours", { name: opponentName });
 
         const subtitle = document.createElement("div");
         subtitle.style.marginTop = "4px";
@@ -11286,7 +11446,7 @@ export default class UIManager {
         subtitle.style.color = "#c7ffe0";
 
         const updateText = () => {
-            subtitle.textContent = "Protected duel started. Fight now.";
+            subtitle.textContent = this.t("x1.duelStarted");
         };
 
         updateText();
@@ -11353,11 +11513,11 @@ export default class UIManager {
         title.style.fontWeight = "700";
         title.style.color = "#bfeeff";
         title.style.marginBottom = "6px";
-        title.textContent = `X1 vs ${opponentName || "Opponent"}`;
+        title.textContent = this.t("x1.vs", { name: opponentName || this.t("ui.opponent") });
 
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = "Iniciar Contagem";
+        button.textContent = this.t("x1.startCountdown");
         button.style.border = "1px solid rgba(128, 255, 186, 0.76)";
         button.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.58), rgba(41, 225, 132, 0.4))";
         button.style.color = "#e8ffef";
@@ -11388,9 +11548,9 @@ export default class UIManager {
 
         if (waiting) {
             title.textContent = requesterName
-                ? `${requesterName} pediu contagem`
-                : "Aguardando confirmacao...";
-            button.textContent = "Aguardando aceitacao...";
+                ? this.t("x1.askedCountdown", { name: requesterName })
+                : this.t("x1.waitingConfirm");
+            button.textContent = this.t("x1.waitingAccept");
             button.disabled = true;
             button.style.cursor = "default";
             button.style.border = "1px solid rgba(255, 128, 128, 0.74)";
@@ -11399,8 +11559,8 @@ export default class UIManager {
             return;
         }
 
-        title.textContent = `X1 vs ${panel._x1CountdownOpponentName || "Opponent"}`;
-        button.textContent = "Iniciar Contagem";
+        title.textContent = this.t("x1.vs", { name: panel._x1CountdownOpponentName || this.t("ui.opponent") });
+        button.textContent = this.t("x1.startCountdown");
         button.disabled = false;
         button.style.cursor = "pointer";
         button.style.border = "1px solid rgba(128, 255, 186, 0.76)";
@@ -11439,13 +11599,13 @@ export default class UIManager {
         const title = document.createElement("div");
         title.style.fontSize = "15px";
         title.style.fontWeight = "900";
-        title.textContent = `${requesterName || "Seu oponente"} solicitou a contagem`;
+        title.textContent = this.t("x1.requestedCountdown", { name: requesterName || this.t("ui.yourOpponent") });
 
         const subtitle = document.createElement("div");
         subtitle.style.marginTop = "4px";
         subtitle.style.fontSize = "13px";
         subtitle.style.color = "#ffd3d3";
-        subtitle.textContent = "Voce deseja aceitar agora?";
+        subtitle.textContent = this.t("x1.acceptNow");
 
         const actions = document.createElement("div");
         actions.style.marginTop = "10px";
@@ -11455,7 +11615,7 @@ export default class UIManager {
 
         const declineButton = document.createElement("button");
         declineButton.type = "button";
-        declineButton.textContent = "Decline";
+        declineButton.textContent = this.t("ui.decline");
         declineButton.style.border = "1px solid rgba(255, 130, 130, 0.65)";
         declineButton.style.background = "rgba(120, 36, 36, 0.25)";
         declineButton.style.color = "#ffd6d6";
@@ -11467,7 +11627,7 @@ export default class UIManager {
 
         const acceptButton = document.createElement("button");
         acceptButton.type = "button";
-        acceptButton.textContent = "Accept";
+        acceptButton.textContent = this.t("ui.accept");
         acceptButton.style.border = "1px solid rgba(120, 255, 165, 0.75)";
         acceptButton.style.background = "linear-gradient(135deg, rgba(33, 180, 118, 0.55), rgba(41, 225, 132, 0.35))";
         acceptButton.style.color = "#e8ffef";
@@ -11554,7 +11714,7 @@ export default class UIManager {
                 return;
             }
             if (current === 0) {
-                text.textContent = "GO!";
+                text.textContent = this.t("x1.go");
                 text.style.color = "#7CFC00";
                 text.style.textShadow = "0 0 22px rgba(124,252,0,0.5), 0 0 38px rgba(124,252,0,0.45)";
                 return;
@@ -11603,7 +11763,7 @@ export default class UIManager {
         title.style.fontSize = "11px";
         title.style.fontWeight = "800";
         title.style.opacity = "0.9";
-        title.textContent = "X1 Round Score";
+        title.textContent = this.t("x1.score");
 
         const score = document.createElement("div");
         score.className = "x1-round-score-value";

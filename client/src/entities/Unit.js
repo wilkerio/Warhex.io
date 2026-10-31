@@ -1,5 +1,6 @@
 import ThemeManager from "../components/managers/ThemeManager.js";
 import Renderable from "../components/Renderable.js";
+import Building from "./Building.js";
 import { BuildingSizes, UnitTypes, getUnitDetails } from "../network/constants.js";
 
 export default class Unit extends Renderable {
@@ -25,6 +26,49 @@ export default class Unit extends Renderable {
         this.fadeStartTime = 0;
         this.sizeIncrement = 20; // Size increment
         this.alpha = 1; // Full opacity
+    }
+
+    // Units share the building look: dark glassy body, bright neon rim in the owner's
+    // colour and a core in the owner's colour (the core also shows which way it faces).
+    _tone (towardHex, amount) {
+        if (this._toneFor !== this.color) {
+            this._toneFor = this.color;
+            this._toneCache = {};
+        }
+        const key = `${towardHex}|${amount}`;
+        if (this._toneCache[key]) return this._toneCache[key];
+        const c = Building._parseColor(this.color);
+        const to = Building._parseColor(towardHex);
+        let out = this.color;
+        if (c && to) {
+            const mix = (a, b) => Math.round(a + (b - a) * amount);
+            out = `rgb(${mix(c.r, to.r)}, ${mix(c.g, to.g)}, ${mix(c.b, to.b)})`;
+        }
+        this._toneCache[key] = out;
+        return out;
+    }
+
+    get bodyColor () { return this._tone("#0D0620", 0.4); }
+    get rimColor () { return this._tone("#ffffff", 0.42); }
+    get edgeColor () { return this._tone("#0D0620", 0.5); }
+
+    // Core drawn on top of the body; triangle cores point where the unit faces (+x)
+    renderUnitCore (context, shape) {
+        context.fillStyle = this.color;
+        context.beginPath();
+        if (shape === "round") {
+            context.arc(0, 0, this.size * 0.42, 0, Math.PI * 2);
+        } else {
+            for (let i = 0; i < 3; i++) {
+                const angle = (Math.PI * 2 / 3) * i;
+                const x = this.size * 0.5 * Math.cos(angle);
+                const y = this.size * 0.5 * Math.sin(angle);
+                if (i === 0) context.moveTo(x, y);
+                else context.lineTo(x, y);
+            }
+            context.closePath();
+        }
+        context.fill();
     }
 
     // Getters and Setters

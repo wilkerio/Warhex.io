@@ -174,30 +174,31 @@ export default class SiegeTank extends Unit {
             context.beginPath();
             context.arc(0, 0, this.size * 0.95, 0, Math.PI * 2);
             context.closePath();
-            context.fillStyle = this.color;
+            context.fillStyle = this.bodyColor;
             context.fill();
-            context.strokeStyle = "#666666";
-            context.lineWidth = 4;
+            context.strokeStyle = this.rimColor;
+            context.lineJoin = "round";
+            context.lineWidth = 3;
             context.stroke();
 
             context.beginPath();
             context.arc(0, 0, this.size * 0.45, 0, Math.PI * 2);
             context.closePath();
-            context.fillStyle = "#a8a8a8";
+            context.fillStyle = this.color;
             context.fill();
-            context.strokeStyle = "#666666";
-            context.lineWidth = 4;
+            context.strokeStyle = this.rimColor;
+            context.lineWidth = 2.5;
             context.stroke();
             this.renderSiegeModelOverlay(context, model, shape);
             return;
         }
         // Draw the outer triangle
-        this.drawTriangle(context, this.size, this.color, "#666666", 4);
+        this.drawTriangle(context, this.size, this.bodyColor, this.rimColor, 3);
         this.renderSiegeModelOverlay(context, model, shape);
 
         // Draw the inner triangle
         const innerSize = this.size * 0.5;  // Adjust size for inner triangle
-        this.drawTriangle(context, innerSize, "#a8a8a8", "#666666", 4);
+        this.drawTriangle(context, innerSize, this.color, this.rimColor, 2.5);
     }
 
     renderSiegeModelOverlay (context, model, shape) {
@@ -291,7 +292,7 @@ export default class SiegeTank extends Unit {
         context.fillRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.2, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.2, cannonWidth, cannonLength);
 
@@ -302,7 +303,7 @@ export default class SiegeTank extends Unit {
         context.closePath();
         context.fillStyle = "#a8a8a8"; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -328,7 +329,7 @@ export default class SiegeTank extends Unit {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.stroke();
 

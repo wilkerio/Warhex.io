@@ -170,6 +170,16 @@ export class BuildingManager {
     deselectBuildings () {
         this.selectedBuildings.forEach(building => building.setSelectionState(SelectionState.NOT_SELECTED));
         this.selectedBuildings = [];
+        this._refreshUpgradePanel = null;
+    }
+
+    // Called when the server confirms an upgrade: if any upgraded building is still
+    // selected, rebuild the upgrade panel so it shows the next evolutions.
+    refreshUpgradePanelIfSelected (upgradedIDs = []) {
+        if (!this._refreshUpgradePanel || this.selectedBuildings.length === 0) return;
+        const ids = new Set(upgradedIDs);
+        if (!this.selectedBuildings.some((b) => ids.has(b.id))) return;
+        this._refreshUpgradePanel();
     }
 
     destroySelectedBuildings () {
@@ -559,7 +569,7 @@ export class BuildingManager {
                                 return available.some((u) => Number(u?.variant) === targetVariant);
                             });
                             if (targetBuildings.length === 0) {
-                                this.core.uiManager.addChatMessage("System", "No valid buildings left for this upgrade.", "#ffcc66");
+                                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noValidLeft"), "#ffcc66");
                                 return;
                             }
                         }
@@ -570,7 +580,7 @@ export class BuildingManager {
                         if (upgradeAll && targetBuildings.length > 1) {
                             const affordableCount = Math.floor(this.core.gameManager.resources.power.current / perBuildingCost);
                             if (affordableCount <= 0) {
-                                this.core.uiManager.addChatMessage("System", "Not enough power for AutoUpgrade.", "#ffcc66");
+                                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noPowerAutoUpgrade"), "#ffcc66");
                                 return;
                             }
                             if (affordableCount < targetBuildings.length) {
@@ -590,7 +600,7 @@ export class BuildingManager {
                         if (data.unitType !== undefined && data.unitVariant !== undefined) {
                             const currentPower = this.core.gameManager.resources.power.current;
                             if (currentPower < totalCost) {
-                                this.core.uiManager.addChatMessage("System", "Not enough power to upgrade.", "#ffcc66");
+                                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noPowerUpgrade"), "#ffcc66");
                                 return;
                             }
 
@@ -638,7 +648,7 @@ export class BuildingManager {
     
                         // Check if sufficient power is available
                         if (currentPower < totalCost) {
-                            this.core.uiManager.addChatMessage("System", "Not enough power to upgrade.", "#ffcc66");
+                            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noPowerUpgrade"), "#ffcc66");
                             return;
                         }
     
@@ -667,19 +677,25 @@ export class BuildingManager {
                     }
                 };
 
-                this.core.uiManager.showUpgrades({
-                    buildings: this.selectedBuildings,
-                    count: this.selectedBuildings.length,
-                    allCount: getAllCountForPanel(),
-                    allRefund: getAllRefundForPanel(),
-                    name: this.selectedBuildings[0].details.name,
-                    type: this.selectedBuildings[0].type,
-                    variant: this.selectedBuildings[0].variant,
-                    color: this.selectedBuildings[0].color,
-                    purchasedUpgrades: this.selectedBuildings[0].purchasedUpgrades,
-                    activated: this.selectedBuildings[0].activated //! Only used for barracks (count === 1)
-                },
-                onUpgradeClicked, onDestroyClicked);
+                const showPanel = () => {
+                    this.core.uiManager.showUpgrades({
+                        buildings: this.selectedBuildings,
+                        count: this.selectedBuildings.length,
+                        allCount: getAllCountForPanel(),
+                        allRefund: getAllRefundForPanel(),
+                        name: this.selectedBuildings[0].details.name,
+                        type: this.selectedBuildings[0].type,
+                        variant: this.selectedBuildings[0].variant,
+                        color: this.selectedBuildings[0].color,
+                        purchasedUpgrades: this.selectedBuildings[0].purchasedUpgrades,
+                        activated: this.selectedBuildings[0].activated //! Only used for barracks (count === 1)
+                    },
+                    onUpgradeClicked, onDestroyClicked);
+                };
+                // Lets the server ack re-render the panel with the new variant, so the
+                // next evolution is offered without selecting the building again.
+                this._refreshUpgradePanel = showPanel;
+                showPanel();
 
             } else {
                 // Buildings of different types are selected, only allow destroy
@@ -853,7 +869,7 @@ export class BuildingManager {
         if (!this.placementHintShown) {
             this.core.uiManager?.addChatMessage?.(
                 "System",
-                "Placement stays active. Click the same toolbar box again or right-click to cancel.",
+                this.core.uiManager.t("bm.placementStaysActive"),
                 "#60c1ff"
             );
             this.placementHintShown = true;
@@ -861,7 +877,7 @@ export class BuildingManager {
         if (this.canRotatePlacementType(building.type) && !this.placementRotateHintShown) {
             this.core.uiManager?.addChatMessage?.(
                 "System",
-                "Press R while placing to rotate this building and fit corners.",
+                this.core.uiManager.t("bm.placementRotateHint"),
                 "#60c1ff"
             );
             this.placementRotateHintShown = true;
@@ -1032,7 +1048,7 @@ export class BuildingManager {
             const cost = this.getPlacementCost(buildingType);
             const currentPower = this.core.gameManager.resources.power.current;
             if (currentPower < cost) {
-                console.log("Not enought power to build!");
+                this.core.uiManager.warnNotEnoughPower?.(cost);
                 return;
             }
             const position = this.buildingToPlace.building.position;
@@ -1157,38 +1173,6 @@ export class BuildingManager {
             return;
         }
 
-        const clickedEmptyBaseSlot = this.getClickedRelocationSlot(mousePosition);
-        if (clickedEmptyBaseSlot) {
-            if (this.hasSelectedOwnedUnits()) {
-                this.core.uiManager.addChatMessage(
-                    "System",
-                    "Deselect your units before relocating your base.",
-                    "#ffcc66"
-                );
-                return;
-            }
-
-            const relocateCost = 4000;
-            this.core.uiManager.showRelocateBasePrompt(
-                relocateCost,
-                () => {
-                    const currentPower = this.core.gameManager.resources.power.current;
-                    if (currentPower < relocateCost) {
-                        this.core.uiManager.addChatMessage(
-                            "System",
-                            "Not enough power to relocate base.",
-                            "#ffcc66"
-                        );
-                        return;
-                    }
-                    this.core.networkManager.sendBuyRelocateBase(clickedEmptyBaseSlot);
-                    this.relocateBaseMode = false;
-                },
-                () => { }
-            );
-            return;
-        }
-
         if (this.buildingToPlace) {
             this.placeBuilding()
             return;
@@ -1209,7 +1193,7 @@ export class BuildingManager {
 
         if (this.autogensRunning) {
             this.stopAutoPlaceGenerators();
-            this.core.uiManager.addChatMessage("System", "Autogens canceled.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.autogensCanceled"), "#ffcc66");
             return;
         }
 
@@ -1241,7 +1225,7 @@ export class BuildingManager {
                     return;
                 }
                 if (currentPower < data.cost) {
-                    console.error("Not enough power to build!");
+                    this.core.uiManager.warnNotEnoughPower?.(data.cost);
                     return;
                 }
                 this.core.uiManager.showRelocateBasePrompt(
@@ -1262,7 +1246,7 @@ export class BuildingManager {
 
             // Check if sufficient power is available
             if (currentPower < data.cost) {
-                console.error("Not enough power to build!");
+                this.core.uiManager.warnNotEnoughPower?.(data.cost);
                 return;
             }
 
@@ -1549,7 +1533,7 @@ export class BuildingManager {
         const detail = getBuildingDetails(safeType, safeVariant);
         const perBuildingCost = Number(detail?.cost);
         if (!Number.isFinite(perBuildingCost) || perBuildingCost <= 0) {
-            this.core.uiManager.addChatMessage("System", "Invalid upgrade target.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.invalidUpgradeTarget"), "#ffcc66");
             return { ok: false };
         }
 
@@ -1566,14 +1550,14 @@ export class BuildingManager {
         });
 
         if (candidates.length === 0) {
-            this.core.uiManager.addChatMessage("System", "No valid buildings available for this upgrade.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noValidAvailable"), "#ffcc66");
             return { ok: false, consumed: true };
         }
 
         const currentPower = Number(this.core.gameManager.resources?.power?.current || 0);
         const affordableCount = Math.floor(currentPower / perBuildingCost);
         if (!Number.isFinite(affordableCount) || affordableCount <= 0) {
-            this.core.uiManager.addChatMessage("System", "Not enough power to run this upgrade hotkey.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noPowerHotkey"), "#ffcc66");
             return { ok: false, consumed: true };
         }
 
@@ -1629,7 +1613,7 @@ export class BuildingManager {
         });
 
         if (candidates.length === 0) {
-            this.core.uiManager.addChatMessage("System", "No matching buildings found to sell.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noMatchSell"), "#ffcc66");
             return { ok: false, consumed: true };
         }
 
@@ -1680,7 +1664,7 @@ export class BuildingManager {
         });
 
         if (candidates.length === 0) {
-            this.core.uiManager.addChatMessage("System", "No buildings found to sell.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noSell"), "#ffcc66");
             return { ok: false, consumed: true };
         }
 
@@ -1744,6 +1728,8 @@ export class BuildingManager {
     announceDefenseHotkeys () {
         const defenseKey = this.getDefensePlacementKey();
         const remountKey = this.getDefenseRemountKey();
+        // Nothing useful to say when neither shortcut has been configured
+        if (!defenseKey && !remountKey) return;
         const defenseLabel = defenseKey ? `[${defenseKey.toUpperCase()}]` : "[UNSET]";
         const remountLabel = remountKey ? `[${remountKey.toUpperCase()}]` : "[UNSET]";
         this.core.uiManager.addChatMessage(
@@ -1972,7 +1958,7 @@ export class BuildingManager {
         const entries = this.buildDefenseProfileEntriesFromCurrentBase(player);
 
         if (entries.length === 0) {
-            this.core.uiManager.addChatMessage("System", "No buildings to save for defend.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noSaveDefend"), "#ffcc66");
             return;
         }
         if (this.defenseRemountUpgradeRequestAt instanceof Map) {
@@ -2032,10 +2018,10 @@ export class BuildingManager {
         }
         const defenseLabel = defenseKey ? `[${defenseKey.toUpperCase()}]` : "[UNSET]";
         const remountLabel = remountKey ? `[${remountKey.toUpperCase()}]` : "[UNSET]";
-        this.core.uiManager.addChatMessage("System", `Hold ${defenseLabel} for defense walls.`, "#60c1ff");
-        this.core.uiManager.addChatMessage("System", `Hold ${remountLabel} to remount saved slots.`, "#60c1ff");
+        this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.holdDefense", { key: defenseLabel }), "#60c1ff");
+        this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.holdRemount", { key: remountLabel }), "#60c1ff");
         if (defenseKey && remountKey && defenseKey === remountKey) {
-            this.core.uiManager.notifySystemWarning("Defense Placement and Defense Remount are using the same key.");
+            this.core.uiManager.notifySystemWarning(this.core.uiManager.t("bm.sameKeyDefense"));
         }
         if (options?.auto) {
             this.startDefenseAutoGuard({ notify: true });
@@ -2047,7 +2033,7 @@ export class BuildingManager {
         if (!player) return;
 
         if (!Array.isArray(this.defensePlacedWalls) || this.defensePlacedWalls.length === 0) {
-            this.core.uiManager.addChatMessage("System", "No defense walls to clear.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noWalls"), "#ffcc66");
             return;
         }
 
@@ -2756,7 +2742,7 @@ export class BuildingManager {
     loadBaseLayout (layout) {
         const player = this.core.gameManager.player;
         if (!player || !layout || !Array.isArray(layout.buildings)) {
-            this.core.uiManager.addChatMessage("System", "Invalid base layout.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.invalidLayout"), "#ffcc66");
             return;
         }
 
@@ -2770,7 +2756,7 @@ export class BuildingManager {
             .sort((a, b) => (a.dx * a.dx + a.dy * a.dy) - (b.dx * b.dx + b.dy * b.dy));
 
         if (queue.length === 0) {
-            this.core.uiManager.addChatMessage("System", "Layout has no buildings to load.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.layoutEmpty"), "#ffcc66");
             return;
         }
 
@@ -2786,7 +2772,7 @@ export class BuildingManager {
         let index = 0;
 
         this.baseLoadRunning = true;
-        this.core.uiManager.addChatMessage("System", `Loading base layout "${layout.name || "Base"}"...`, "#60c1ff");
+        this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.loadingLayout", { name: layout.name || "Base" }), "#60c1ff");
 
         while (index < queue.length && this.baseLoadRunning) {
             const livePlayer = this.core.gameManager.player;
@@ -2985,7 +2971,7 @@ export class BuildingManager {
 
         if (this.autogensRunning) {
             this.stopAutoPlaceGenerators();
-            this.core.uiManager.addChatMessage("System", "Auto build canceled.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.autoBuildCanceled"), "#ffcc66");
             return 0;
         }
 
@@ -3002,7 +2988,7 @@ export class BuildingManager {
         const queue = this.buildExternalAtkPresetQueue(player);
 
         if (queue.length === 0) {
-            this.core.uiManager.addChatMessage("System", "ExternaTK: no valid candidate positions.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.extNoPos"), "#ffcc66");
             return 0;
         }
 
@@ -3016,12 +3002,12 @@ export class BuildingManager {
 
         this.autogensRunning = true;
         this.autoBuildMode = "externatk";
-        this.core.uiManager.addChatMessage("System", "ExternaTK started...", "#60c1ff");
+        this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.extStarted"), "#60c1ff");
 
         while (queueIndex < queue.length && this.autogensRunning) {
             const livePlayer = this.core.gameManager.player;
             if (!livePlayer) {
-                finish("ExternaTK stopped.", "#ffcc66");
+                finish(this.core.uiManager.t("bm.extStopped"), "#ffcc66");
                 return 0;
             }
 
@@ -3092,14 +3078,14 @@ export class BuildingManager {
         }
 
         if (placedByType.size === 0) {
-            finish("ExternaTK: no space, limit or power to place buildings.", "#ffcc66");
+            finish(this.core.uiManager.t("bm.extNoSpace"), "#ffcc66");
             return 0;
         }
 
         const skippedSuffix = skippedSlots > 0
             ? ` (${skippedSlots} skipped)`
             : "";
-        finish(`ExternaTK: ${this.getExternalAtkSummaryText(placedByType)}${skippedSuffix}.`);
+        finish(this.core.uiManager.t("bm.extSummary", { summary: this.getExternalAtkSummaryText(placedByType), skipped: skippedSuffix }));
 
         return 0;
     }
@@ -3110,7 +3096,7 @@ export class BuildingManager {
 
         if (this.autogensRunning) {
             this.stopAutoPlaceGenerators();
-            this.core.uiManager.addChatMessage("System", "Autogens canceled.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.autogensCanceled"), "#ffcc66");
             return 0;
         }
 
@@ -3127,20 +3113,20 @@ export class BuildingManager {
             .find(entry => entry.type === BuildingTypes.GENERATOR);
         const remainingLimit = Math.max(0, (limitEntry?.limit || 0) - (limitEntry?.current || 0));
         if (remainingLimit <= 0) {
-            this.core.uiManager.addChatMessage("System", "Generator limit reached.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.genLimit"), "#ffcc66");
             return 0;
         }
 
         const initialPower = this.core.gameManager.resources.power.current;
         if (initialPower < cost) {
-            this.core.uiManager.addChatMessage("System", "Not enough power to place generators.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noPowerGen"), "#ffcc66");
             return 0;
         }
 
         const maxAffordable = Math.floor(initialPower / cost);
         const maxToPlace = Math.min(remainingLimit, maxAffordable);
         if (maxToPlace <= 0) {
-            this.core.uiManager.addChatMessage("System", "Not enough power to place generators.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noPowerGen"), "#ffcc66");
             return 0;
         }
 
@@ -3166,11 +3152,11 @@ export class BuildingManager {
 
         this.autogensRunning = true;
         this.autoBuildMode = "autogens";
-        this.core.uiManager.addChatMessage("System", "Autogens started...", "#60c1ff");
+        this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.autogensStarted"), "#60c1ff");
 
         const livePlayer = this.core.gameManager.player;
         if (!livePlayer) {
-            finishAutogens("Autogens stopped.", "#ffcc66");
+            finishAutogens(this.core.uiManager.t("bm.autogensStopped"), "#ffcc66");
             return 0;
         }
 
@@ -3199,16 +3185,16 @@ export class BuildingManager {
 
         if (placed === 0) {
             if (this.core.gameManager.resources.power.current < cost) {
-                finishAutogens("Not enough power to place generators.", "#ffcc66");
+                finishAutogens(this.core.uiManager.t("bm.noPowerGen"), "#ffcc66");
             } else {
-                finishAutogens("Couldn't find valid space to auto-place generators.", "#ffcc66");
+                finishAutogens(this.core.uiManager.t("bm.noSpaceGen"), "#ffcc66");
             }
             return 0;
         }
 
         const stoppedByPower = this.core.gameManager.resources.power.current < cost;
         const suffix = stoppedByPower ? " (not enough power)." : ".";
-        finishAutogens(`Autogens placed ${placed} generator${placed > 1 ? "s" : ""}${suffix}`);
+        finishAutogens(this.core.uiManager.t("bm.autogensPlaced", { count: placed, suffix }));
 
         return 0;
     }

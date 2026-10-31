@@ -233,6 +233,17 @@ const ensureServersConfigured = () => {
     });
 };
 
+// Public headcount for the menu ("N playing now"): one number, cached for a few seconds
+let onlineCache = { value: 0, at: 0 };
+app.get('/online', async (req, res) => {
+    if (Date.now() - onlineCache.at > 5000) {
+        const ports = [...modePortPools[GAME_MODES.FFA], ...modePortPools[GAME_MODES.OVERDRIVE]];
+        const counts = await Promise.all(ports.map((port) => getPlayerCount(port)));
+        onlineCache = { value: counts.reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0), at: Date.now() };
+    }
+    res.json({ online: onlineCache.value });
+});
+
 app.get('/get-server', async (req, res) => {
     const requestedMode = normalizeGameMode(req.query.mode);
     const modeServers = serversByMode[requestedMode] || [];

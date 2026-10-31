@@ -6,6 +6,7 @@ export default class Toolbar {
         this.onSelectBuilding = onSelectBuilding;
         this.color = "#60eaff";
         this.tooltips = {}; // Store tooltips by building type for easy updates
+        this.costs = {}; // Building cost by type, used to grey out unaffordable items
     }
 
     init () {
@@ -14,7 +15,8 @@ export default class Toolbar {
             return;
         }
 
-        this.container.innerHTML = '';
+        // Only clear our own slots: Group Troops controls live in this container too
+        this.container.querySelectorAll(".toolbar-item").forEach((el) => el.remove());
         const scale = 0.8;
 
         this.items.forEach((itemClass, index)  => {
@@ -59,14 +61,28 @@ export default class Toolbar {
         // Store tooltip reference
         this.tooltips[item.type] = tooltip.querySelector('.tooltip-limit');
 
+        // Number key that selects this slot (see InputManager.handleNumberKeyPress)
+        const hotkey = document.createElement("span");
+        hotkey.className = "toolbar-hotkey";
+        hotkey.textContent = String(index + 1);
+        toolbarItem.appendChild(hotkey);
+
+        const costLabel = document.createElement("span");
+        costLabel.className = "toolbar-cost";
+        costLabel.textContent = String(details.cost);
+        toolbarItem.appendChild(costLabel);
+        this.costs[item.type] = Number(details.cost) || 0;
+
         // Event listeners for toolbar item
         toolbarItem.addEventListener("mouseenter", () => {
             tooltip.style.visibility = "visible";
             this.core.inputManager.removeSelectionCircle();
+            this.core.uiManager?.setPowerCostPreview?.(this.costs[item.type]);
         });
 
         toolbarItem.addEventListener("mouseleave", () => {
             tooltip.style.visibility = "hidden";
+            this.core.uiManager?.setPowerCostPreview?.(null);
         });
 
         toolbarItem.addEventListener("click", () => {
@@ -115,10 +131,10 @@ export default class Toolbar {
         const name = String(item?.details?.name || "").toLowerCase();
 
         // These icons are visually denser and looked clipped/tight after toolbar downsizing.
-        if (name.includes("portal")) return 0.76;
-        if (name.includes("armory")) return 0.8;
+        if (name.includes("portal")) return 0.8;
+        if (name.includes("armory")) return 0.84;
 
-        return 0.86;
+        return 0.98;
     }
 
     createIconCanvas (item, scale) {
@@ -135,82 +151,26 @@ export default class Toolbar {
 
         const w = iconCanvas.width;
         const h = iconCanvas.height;
-        const padding = 7;
-        const innerW = w - padding * 2;
-        const innerH = h - padding * 2;
 
-        // Deep panel background
-        const panelGradient = iconContext.createLinearGradient(0, 0, w, h);
-        panelGradient.addColorStop(0, "rgba(8, 12, 34, 0.98)");
-        panelGradient.addColorStop(0.5, "rgba(16, 16, 54, 0.96)");
-        panelGradient.addColorStop(1, "rgba(7, 23, 56, 0.98)");
-        iconContext.fillStyle = panelGradient;
-        this._roundedRect(iconContext, 2, 2, w - 4, h - 4, 12);
-        iconContext.fill();
-
-        // Ambient outer glow
-        iconContext.shadowBlur = 16;
-        iconContext.shadowColor = glow;
-        iconContext.strokeStyle = "rgba(140, 150, 255, 0.22)";
-        iconContext.lineWidth = 1.3;
-        this._roundedRect(iconContext, 1.6, 1.6, w - 3.2, h - 3.2, 13);
-        iconContext.stroke();
-
-        // Neon border (outer)
-        iconContext.shadowBlur = 14;
-        iconContext.shadowColor = this.color;
-        iconContext.strokeStyle = strong;
-        iconContext.lineWidth = 1.8;
-        this._roundedRect(iconContext, 4, 4, w - 8, h - 8, 10.5);
-        iconContext.stroke();
-        iconContext.shadowBlur = 0;
-
-        // Inner accent border
-        iconContext.strokeStyle = "rgba(220, 230, 255, 0.32)";
-        iconContext.lineWidth = 1;
-        this._roundedRect(iconContext, 7, 7, w - 14, h - 14, 8.5);
-        iconContext.stroke();
-
-        // Energy ring behind icon
-        const ringGradient = iconContext.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, 32);
+        // The slot frame lives in CSS (violet glass); the canvas only carries the
+        // icon on a soft energy glow, so there is no frame inside the frame.
+        const ringGradient = iconContext.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, 38);
         ringGradient.addColorStop(0, coreGlow);
-        ringGradient.addColorStop(0.55, soft);
+        ringGradient.addColorStop(0.6, soft);
         ringGradient.addColorStop(1, "rgba(0, 0, 0, 0)");
         iconContext.fillStyle = ringGradient;
         iconContext.beginPath();
-        iconContext.arc(w / 2, h / 2, 28, 0, Math.PI * 2);
+        iconContext.arc(w / 2, h / 2, 38, 0, Math.PI * 2);
         iconContext.fill();
-
-        // Scan lines (subtle)
-        iconContext.strokeStyle = soft;
-        iconContext.lineWidth = 1;
-        for (let y = 12; y < h - 10; y += 5) {
-            iconContext.beginPath();
-            iconContext.moveTo(10, y);
-            iconContext.lineTo(w - 10, y);
-            iconContext.stroke();
-        }
-
-        // Corner accents
-        iconContext.strokeStyle = mid;
-        iconContext.lineWidth = 2.2;
-        const c = 8;
-        const e = 15;
-        this._drawCorner(iconContext, c, c, e, e);
-        this._drawCorner(iconContext, w - c, c, -e, e);
-        this._drawCorner(iconContext, c, h - c, e, -e);
-        this._drawCorner(iconContext, w - c, h - c, -e, -e);
 
         // Render building icon in center area
         iconContext.save();
-        this._roundedRect(iconContext, padding, padding, innerW, innerH, 9);
-        iconContext.clip();
         iconContext.translate(w / 2, h / 2);
         iconContext.scale(scale, scale);
         iconContext.lineJoin = "round";
         iconContext.lineCap = "round";
-        iconContext.shadowBlur = 10;
-        iconContext.shadowColor = coreGlow;
+        iconContext.shadowBlur = 12;
+        iconContext.shadowColor = glow;
         item.render(iconContext, { x: 0, y: 0 }, 0);
         iconContext.restore();
 
@@ -314,6 +274,17 @@ export default class Toolbar {
                 }
             }
         }
+    }
+
+    updateAffordability (currentPower) {
+        if (!this.container) return;
+        const power = Number(currentPower) || 0;
+        Object.entries(this.costs).forEach(([buildingType, cost]) => {
+            const toolbarItem = this.container.querySelector(`[data-building-type="${buildingType}"]`);
+            if (toolbarItem) {
+                toolbarItem.classList.toggle("unaffordable", power < cost);
+            }
+        });
     }
 
     setActiveBuildingType (buildingType) {

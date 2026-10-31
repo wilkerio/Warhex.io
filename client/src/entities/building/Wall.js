@@ -75,38 +75,74 @@ export default class Wall extends Building {
         context.restore(); // Restore the previous context state
     }
 
+    // Look (dark body + neon rim, violet/cyan accents) comes from Building._body/_rim/_tone
+
     _renderWall (context) {
-        this._drawCircle(context, 0, 0, this.size, this.color); // Use translated origin
+        this._drawCircle(context, 0, 0, this.size, this._body(0.38), this._rim(), 3);
+        // Thin inner ring: a plated look, and it hints this one can be upgraded
+        context.beginPath();
+        context.arc(0, 0, this.size * 0.68, 0, Math.PI * 2);
+        context.strokeStyle = this._tone("#ffffff", 0.3);
+        context.globalAlpha = 0.45;
+        context.lineWidth = 1.5;
+        context.stroke();
+        context.globalAlpha = 1;
+
+        // Owner-coloured core so the team still reads from far away
+        context.beginPath();
+        context.arc(0, 0, this.size * 0.42, 0, Math.PI * 2);
+        context.fillStyle = this.color;
+        context.fill();
+
+        // Small light spot: the core reads as a lit gem, not a flat dot
+        context.beginPath();
+        context.arc(-this.size * 0.12, -this.size * 0.14, this.size * 0.12, 0, Math.PI * 2);
+        context.fillStyle = "rgba(255, 255, 255, 0.55)";
+        context.fill();
     }
 
     _renderMicroGenerator (context) {
-        // Draw the outer circle
-        this._drawCircle(context, 0, 0, this.size, this.color); // Outer circle
+        this._drawCircle(context, 0, 0, this.size, this._body(0.45), this._rim(), 3);
 
-        // Draw the center polygon without pulse animation
+        // Energy glow behind the core, then the core itself
         context.save();
-        this._drawPolygon(context, this.points[0], "#a8a8a8"); // Draw the inner polygon
+        context.globalAlpha = 0.3;
+        context.fillStyle = "#60EAFF";
+        context.beginPath();
+        context.arc(0, 0, this.size * 0.68, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+        context.save();
+        this._drawPolygon(context, this.points[0], "#8ff4ff", "#60EAFF", 2);
         context.restore();
     }
 
     _renderSpike (context) {
-        this._drawPolygon(context, this.points[0], this.color);
+        // Dark star, violet neon tips: reads as "sharp" without leaving the palette
+        this._drawPolygon(context, this.points[0], this._body(0.55), this._tone("#8F6BFF", 0.6), 3);
+        context.beginPath();
+        context.arc(0, 0, this.size * 0.2, 0, Math.PI * 2);
+        context.fillStyle = this.color;
+        context.fill();
     }
 
     _renderBoulder (context) {
-        this._drawPolygon(context, this.points[0], this.color);
+        // Faceted: dark outer hex + owner-coloured inset hex = heavy armour
+        this._drawPolygon(context, this.points[0], this._body(0.5), this._rim(), 3);
+        if (!this.points[1]) this.points[1] = Shapes.getPolygonPoints(this.size * 0.62, 6);
+        this._drawPolygon(context, this.points[1], this.color, this._tone("#ffffff", 0.25), 2);
     }
 
-    _drawCircle (context, positionX, positionY, radius, fillColor) {
+    _drawCircle (context, positionX, positionY, radius, fillColor, edgeColor = null, lineWidth = 4) {
         context.beginPath();
         context.arc(positionX, positionY, radius, 0, Math.PI * 2);
         context.closePath();
         context.fillStyle = fillColor;
         context.fill();
-        this._strokeShape(context, fillColor);
+        this._strokeShape(context, fillColor, edgeColor, lineWidth);
     }
 
-    _drawPolygon (context, points, fillColor) {
+    _drawPolygon (context, points, fillColor, edgeColor = null, lineWidth = 4) {
         context.beginPath();
         context.moveTo(points[0].x, points[0].y);
         for (let i = 1; i < points.length; i++) {
@@ -115,12 +151,13 @@ export default class Wall extends Building {
         context.closePath();
         context.fillStyle = fillColor;
         context.fill();
-        this._strokeShape(context, fillColor);
+        this._strokeShape(context, fillColor, edgeColor, lineWidth);
     }
 
-    _strokeShape (context, color) {
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
+    _strokeShape (context, color, edgeColor = null, lineWidth = 4) {
+        context.strokeStyle = edgeColor || this.metalEdge;
+        context.lineJoin = "round";
+        context.lineWidth = lineWidth;
         context.stroke();
     }
 }

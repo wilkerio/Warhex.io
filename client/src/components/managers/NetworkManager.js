@@ -1776,10 +1776,16 @@ export default class NetworkManager {
         }
 
         if (!alreadySeen) {
-            this.core.uiManager.showDiscordJoinPrompt(this.discordInviteUrl);
-            try {
-                localStorage.setItem(this.discordOnboardingSeenKey, "1");
-            } catch (error) {}
+            // Not at spawn: the first seconds of a match are when the top of the
+            // screen matters most. Show it once the player has settled in.
+            clearTimeout(this._discordPromptTimer);
+            this._discordPromptTimer = setTimeout(() => {
+                if (!this.core?._gameplayActive) return;
+                this.core.uiManager.showDiscordJoinPrompt(this.discordInviteUrl);
+                try {
+                    localStorage.setItem(this.discordOnboardingSeenKey, "1");
+                } catch (error) {}
+            }, 60000);
             return;
         }
 
@@ -2169,7 +2175,7 @@ export default class NetworkManager {
         this.core.uiManager.hideX1RoundWinPrompt();
         this.clearX1CountdownUiState();
         this.core.gameManager.player = null; //? Invalidate the client player, to make GameState work correcly
-        this.core.uiManager.gameOver(killer, score);
+        this.core.uiManager.gameOver(killer, score, { kills, xp });
 
         this._updateUserDataLocally(score, xp, kills, playtime);
         this._persistUserDataStats();
@@ -2182,7 +2188,7 @@ export default class NetworkManager {
         this.core.uiManager.hideX1RoundScore();
         this.core.uiManager.hideX1RoundWinPrompt();
         this.clearX1CountdownUiState();
-        this.core.uiManager.kicked(reason, score);
+        this.core.uiManager.kicked(reason, score, { kills, xp });
         console.log(payload)
         this._updateUserDataLocally(score, xp, kills, playtime);
         this._persistUserDataStats();
@@ -2283,6 +2289,7 @@ export default class NetworkManager {
             setTimeout(() => {
                 player.clearBuildingCache();
             }, 20); // Delay of 20ms
+            this.core.uiManager.onBuildingPlaced?.(buildingType);
         }
     }
 
@@ -2343,6 +2350,9 @@ export default class NetworkManager {
 
         const targetBuildingIDs = Array.isArray(buildingIDs) ? buildingIDs : [];
         const upgradedBuildingIDs = base.upgradeBuildings(targetBuildingIDs, buildingVariant);
+        if (isClient && upgradedBuildingIDs.length > 0) {
+            this.core.buildingManager?.refreshUpgradePanelIfSelected?.(upgradedBuildingIDs);
+        }
         if (upgradedBuildingIDs.length > 0) {
             this.resolvePendingBuildingUpgradeFromAck({
                 ...payload,
@@ -2564,6 +2574,7 @@ export default class NetworkManager {
         }
 
         if (player.isClient) {
+            this.core.uiManager.showProtectedChip?.(false);
             this.core.uiManager.showSpawnProtectionTimer(false);
         }
     }
@@ -2571,7 +2582,7 @@ export default class NetworkManager {
     watchPlayerLeaveBase (playerID, playerName = "Player") {
         const target = this.core.gameManager.getPlayerById(playerID);
         if (!target) {
-            this.core.uiManager.addChatMessage("System", "Player not found.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.playerNotFound"), "#ffcc66");
             return;
         }
 
@@ -3305,7 +3316,7 @@ export default class NetworkManager {
 
     sendX1StartCountdownRequest(targetPlayerID) {
         this.clearX1CountdownUiState();
-        this.core.uiManager.addChatMessage("System", "Iniciar contagem foi removido.", "#ffcc66");
+        this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.countdownRemoved"), "#ffcc66");
     }
 
     sendX1StartCountdownResponse(requesterPlayerID, accepted) {
@@ -3340,7 +3351,7 @@ export default class NetworkManager {
 
         switch (status) {
             case 0:
-                this.core.uiManager.addChatMessage("System", `X1 challenge sent to ${opponent}.`, "#60c1ff");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1Sent", { name: opponent }), "#60c1ff");
                 break;
             case 1:
                 this.clearPendingX1CountdownTimeout();
@@ -3362,33 +3373,33 @@ export default class NetworkManager {
                 break;
             case 2:
                 this.clearX1CountdownUiState();
-                this.core.uiManager.addChatMessage("System", `X1 challenge with ${opponent} was declined.`, "#ff7b7b");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1Declined", { name: opponent }), "#ff7b7b");
                 break;
             case 3:
                 this.clearX1CountdownUiState();
-                this.core.uiManager.addChatMessage("System", "X1 works only with your immediate left/right neighbor.", "#ffcc66");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1Neighbor"), "#ffcc66");
                 break;
             case 4:
                 this.clearX1CountdownUiState();
-                this.core.uiManager.addChatMessage("System", "This player is unavailable for X1 right now.", "#ffcc66");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1Unavailable"), "#ffcc66");
                 break;
             case 5:
                 this.clearX1CountdownUiState();
-                this.core.uiManager.addChatMessage("System", "No pending X1 challenge found.", "#ffcc66");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1NoPending"), "#ffcc66");
                 break;
             case 6:
                 this.clearX1CountdownUiState();
-                this.core.uiManager.addChatMessage("System", "Leave your base protection area before sending an X1 challenge.", "#ffcc66");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1LeaveBase"), "#ffcc66");
                 break;
             case 7:
                 this.clearX1CountdownUiState();
-                this.core.uiManager.addChatMessage("System", "This player was attacked recently. Try X1 again in a few minutes.", "#ffcc66");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1Recent"), "#ffcc66");
                 break;
             case 8:
-                this.core.uiManager.addChatMessage("System", `${opponent} enabled a notification for when you leave your base.`, "#60c1ff");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1NotifyLeave", { name: opponent }), "#60c1ff");
                 break;
             default:
-                this.core.uiManager.addChatMessage("System", "Could not process X1 challenge.", "#ffcc66");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.x1Fail"), "#ffcc66");
                 break;
         }
     }
@@ -3462,28 +3473,28 @@ export default class NetworkManager {
         const isTarget = localID && localID === targetID;
         switch (status) {
             case 0:
-                this.core.uiManager.addChatMessage("System", `Round win request sent to ${targetName}.`, "#60c1ff");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwSent", { name: targetName }), "#60c1ff");
                 break;
             case 1:
                 if (isRequester) {
-                    this.core.uiManager.addChatMessage("System", `${targetName} accepted your round win request.`, "#7CFC00");
+                    this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwAcceptedYou", { name: targetName }), "#7CFC00");
                 } else if (isTarget) {
-                    this.core.uiManager.addChatMessage("System", `You accepted ${requesterName}'s round win request.`, "#7CFC00");
+                    this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwYouAccepted", { name: requesterName }), "#7CFC00");
                 } else {
-                    this.core.uiManager.addChatMessage("System", `${targetName} accepted ${requesterName}'s round win request.`, "#7CFC00");
+                    this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwAcceptedOther", { target: targetName, requester: requesterName }), "#7CFC00");
                 }
                 break;
             case 2:
                 if (isRequester) {
-                    this.core.uiManager.addChatMessage("System", `${targetName} declined your round win request.`, "#ffcc66");
+                    this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwDeclinedYou", { name: targetName }), "#ffcc66");
                 } else if (isTarget) {
-                    this.core.uiManager.addChatMessage("System", `You declined ${requesterName}'s round win request.`, "#ffcc66");
+                    this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwYouDeclined", { name: requesterName }), "#ffcc66");
                 } else {
-                    this.core.uiManager.addChatMessage("System", `${targetName} declined ${requesterName}'s round win request.`, "#ffcc66");
+                    this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwDeclinedOther", { target: targetName, requester: requesterName }), "#ffcc66");
                 }
                 break;
             case 3:
-                this.core.uiManager.addChatMessage("System", "Round win request unavailable right now.", "#ff7b7b");
+                this.core.uiManager.addChatMessage("System", this.core.uiManager.t("nm.rwUnavailable"), "#ff7b7b");
                 break;
             default:
                 break;

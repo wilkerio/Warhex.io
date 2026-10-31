@@ -154,7 +154,7 @@ export default class Leaderboard {
         this.eventListeners.clear();
 
         const title = document.createElement('h2');
-        title.textContent = "Leaderboard";
+        title.textContent = this.core?.uiManager?.t?.("game.leaderboard") || "Leaderboard";
         this.leaderboardElement.appendChild(title);
 
         const currentPlayerId = this.core.gameManager.getCurrentPlayerId();

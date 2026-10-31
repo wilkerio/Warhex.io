@@ -62,19 +62,37 @@ export default class Generator extends Building {
         context.restore();
     }
 
+    // Generators make Power, so the core glows cyan (the Power colour in the HUD);
+    // the body is the shared dark glass + neon rim in the owner's colour.
     _renderGenerator (context) {
-        // Draw the outer polygon (static)
-        this._drawPolygon(context, this.points[0], this.color, "#666666", 4);
-
-        // Inner polygon points, scaled but not affecting outer polygon
-        this._drawPolygon(context, this.points[1], "#a8a8a8", "#666666", 4);
+        this._drawPolygon(context, this.points[0], this._body(0.42), this._rim(), 3);
+        this._drawEnergyCore(context, 0.5, false);
     }
 
     _renderPowerPlant (context) {
-        // Draw the outer polygon (static)
-        this._drawPolygon(context, this.points[0], this.color, "#666666", 4);
+        this._drawPolygon(context, this.points[0], this._body(0.5), this._rim(), 3);
+        // Second, thinner ring marks the upgraded plant
+        context.save();
+        context.globalAlpha = 0.5;
+        this._drawPolygon(context, Shapes.getOctagonPoints(this.size * 0.8), "rgba(0,0,0,0)", this._tone("#60EAFF", 0.7), 1.5);
+        context.restore();
+        this._drawEnergyCore(context, 0.62, true);
+    }
 
-        this._drawPolygon(context, this.points[1], "#a8a8a8", "#666666", 4);
+    _drawEnergyCore (context, glowScale, strong) {
+        context.save();
+        context.globalAlpha = strong ? 0.42 : 0.3;
+        context.fillStyle = "#60EAFF";
+        context.beginPath();
+        context.arc(0, 0, this.size * (glowScale + 0.2), 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+        this._drawPolygon(context, this.points[1], "#8ff4ff", "#60EAFF", 2);
+        // Owner-coloured centre keeps the team readable
+        context.beginPath();
+        context.arc(0, 0, this.size * 0.17, 0, Math.PI * 2);
+        context.fillStyle = this.color;
+        context.fill();
     }
 
     _drawPolygon (context, points, fillColor, strokeColor, lineWidth) {

@@ -95,7 +95,7 @@ export default class Commander extends Unit {
         context.fillRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.2, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.2, cannonWidth, cannonLength);
 
@@ -106,7 +106,7 @@ export default class Commander extends Unit {
         context.closePath();
         context.fillStyle = "#a8a8a8"; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -132,7 +132,7 @@ export default class Commander extends Unit {
         context.fillStyle = this.color;
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.edgeColor;
         context.lineWidth = 4;
         context.stroke();
 

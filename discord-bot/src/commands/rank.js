@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require("discord.js");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
 const { fetchGlobalTop } = require("../supabase");
 const { formatScore, formatPlaytime } = require("../utils/format");
 const { config } = require("../config");
@@ -53,19 +53,20 @@ function shortName(value, max = 14) {
   return str.length > max ? `${str.slice(0, max - 1)}…` : str;
 }
 
-function buildRankingTable(top) {
-  const rows = top.map((u, i) => {
-    const pos = String(i + 1).padStart(2, " ");
+// Positions 4+ go in a compact table (the podium already shows 1-3)
+function buildRankingTable(rest, startAt) {
+  if (!rest.length) return "";
+  const rows = rest.map((u, i) => {
+    const pos = String(startAt + i).padStart(2, " ");
     const name = shortName(u.displayName, 14).padEnd(14, " ");
     const score = formatScore(u.highscore).padStart(6, " ");
-    const play = formatPlaytime(u.playtime).padStart(6, " ");
-    const kills = String(u.kills).padStart(4, " ");
-    return `${pos} ${name} ${score} ${play} ${kills}`;
+    const kills = String(u.kills).padStart(5, " ");
+    return `${pos} ${name} ${score} ${kills}`;
   });
 
   return [
     "```",
-    " # Nome           Score   Play Kills",
+    " # Jogador         Score Kills",
     ...rows,
     "```"
   ].join("\n");
@@ -74,7 +75,7 @@ function buildRankingTable(top) {
 function buildPodium(top) {
   const medals = ["🥇", "🥈", "🥉"];
   return top.slice(0, 3).map((u, i) =>
-    `${medals[i]} **${u.displayName}**  •  \`${formatScore(u.highscore)}\`  •  \`${u.kills} kills\``
+    `${medals[i]} **${shortName(u.displayName, 22)}**\n┗ \`${formatScore(u.highscore)}\` pts  ·  \`${u.kills}\` kills  ·  ${formatPlaytime(u.playtime)}`
   ).join("\n");
 }
 
@@ -84,18 +85,18 @@ async function execute(interaction) {
 
   try {
     let top = [];
-    let titleSuffix = "Global Rank";
+    let titleSuffix = "Ranking global";
     let notice = null;
 
     if (mode === "atual") {
       try {
         top = await fetchLiveTopFromStatusEndpoint();
-        titleSuffix = "Top Atual";
+        titleSuffix = "Top ao vivo";
       } catch (error) {
         console.warn("/rank atual indisponivel, fallback para global:", error.message);
         top = await fetchGlobalTop(10);
-        titleSuffix = "Global Rank";
-        notice = "Top atual indisponivel agora. Mostrando global.";
+        titleSuffix = "Ranking global";
+        notice = "O top ao vivo não está disponível agora, então mostramos o ranking global.";
       }
     } else {
       top = await fetchGlobalTop(10);
@@ -112,27 +113,28 @@ async function execute(interaction) {
     const totalKills = top.reduce((sum, p) => sum + (Number(p.kills) || 0), 0);
 
     const embed = new EmbedBuilder()
-      .setColor(mode === "atual" ? 0x22d3ee : 0x8b5cf6)
-      .setTitle(`${config.brandName} • ${titleSuffix}`)
+      .setColor(0x8f6bff)
+      .setTitle(`🏆 ${config.brandName} · ${titleSuffix}`)
       .setDescription([
-        notice ? `> ${notice}` : null,
-        "",
+        notice ? `*${notice}*\n` : null,
         buildPodium(top),
-        "",
-        buildRankingTable(top)
+        top.length > 3 ? `\n${buildRankingTable(top.slice(3), 4)}` : null
       ].filter(Boolean).join("\n"))
       .addFields(
-        { name: "Jogadores listados", value: String(top.length), inline: true },
-        { name: "Score somado", value: formatScore(totalScore), inline: true },
-        { name: "Kills somadas", value: String(totalKills), inline: true }
+        { name: "Jogadores", value: String(top.length), inline: true },
+        { name: "Score do top", value: formatScore(totalScore), inline: true },
+        { name: "Kills do top", value: String(totalKills), inline: true }
       )
-      .setFooter({ text: mode === "atual" ? "Atualize novamente para ranking em tempo real" : "Ranking global por conta" })
+      .setFooter({ text: mode === "atual" ? "warhex.io · rode /rank de novo para atualizar" : "warhex.io · ranking global por conta" })
       .setTimestamp();
 
     const avatar = interaction?.client?.user?.displayAvatarURL?.();
     if (avatar) embed.setThumbnail(avatar);
 
-    await interaction.editReply({ embeds: [embed] });
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Jogar Warhex.io").setURL("https://warhex.io")
+    );
+    await interaction.editReply({ embeds: [embed], components: [row] });
   } catch (error) {
     console.error("/rank error:", error);
     await interaction.editReply("Erro ao buscar o ranking.");

@@ -63,28 +63,51 @@ export default class Barracks extends Building {
         context.restore();
     }
 
-    renderBasic (context) {
-        // Square style following the same visual pattern used by other buildings.
-        const outerSize = this.size;
-        const outerHalf = outerSize / 2;
+    // Shared box helper: dark glass body + neon rim (inactive barracks dim down)
+    _drawBox (context, x, y, w, h, fill, edge, lineWidth) {
+        context.fillStyle = fill;
+        context.fillRect(x, y, w, h);
+        context.strokeStyle = edge;
+        context.lineWidth = lineWidth;
+        context.lineJoin = "round";
+        context.strokeRect(x, y, w, h);
+    }
 
-        // Outer square
-        context.fillStyle = this.activated ? this.color : "#8a8a8a";
-        context.fillRect(-outerHalf, -outerHalf, outerSize, outerSize);
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
-        context.strokeRect(-outerHalf, -outerHalf, outerSize, outerSize);
-
-        // Inner gray square
-        const innerSize = outerSize * 0.5;
-        const innerHalf = innerSize / 2;
-        context.fillStyle = "#a8a8a8";
-        context.fillRect(-innerHalf, -innerHalf, innerSize, innerSize);
-
-        // Inner border
-        context.strokeStyle = "#666666";
+    // Cyan chevrons on the exit edge: where the troops come out
+    _drawExitMarks (context) {
+        const half = this.size / 2;
+        const s = this.size * 0.09;
+        context.save();
+        context.strokeStyle = this.activated ? "#60EAFF" : this._tone("#60EAFF", 0.7);
+        context.globalAlpha = this.activated ? 0.95 : 0.35;
         context.lineWidth = 2.5;
-        context.strokeRect(-innerHalf, -innerHalf, innerSize, innerSize);
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        for (let i = 0; i < 2; i++) {
+            const x = half - s * (1.2 + i * 1.3);
+            context.beginPath();
+            context.moveTo(x - s * 0.6, -s);
+            context.lineTo(x + s * 0.4, 0);
+            context.lineTo(x - s * 0.6, s);
+            context.stroke();
+        }
+        context.restore();
+    }
+
+    _bodyFill () {
+        return this.activated ? this._body(0.42) : this._body(0.7);
+    }
+
+    renderBasic (context) {
+        const size = this.size;
+        const half = size / 2;
+        this._drawBox(context, -half, -half, size, size, this._bodyFill(), this._rim(), 3);
+
+        // Owner-coloured inset square (production core)
+        const inner = size * 0.5;
+        this._drawBox(context, -inner / 2, -inner / 2, inner, inner,
+            this.activated ? this.color : this.metalMid, this._tone("#ffffff", 0.3), 2);
+        this._drawExitMarks(context);
     }
 
     renderBarracks (context) {
@@ -92,91 +115,39 @@ export default class Barracks extends Building {
         this.renderBasic(context);
     }
     renderGreaterBarracks(context) {
-        // Exact pattern from reference:
-        // pink square + dark border + two gray bars with dark borders.
-        const outerSize = this.size;
-        const outerHalf = outerSize / 2;
+        const size = this.size;
+        const half = size / 2;
+        this._drawBox(context, -half, -half, size, size, this._bodyFill(), this._rim(), 3);
 
-        // Outer container follows base color
-        context.fillStyle = this.activated ? this.color : "#8a8a8a";
-        context.fillRect(-outerHalf, -outerHalf, outerSize, outerSize);
-        context.strokeStyle = "#666666";
-        context.lineWidth = outerSize * 0.1; // 10px for a 200px reference
-        context.strokeRect(-outerHalf, -outerHalf, outerSize, outerSize);
-
-        // Inner bars (120x40 over a 200x200 reference)
-        const barWidth = outerSize * 0.6;
-        const barHeight = outerSize * 0.2;
+        // Two production bars in the owner's colour
+        const barWidth = size * 0.6;
+        const barHeight = size * 0.2;
         const barX = -barWidth / 2;
-        const barGap = outerSize * 0.1;
-        const topBarY = -(barHeight + barGap / 2);
-        const bottomBarY = barGap / 2;
-
-        context.fillStyle = "#a8a8a8";
-        context.strokeStyle = "#666666";
-        context.lineWidth = outerSize * 0.08; // 8px for a 200px reference
-
-        // Top bar
-        context.fillRect(barX, topBarY, barWidth, barHeight);
-        context.strokeRect(barX, topBarY, barWidth, barHeight);
-
-        // Bottom bar
-        context.fillRect(barX, bottomBarY, barWidth, barHeight);
-        context.strokeRect(barX, bottomBarY, barWidth, barHeight);
+        const gap = size * 0.1;
+        const fill = this.activated ? this.color : this.metalMid;
+        const edge = this._tone("#ffffff", 0.3);
+        this._drawBox(context, barX, -(barHeight + gap / 2), barWidth, barHeight, fill, edge, 2);
+        this._drawBox(context, barX, gap / 2, barWidth, barHeight, fill, edge, 2);
+        this._drawExitMarks(context);
     }
-    
+
     renderTankFactory (context) {
-        // Exact HTML/CSS reference recreation:
-        // width/height 200, border 10, padding 15, gap 15, cell border 8 (all scaled).
-        const outerSize = this.size;
-        const outerHalf = outerSize / 2;
+        const size = this.size;
+        const half = size / 2;
+        this._drawBox(context, -half, -half, size, size, this._bodyFill(), this._rim(), 3);
 
-        const scale = outerSize / 200;
-        const border = 10 * scale;
-        const padding = 15 * scale;
-        const gap = 15 * scale;
-        const cellBorder = 8 * scale;
-
-        // Outer square follows base color
-        context.fillStyle = this.color;
-        context.fillRect(-outerHalf, -outerHalf, outerSize, outerSize);
-
-        // Draw border inside the outer square (CSS border-box equivalent)
-        context.strokeStyle = "#666666";
-        context.lineWidth = border;
-        context.strokeRect(
-            -outerHalf + border / 2,
-            -outerHalf + border / 2,
-            outerSize - border,
-            outerSize - border
-        );
-
-        // Content area after border (like border-box)
-        const contentSize = outerSize - border * 2;
-        const gridAreaSize = contentSize - padding * 2;
-        const cellSize = (gridAreaSize - gap) / 2;
-        const startX = -outerHalf + border + padding;
-        const startY = -outerHalf + border + padding;
-
+        // 2x2 bays in the owner's colour
+        const pad = size * 0.14;
+        const gap = size * 0.08;
+        const cell = (size - pad * 2 - gap) / 2;
+        const edge = this._tone("#ffffff", 0.3);
         for (let row = 0; row < 2; row++) {
             for (let col = 0; col < 2; col++) {
-                const x = startX + col * (cellSize + gap);
-                const y = startY + row * (cellSize + gap);
-
-                // Cell border (box-sizing border-box)
-                context.fillStyle = "#666666";
-                context.fillRect(x, y, cellSize, cellSize);
-
-                // Cell fill
-                context.fillStyle = "#a0a0a0";
-                context.fillRect(
-                    x + cellBorder,
-                    y + cellBorder,
-                    cellSize - cellBorder * 2,
-                    cellSize - cellBorder * 2
-                );
+                this._drawBox(context, -half + pad + col * (cell + gap), -half + pad + row * (cell + gap),
+                    cell, cell, this.color, edge, 2);
             }
         }
+        this._drawExitMarks(context);
     }
 
     renderHeavyTankFactory (context) {
@@ -201,9 +172,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#8a8a8a"; // Gray color
+        context.fillStyle = this.metalMid; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
     }
@@ -219,7 +190,7 @@ export default class Barracks extends Building {
         context.translate(-unitSize / 3.5, 0); // Move booster to the back of the tank
 
         // Draw the booster
-        context.fillStyle = "#a4a4a4";
+        context.fillStyle = this.metalLight;
         context.beginPath();
         context.moveTo(-unitSize / 2, -unitSize / 1.6);  // Top left corner
         context.lineTo(unitSize / 10, -unitSize / 2.5);  // Top right corner
@@ -228,7 +199,7 @@ export default class Barracks extends Building {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
         context.restore();
@@ -248,9 +219,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#a8a8a8"; // Gray color
+        context.fillStyle = this.metalLight; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
     }
@@ -266,7 +237,7 @@ export default class Barracks extends Building {
         context.translate(-unitSize / 3.5, 0); // Move booster to the back of the tank
 
         // Draw the booster
-        context.fillStyle = "#a4a4a4";
+        context.fillStyle = this.metalLight;
         context.beginPath();
         context.moveTo(-unitSize / 2, -unitSize / 1.6);  // Top left corner
         context.lineTo(unitSize / 10, -unitSize / 2.5);  // Top right corner
@@ -275,7 +246,7 @@ export default class Barracks extends Building {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
         context.restore();
@@ -295,9 +266,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#a8a8a8"; // Gray color
+        context.fillStyle = this.metalLight; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -308,11 +279,11 @@ export default class Barracks extends Building {
         const cannonLength = 10;
 
         // Draw the rectangle (cannon) with recoil effect
-        context.fillStyle = "#a8a8a8"; // Color of the cannon
+        context.fillStyle = this.metalLight; // Color of the cannon
         context.fillRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
@@ -321,9 +292,9 @@ export default class Barracks extends Building {
         context.beginPath();
         context.arc(0, 0, unitSize * 0.35, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -352,9 +323,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#8a8a8a"; // Gray color
+        context.fillStyle = this.metalMid; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -366,11 +337,11 @@ export default class Barracks extends Building {
         const cannonLength = 10;
 
         // Draw the rectangle (cannon) with recoil effect
-        context.fillStyle = "#a8a8a8"; // Color of the cannon
+        context.fillStyle = this.metalLight; // Color of the cannon
         context.fillRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
@@ -379,9 +350,9 @@ export default class Barracks extends Building {
         context.beginPath();
         context.arc(0, 0, unitSize * 0.35, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -398,7 +369,7 @@ export default class Barracks extends Building {
         context.translate(-unitSize / 3.5, 0); // Move booster to the back of the tank
 
         // Draw the booster
-        context.fillStyle = "#a4a4a4";
+        context.fillStyle = this.metalLight;
         context.beginPath();
         context.moveTo(-unitSize / 2, -unitSize / 1.6);  // Top left corner
         context.lineTo(unitSize / 10, -unitSize / 2.5);  // Top right corner
@@ -407,7 +378,7 @@ export default class Barracks extends Building {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
         context.restore();
@@ -427,55 +398,30 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#8a8a8a"; // Gray color
+        context.fillStyle = this.metalMid; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
     }
 
 
     renderSiegeFactory (context) {
-        // Pixel-art style cross, snapped to integer pixels to match the reference look.
         const size = this.size;
         const half = size / 2;
-        const bodyColor = "#a6a6a6";
-        const borderColor = "#555555";
-        const px = (n) => Math.round(n);
-        const borderThickness = Math.max(2, px(size * 0.04)); // 12 on 300 reference
+        this._drawBox(context, -half, -half, size, size, this._bodyFill(), this._rim(), 3);
 
-        const drawBlock = (x, y, w, h, fill) => {
-            const bx = px(x);
-            const by = px(y);
-            const bw = px(w);
-            const bh = px(h);
-
-            context.fillStyle = borderColor;
-            context.fillRect(bx, by, bw, bh);
-
-            const innerX = bx + borderThickness;
-            const innerY = by + borderThickness;
-            const innerW = Math.max(1, bw - borderThickness * 2);
-            const innerH = Math.max(1, bh - borderThickness * 2);
-
-            context.fillStyle = fill;
-            context.fillRect(innerX, innerY, innerW, innerH);
-        };
-
-        // Background square uses base color
-        drawBlock(-half, -half, size, size, this.color);
-
-        // Arms exactly from provided JS reference
-        const armSize = size * 0.3;
-        drawBlock(size * 0.35 - half, size * 0.08 - half, armSize, armSize, bodyColor); // top
-        drawBlock(size * 0.35 - half, size * 0.62 - half, armSize, armSize, bodyColor); // bottom
-        drawBlock(size * 0.08 - half, size * 0.35 - half, armSize, armSize, bodyColor); // left
-        drawBlock(size * 0.62 - half, size * 0.35 - half, armSize, armSize, bodyColor); // right
-
-        // Center block exactly from provided JS reference
-        const centerSize = size * 0.45;
-        const centerPos = (size - centerSize) / 2;
-        drawBlock(centerPos - half, centerPos - half, centerSize, centerSize, bodyColor);
+        // Cross of light arms around an owner-coloured core
+        const arm = size * 0.28;
+        const lightFill = this._tone("#ffffff", 0.25);
+        const edge = this._body(0.5);
+        this._drawBox(context, -arm / 2, -half + size * 0.08, arm, arm, lightFill, edge, 2);
+        this._drawBox(context, -arm / 2, half - size * 0.08 - arm, arm, arm, lightFill, edge, 2);
+        this._drawBox(context, -half + size * 0.08, -arm / 2, arm, arm, lightFill, edge, 2);
+        this._drawBox(context, half - size * 0.08 - arm, -arm / 2, arm, arm, lightFill, edge, 2);
+        const core = size * 0.38;
+        this._drawBox(context, -core / 2, -core / 2, core, core, this.color, this._tone("#ffffff", 0.3), 2);
+        this._drawExitMarks(context);
     }
 
 
@@ -502,9 +448,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#8a8a8a"; // Gray color
+        context.fillStyle = this.metalMid; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -552,9 +498,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#a8a8a8"; // Gray color
+        context.fillStyle = this.metalLight; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -584,11 +530,11 @@ export default class Barracks extends Building {
         const cannonLength = 12.5;
 
         // Draw the rectangle (cannon) with recoil effect
-        context.fillStyle = "#a8a8a8"; // Color of the cannon
+        context.fillStyle = this.metalLight; // Color of the cannon
         context.fillRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
@@ -597,9 +543,9 @@ export default class Barracks extends Building {
         context.beginPath();
         context.arc(0, 0, unitSize * 0.35, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -627,9 +573,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#8a8a8a"; // Gray color
+        context.fillStyle = this.metalMid; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -659,11 +605,11 @@ export default class Barracks extends Building {
         const cannonLength = 12.5;
 
         // Draw the rectangle (cannon) with recoil effect
-        context.fillStyle = "#a8a8a8"; // Color of the cannon
+        context.fillStyle = this.metalLight; // Color of the cannon
         context.fillRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
@@ -672,9 +618,9 @@ export default class Barracks extends Building {
         context.beginPath();
         context.arc(0, 0, unitSize * 0.35, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
 
@@ -692,7 +638,7 @@ export default class Barracks extends Building {
         context.translate(-unitSize / 4, 0); // Move booster to the back of the tank
 
         // Draw the booster
-        context.fillStyle = "#a4a4a4";
+        context.fillStyle = this.metalLight;
         context.beginPath();
         context.moveTo(-unitSize / 2, -unitSize / 1.6);  // Top left corner
         context.lineTo(unitSize / 10, -unitSize / 2.5);  // Top right corner
@@ -701,7 +647,7 @@ export default class Barracks extends Building {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
         context.restore();
@@ -721,9 +667,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#a8a8a8"; // Gray color
+        context.fillStyle = this.metalLight; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -760,7 +706,7 @@ export default class Barracks extends Building {
         context.translate(-unitSize / 4, 0); // Move booster to the back of the tank
 
         // Draw the booster
-        context.fillStyle = "#a4a4a4";
+        context.fillStyle = this.metalLight;
         context.beginPath();
         context.moveTo(-unitSize / 2, -unitSize / 1.6);  // Top left corner
         context.lineTo(unitSize / 10, -unitSize / 2.5);  // Top right corner
@@ -769,7 +715,7 @@ export default class Barracks extends Building {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
         context.restore();
@@ -789,9 +735,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#8a8a8a"; // Gray color
+        context.fillStyle = this.metalMid; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -828,7 +774,7 @@ export default class Barracks extends Building {
         context.translate(-unitSize / 4, 0); // Move booster to the back of the tank
 
         // Draw the booster
-        context.fillStyle = "#a4a4a4";
+        context.fillStyle = this.metalLight;
         context.beginPath();
         context.moveTo(-unitSize / 2, -unitSize / 1.6);  // Top left corner
         context.lineTo(unitSize / 10, -unitSize / 2.5);  // Top right corner
@@ -837,7 +783,7 @@ export default class Barracks extends Building {
         context.closePath();
         context.fill();
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
         context.restore();
@@ -857,9 +803,9 @@ export default class Barracks extends Building {
         }
         context.closePath();
 
-        context.fillStyle = "#a8a8a8"; // Gray color
+        context.fillStyle = this.metalLight; // Gray color
         context.fill();
-        context.strokeStyle = "#666666"; // Darker outline
+        context.strokeStyle = this.metalEdge; // Darker outline
         context.lineWidth = 4;
         context.stroke();
 
@@ -890,11 +836,11 @@ export default class Barracks extends Building {
         const cannonLength = 12.5;
 
         // Draw the rectangle (cannon) with recoil effect
-        context.fillStyle = "#a8a8a8"; // Color of the cannon
+        context.fillStyle = this.metalLight; // Color of the cannon
         context.fillRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
         // Draw a border around the cannon
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.strokeRect(-cannonWidth / 2, cannonLength - unitSize * 0.25, cannonWidth, cannonLength);
 
@@ -903,9 +849,9 @@ export default class Barracks extends Building {
         context.beginPath();
         context.arc(0, 0, unitSize * 0.35, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
 

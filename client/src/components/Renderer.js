@@ -222,9 +222,49 @@ export class Renderer {
         return x >= cameraLeft && x <= cameraRight && y >= cameraTop && y <= cameraBottom;
     }
 
+    // Pointy-top hexagon outlines on a tile that repeats seamlessly, built once
+    static getHexGridPattern (context, color) {
+        if (Renderer._hexPattern && Renderer._hexPatternColor === color) return Renderer._hexPattern;
+        const r = 34; // hexagon radius in world units
+        const w = Math.sqrt(3) * r;
+        const tile = document.createElement("canvas");
+        tile.width = Math.round(w);
+        tile.height = Math.round(3 * r);
+        const g = tile.getContext("2d");
+        g.strokeStyle = color;
+        g.lineWidth = 1;
+        const hex = (cx, cy) => {
+            g.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const angle = Math.PI / 6 + i * Math.PI / 3;
+                const px = cx + r * Math.cos(angle);
+                const py = cy + r * Math.sin(angle);
+                if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+            }
+            g.closePath();
+            g.stroke();
+        };
+        // Centres covering the tile so edges line up when repeated
+        [[0, 0], [w, 0], [w / 2, 1.5 * r], [0, 3 * r], [w, 3 * r]].forEach(([cx, cy]) => hex(cx, cy));
+        Renderer._hexPattern = context.createPattern(tile, "repeat");
+        Renderer._hexPatternColor = color;
+        return Renderer._hexPattern;
+    }
+
     renderBackground () {
         const showGrid = localStorage.getItem('showGrid') !== 'false'; // Default true
         if (!showGrid) return;
+
+        // Default theme uses a hexagon floor (matches the Warhex brand); others keep squares
+        if (true) { // single theme: hexagon floor
+            const { context, mapSize } = this;
+            const half = mapSize / 2;
+            context.save();
+            context.fillStyle = Renderer.getHexGridPattern(context, "rgba(180, 160, 255, 0.11)");
+            context.fillRect(-half, -half, mapSize, mapSize);
+            context.restore();
+            return;
+        }
 
         const { context, grid, camera, mapSize } = this;
         const { spacing, lineWidth } = grid;
@@ -286,8 +326,11 @@ export class Renderer {
         // Apply camera transformations
         context.translate(-camera.x, -camera.y);
 
-        // Draw dark overlay outside the map boundaries
-        context.globalAlpha = 0.5;
+        const isUniverse = true; // single theme
+
+        // Draw dark overlay outside the map boundaries (stronger on the default theme
+        // so "the map ends here" reads without needing a loud border line)
+        context.globalAlpha = isUniverse ? 0.75 : 0.5;
         context.fillStyle = outerColor;
 
         // Draw four rectangles around the square map
@@ -304,8 +347,15 @@ export class Renderer {
 
         // Draw border line around the map
         context.globalAlpha = 1.0;
-        context.strokeStyle = redColor;
-        context.lineWidth = outlineWidth;
+        if (isUniverse) {
+            context.strokeStyle = "rgba(255, 80, 110, 0.55)";
+            context.lineWidth = 3;
+            context.shadowColor = "rgba(255, 60, 100, 0.6)";
+            context.shadowBlur = 14;
+        } else {
+            context.strokeStyle = redColor;
+            context.lineWidth = outlineWidth;
+        }
         context.strokeRect(-halfSize, -halfSize, this.mapSize, this.mapSize);
 
         // Restore the previous transformation matrix
@@ -397,6 +447,8 @@ export class Renderer {
     renderRelocationSlots () {
         const gameManager = this.core?.gameManager;
         if (!gameManager) return;
+        // Empty-base markers are only useful (and only drawn) while relocating
+        if (!this.core?.buildingManager?.relocateBaseMode) return;
 
         const occupied = [];
         if (gameManager.player) occupied.push(gameManager.player.position);
@@ -417,8 +469,8 @@ export class Renderer {
         context.save();
         context.lineWidth = 2;
         context.setLineDash([14, 12]);
-        context.strokeStyle = "rgba(160, 220, 255, 0.45)";
-        context.fillStyle = "rgba(120, 200, 255, 0.08)";
+        context.strokeStyle = "rgba(96, 234, 255, 0.55)";
+        context.fillStyle = "rgba(96, 234, 255, 0.07)";
 
         for (let i = 0; i < candidateCount; i++) {
             const cell = Renderer.getSpawnGridCell(i);
@@ -451,7 +503,7 @@ export class Renderer {
             context.setLineDash([]);
             context.beginPath();
             context.arc(slotX, slotY, 18, 0, Math.PI * 2);
-            context.strokeStyle = "rgba(160, 220, 255, 0.7)";
+            context.strokeStyle = "rgba(96, 234, 255, 0.85)";
             context.stroke();
 
             const isMenuOpen = Boolean(this.core?.uiManager?.menuOpen);
@@ -460,14 +512,15 @@ export class Renderer {
                 context.textAlign = "center";
                 context.textBaseline = "bottom";
                 context.lineWidth = 3;
-                context.strokeStyle = "rgba(20, 32, 52, 0.95)";
-                context.fillStyle = "rgba(190, 235, 255, 0.95)";
-                context.strokeText("Empty base - relocate", slotX, slotY - 150);
-                context.fillText("Empty base - relocate", slotX, slotY - 150);
+                context.strokeStyle = "rgba(13, 6, 32, 0.95)";
+                context.fillStyle = "#60EAFF";
+                const slotLabel = this.core?.uiManager?.t?.("ui.relocateSlot") || "Click to relocate here";
+                context.strokeText(slotLabel, slotX, slotY - 150);
+                context.fillText(slotLabel, slotX, slotY - 150);
             }
 
             context.setLineDash([14, 12]);
-            context.strokeStyle = "rgba(160, 220, 255, 0.45)";
+            context.strokeStyle = "rgba(96, 234, 255, 0.55)";
         }
 
         context.restore();
@@ -702,6 +755,8 @@ export class Renderer {
 
 
     render (deltaTime) {
+        // Background layer (ThemeManager) reads this for its parallax
+        ThemeManager.cameraParallax = { x: this.camera.x, y: this.camera.y };
         this.clearCanvas();
         this.context.save();
 

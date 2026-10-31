@@ -171,12 +171,9 @@ export default class MiniMap {
                     70
                 );
 
-                // Spawn-protection ring: nostalgia = red, universe = green
+                // Spawn-protection ring
                 if (hasSpawnProtection && spawnProtectionRadius > 0) {
-                    const isNostalgia = ThemeManager.currentTheme === "nostalgia";
-                    const protectionColor = isNostalgia
-                        ? (ThemeManager.currentThemeProperties.redColor || "rgba(255, 0, 0, 0.25)")
-                        : "rgba(57,255,20,0.9)";
+                    const protectionColor = "rgba(57,255,20,0.9)";
 
                     drawDashedRing(
                         spawnProtectionRadius * this.baseScale,

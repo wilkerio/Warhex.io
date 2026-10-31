@@ -45,6 +45,66 @@ export default class Building extends Renderable {
         this.color = color;
     }
 
+    // "Metal" parts used to be flat greys; tint them with the owner's colour so a
+    // base reads as one team at a glance instead of grey blocks with a blue rim.
+    get metalLight () { return this._tintedMetal("#a8a8a8", 0.34); }
+    get metalMid () { return this._tintedMetal("#8a8a8a", 0.4); }
+    get metalEdge () { return this._tintedMetal("#555a66", 0.42); }
+
+    _tintedMetal (baseHex, amount) {
+        if (this._metalCacheColor !== this.color) {
+            this._metalCacheColor = this.color;
+            this._metalCache = {};
+        }
+        const key = `${baseHex}|${amount}`;
+        if (this._metalCache[key]) return this._metalCache[key];
+        const base = Building._parseColor(baseHex);
+        const tint = Building._parseColor(this.color);
+        let result = baseHex;
+        if (base && tint) {
+            const mix = (a, b) => Math.round(a + (b - a) * amount);
+            result = `rgb(${mix(base.r, tint.r)}, ${mix(base.g, tint.g)}, ${mix(base.b, tint.b)})`;
+        }
+        this._metalCache[key] = result;
+        return result;
+    }
+
+    // Shared look for buildings: dark glassy body + bright neon rim in the owner's
+    // colour; accents only from the palette pair (violet #8F6BFF / cyan #60EAFF).
+    _tone (towardHex, amount) {
+        if (this._toneColor !== this.color) {
+            this._toneColor = this.color;
+            this._toneCache = {};
+        }
+        const key = `${towardHex}|${amount}`;
+        if (this._toneCache[key]) return this._toneCache[key];
+        const base = Building._parseColor(this.color);
+        const to = Building._parseColor(towardHex);
+        let out = this.color;
+        if (base && to) {
+            const mix = (x, y) => Math.round(x + (y - x) * amount);
+            out = `rgb(${mix(base.r, to.r)}, ${mix(base.g, to.g)}, ${mix(base.b, to.b)})`;
+        }
+        this._toneCache[key] = out;
+        return out;
+    }
+
+    _body (amount = 0.4) { return this._tone("#0D0620", Math.min(0.88, amount + 0.22)); }
+    _rim () { return this._tone("#ffffff", 0.42); }
+
+    static _parseColor (value) {
+        if (typeof value !== "string") return null;
+        const hex = value.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (hex) {
+            const h = hex[1].length === 3 ? hex[1].split("").map((c) => c + c).join("") : hex[1];
+            const n = parseInt(h, 16);
+            return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+        }
+        const rgb = value.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+        if (rgb) return { r: +rgb[1], g: +rgb[2], b: +rgb[3] };
+        return null;
+    }
+
     setPosition (position) {
         this.position = position;
     }

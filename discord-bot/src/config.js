@@ -17,6 +17,7 @@ const config = {
   supabaseServiceRoleKey: required("SUPABASE_SERVICE_ROLE_KEY"),
   gameStatusUrl: process.env.GAME_STATUS_URL || "",
   brandName: process.env.BOT_BRAND_NAME || "Warhex.io",
+  brandLogoUrl: process.env.BOT_BRAND_LOGO_URL || "",
   dashboardPort: Number(process.env.BOT_DASHBOARD_PORT || 8787),
   dashboardHost: process.env.BOT_DASHBOARD_HOST || "127.0.0.1",
   enableGuildMembersIntent: String(process.env.BOT_ENABLE_GUILD_MEMBERS_INTENT || "").toLowerCase() === "true",

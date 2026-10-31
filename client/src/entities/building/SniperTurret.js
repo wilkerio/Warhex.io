@@ -91,18 +91,36 @@ export default class SniperTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = this.color;
+        context.fillStyle = this._body(0.38);
         context.fill();
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
+        context.strokeStyle = this._rim();
+        context.lineWidth = 3;
         context.stroke();
+
+        // Owner ring + cyan aim ticks: the long-range turret
+        context.beginPath();
+        context.arc(0, 0, this.size * 0.72, 0, Math.PI * 2);
+        context.strokeStyle = this.color;
+        context.globalAlpha = 0.7;
+        context.lineWidth = 2;
+        context.stroke();
+        context.globalAlpha = 1;
+        context.strokeStyle = this._tone("#60EAFF", 0.7);
+        context.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+            const a = (Math.PI / 2) * i + Math.PI / 4;
+            context.beginPath();
+            context.moveTo(Math.cos(a) * this.size * 0.82, Math.sin(a) * this.size * 0.82);
+            context.lineTo(Math.cos(a) * this.size * 0.95, Math.sin(a) * this.size * 0.95);
+            context.stroke();
+        }
     }
 
     _drawCannon (context, recoilOffset, cannonWidth, cannonLength) {
-        context.fillStyle = "#a8a8a8";
+        context.fillStyle = this._tone("#ffffff", 0.25);
         context.fillRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.25, cannonWidth, cannonLength);
-        context.strokeStyle = "#666666";
-        context.lineWidth = 4;
+        context.strokeStyle = this._body(0.5);
+        context.lineWidth = 3;
         context.strokeRect(-cannonWidth / 2, recoilOffset - cannonLength - this.size * 0.25, cannonWidth, cannonLength);
     }
 
@@ -118,9 +136,9 @@ export default class SniperTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.5, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -141,9 +159,9 @@ export default class SniperTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.5, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -159,9 +177,9 @@ export default class SniperTurret extends Building {
         context.beginPath();
         context.arc(0, 0, this.size * 0.5, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8"; // Color of the smaller circle
+        context.fillStyle = this.metalLight; // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -196,9 +214,9 @@ export default class SniperTurret extends Building {
         context.closePath();
 
         // Fill and stroke the trapezoid
-        context.fillStyle = "#a8a8a8";  // Color of the trapezoid
+        context.fillStyle = this.metalLight;  // Color of the trapezoid
         context.fill();
-        context.strokeStyle = "#666666";  // Border color
+        context.strokeStyle = this.metalEdge;  // Border color
         context.lineWidth = 4;  // Border width
         context.stroke();
 
@@ -207,9 +225,9 @@ export default class SniperTurret extends Building {
         context.beginPath();
         context.arc(0, 0, circleRadius, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8";  // Color of the circle
+        context.fillStyle = this.metalLight;  // Color of the circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
@@ -228,10 +246,10 @@ export default class SniperTurret extends Building {
         const rectWidth = this.cannonWidth * 1.2;
         const rectHeight = this.cannonLength * 0.5;
 
-        context.fillStyle = "#a8a8a8";
+        context.fillStyle = this.metalLight;
         context.fillRect(rectX, rectY, rectWidth, rectHeight);
 
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.strokeRect(rectX, rectY, rectWidth, rectHeight);
 
@@ -240,9 +258,9 @@ export default class SniperTurret extends Building {
         context.beginPath();
         context.arc(0, 0, circleRadius, 0, Math.PI * 2);
         context.closePath();
-        context.fillStyle = "#a8a8a8";  // Color of the smaller circle
+        context.fillStyle = this.metalLight;  // Color of the smaller circle
         context.fill();
-        context.strokeStyle = "#666666";
+        context.strokeStyle = this.metalEdge;
         context.lineWidth = 4;
         context.stroke();
     }
