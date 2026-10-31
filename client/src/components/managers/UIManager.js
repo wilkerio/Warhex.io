@@ -6515,6 +6515,14 @@ export default class UIManager {
             this.showLoadBaseLayoutDialog();
         });
         loadBaseBtn.id = "top-load-base-btn";
+        // Boss point price tag on the buttons that spend one
+        for (const costBtn of [externatkBtn, loadBaseBtn]) {
+            const badge = document.createElement("span");
+            badge.textContent = "☠1";
+            badge.style.cssText = "margin-left:6px;padding:1px 6px;border-radius:999px;font-size:0.78em;font-weight:800;color:#bff6ff;background:rgba(96,234,255,0.14);border:1px solid rgba(96,234,255,0.45);";
+            costBtn.appendChild(badge);
+            costBtn.title = "Costs 1 boss point. Defeat a boss to earn more.";
+        }
         const topDiscordBtn = createActionButton(this.t("menu.discord"), () => {
             window.open("https://discord.gg/YAEG9qJGMh", "_blank", "noopener,noreferrer");
         });

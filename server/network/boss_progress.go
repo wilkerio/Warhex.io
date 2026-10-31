@@ -107,6 +107,7 @@ func onBossKill(killer *game.Player) {
 	if killer == nil {
 		return
 	}
+	saveBossWallet(killer)
 	if userID := killer.AuthUserID; userID != "" {
 		saveBossProgress(userID, int(killer.GetBossKills()), killer.GetBossSlayerUntil())
 	}

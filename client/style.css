@@ -8760,3 +8760,16 @@ body > div[style*="z-index: 25050"] {
 /* @ suggestions: scroll inside the list without scrolling the page, clear selected row */
 #chat-suggestions-container { overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(143, 107, 255, 0.6) transparent; }
 .chat-suggestion-item.selected { background: rgba(143, 107, 255, 0.35); box-shadow: inset 3px 0 0 #60EAFF; color: #fff; }
+
+
+/* Menu dialog art: pulsing "no signal" core instead of a stock gif */
+.menu-dialog-art { display: flex; justify-content: center; margin: 14px 0 6px; }
+.menu-dialog-art svg { overflow: visible; filter: drop-shadow(0 0 14px rgba(143, 107, 255, 0.55)); }
+.mda-core { fill: #1a0f3a; stroke: #8f6bff; stroke-width: 3; }
+.mda-bolt { fill: #60eaff; animation: mda-flicker 2.6s steps(1, end) infinite; }
+.mda-ring { fill: none; stroke: #8f6bff; stroke-width: 2; opacity: 0; transform-origin: 80px 80px; animation: mda-pulse 2.8s ease-out infinite; }
+.mda-ring-2 { animation-delay: 0.9s; }
+.mda-ring-3 { animation-delay: 1.8s; }
+@keyframes mda-pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.3); opacity: 0; } }
+@keyframes mda-flicker { 0%, 62%, 68%, 100% { opacity: 1; } 64%, 66% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .mda-ring, .mda-bolt { animation: none; } .mda-ring-1 { opacity: 0.35; } }

@@ -452,13 +452,18 @@ export default class Player extends Renderable {
             // Inner white helper ring removed for cleaner core visuals.
 
             // Draw the player's name smaller and outside the core to reduce visual competition.
+            const bossLevels = { GLACIUS: "3", SOLARIS: "2", PYROS: "1" };
+            const bossPrizes = { GLACIUS: "+4 PTS", SOLARIS: "+3 PTS · REPAIRS", PYROS: "+2 PTS · POWER" };
+            const bossKey = Object.keys(bossLevels).find((k) => (this.name || "").endsWith(k));
+            const shownName = this.name;
+            const bossLevel = bossKey ? bossLevels[bossKey] : null;
             let maxWidth = this.buildingRadius.min * 1.15;
             let fontSize = Math.min(healthRadius * 0.40, 31);
             fontSize = Math.max(fontSize, 18);
 
             context.font = `900 ${fontSize}px 'Ubuntu', sans-serif`;
 
-            const textWidth = context.measureText(this.name).width;
+            const textWidth = context.measureText(shownName).width;
             if (textWidth > maxWidth) {
                 fontSize *= maxWidth / textWidth;
                 context.font = `900 ${fontSize}px 'Ubuntu', sans-serif`;
@@ -472,19 +477,55 @@ export default class Player extends Renderable {
             // Outer strong stroke for readability on any background.
             context.strokeStyle = "rgba(20, 24, 34, 0.95)";
             context.lineWidth = Math.max(fontSize * 0.24, 3);
-            context.strokeText(this.name, screenX, nameY);
+            context.strokeText(shownName, screenX, nameY);
 
             // Inner soft stroke to keep the font edge crisp.
             context.strokeStyle = "rgba(90, 100, 120, 0.9)";
             context.lineWidth = Math.max(fontSize * 0.10, 1.6);
-            context.strokeText(this.name, screenX, nameY);
+            context.strokeText(shownName, screenX, nameY);
 
             // Subtle glow matching current player color.
             context.shadowColor = this.color || "rgba(255,255,255,0.6)";
             context.shadowBlur = Math.max(fontSize * 0.45, 6);
             context.fillStyle = "#ffffff";
-            context.fillText(this.name, screenX, nameY);
+            context.fillText(shownName, screenX, nameY);
             context.restore();
+
+            // Boss level pill below the name, tinted with the boss colour
+            if (bossLevel) {
+                const lvSize = Math.max(fontSize * 0.55, 12);
+                const lvLabel = `LV ${bossLevel}`;
+                context.save();
+                context.font = `900 ${lvSize}px 'Ubuntu', sans-serif`;
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                const lvW = context.measureText(lvLabel).width + lvSize * 1.4;
+                const lvH = lvSize * 1.6;
+                const lvY = nameY + fontSize * 0.95;
+                context.fillStyle = "rgba(13, 6, 32, 0.85)";
+                context.strokeStyle = this.color || "#ffffff";
+                context.lineWidth = 2;
+                context.shadowColor = this.color || "#ffffff";
+                context.shadowBlur = 10;
+                context.beginPath();
+                context.roundRect(screenX - lvW / 2, lvY - lvH / 2, lvW, lvH, lvH / 2);
+                context.fill();
+                context.stroke();
+                context.shadowBlur = 0;
+                context.fillStyle = "#ffffff";
+                context.fillText(lvLabel, screenX, lvY + 0.5);
+
+                // Prize line: what this boss pays out when slain
+                const prizeSize = Math.max(fontSize * 0.42, 10);
+                context.font = `800 ${prizeSize}px 'Ubuntu', sans-serif`;
+                context.lineWidth = 3;
+                context.strokeStyle = "rgba(13, 6, 32, 0.9)";
+                context.fillStyle = "#ffffff";
+                const prizeY = lvY + lvH * 0.5 + prizeSize * 0.95;
+                context.strokeText(bossPrizes[bossKey], screenX, prizeY);
+                context.fillText(bossPrizes[bossKey], screenX, prizeY);
+                context.restore();
+            }
 
             // Boss Slayer tag under the name: skull + kill count, glowing while the buff is active
             const bossTag = Player.bossTags.get(this.id);
@@ -496,7 +537,7 @@ export default class Player extends Renderable {
                 context.font = `700 ${tagSize}px 'Ubuntu', sans-serif`;
                 context.textAlign = "center";
                 context.textBaseline = "middle";
-                const tagY = nameY + fontSize * 0.85;
+                const tagY = nameY + fontSize * (bossLevel ? 3.0 : 0.85);
                 const tagW = context.measureText(label).width + tagSize * 1.2;
                 const tagH = tagSize * 1.5;
                 context.fillStyle = "rgba(13, 6, 32, 0.82)";

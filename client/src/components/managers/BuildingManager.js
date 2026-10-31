@@ -1305,6 +1305,17 @@ export class BuildingManager {
         return until > Date.now();
     }
 
+    // Waits until `cost` power is available. Resolves false when the build is cancelled or power never arrives.
+    async waitForAutoBuildPower (cost, timeoutMs = 60000) {
+        const startedAt = Date.now();
+        while (this.autogensRunning) {
+            if (this.core.gameManager.resources.power.current >= cost) return true;
+            if (Date.now() - startedAt > timeoutMs) return false;
+            await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        return false;
+    }
+
     stopAutoPlaceGenerators () {
         if (this.autogensTimer) {
             clearInterval(this.autogensTimer);
@@ -2839,7 +2850,7 @@ export class BuildingManager {
         // Load Base costs 1 boss point (players start with 2; the world boss pays out more)
         const bossPoints = Number(this.core.gameManager.resources.bossPoints) || 0;
         if (bossPoints < 1) {
-            this.core.uiManager.addChatMessage("System", "Load Base needs 1 boss point. Defeat the TITAN boss to earn more.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", "Load Base needs 1 boss point. Defeat a boss to earn more.", "#ffcc66");
             return;
         }
 
@@ -3067,7 +3078,7 @@ export class BuildingManager {
         return `${total} placed (House ${houseCount}, Wall ${wallCount}, Armory ${armoryCount}, Barracks ${barracksCount})`;
     }
 
-    placeExternalAtkArmory () {
+    async placeExternalAtkArmory () {
         const player = this.core.gameManager.player;
         if (!player) return 0;
 
@@ -3102,9 +3113,26 @@ export class BuildingManager {
             this.core.uiManager.addChatMessage("System", message, color);
         };
 
+        // Full ATK costs 1 boss point (charged only now that it will really run)
+        const atkBossPoints = Number(this.core.gameManager.resources.bossPoints) || 0;
+        if (atkBossPoints < 1) {
+            this.core.uiManager.addChatMessage("System", "Full ATK needs 1 boss point. Defeat a boss to earn more.", "#ffcc66");
+            return 0;
+        }
+        this.core.networkManager.sendSpendBossPoint();
+        this.core.gameManager.resources.bossPoints = Math.max(0, atkBossPoints - 1);
+        this.core.uiManager.updateResources();
+
         this.autogensRunning = true;
         this.autoBuildMode = "externatk";
         this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.extStarted"), "#60c1ff");
+        const totalCost = queue.reduce((sum, entry) => sum + (entry.cost || 0), 0);
+        this.core.uiManager.addChatMessage(
+            "System",
+            `Full ATK: ${queue.length} pieces, ${totalCost} power. Waits for power if short. Right-click cancels.`,
+            "#60c1ff"
+        );
+        let starved = false;
 
         while (queueIndex < queue.length && this.autogensRunning) {
             const livePlayer = this.core.gameManager.player;
@@ -3116,8 +3144,13 @@ export class BuildingManager {
             const item = queue[queueIndex++];
 
             if (this.core.gameManager.resources.power.current < item.cost) {
-                skippedSlots++;
-                continue;
+                const gotPower = await this.waitForAutoBuildPower(item.cost);
+                if (!this.autogensRunning) return 0;
+                if (!gotPower) {
+                    starved = true;
+                    skippedSlots += queue.length - queueIndex + 1;
+                    break;
+                }
             }
 
             const liveUnits = collectAllUnits();
@@ -3177,7 +3210,10 @@ export class BuildingManager {
             this.core.gameManager.subtractResources(item.cost);
             pendingBuildings.push(predicted);
             placedByType.set(item.type, (placedByType.get(item.type) || 0) + 1);
+            await new Promise((resolve) => setTimeout(resolve, 60));
         }
+
+        if (!this.autogensRunning) return 0;
 
         if (placedByType.size === 0) {
             finish(this.core.uiManager.t("bm.extNoSpace"), "#ffcc66");
@@ -3185,14 +3221,14 @@ export class BuildingManager {
         }
 
         const skippedSuffix = skippedSlots > 0
-            ? ` (${skippedSlots} skipped)`
+            ? ` (${skippedSlots} skipped${starved ? ", ran out of power" : ""})`
             : "";
         finish(this.core.uiManager.t("bm.extSummary", { summary: this.getExternalAtkSummaryText(placedByType), skipped: skippedSuffix }));
 
         return 0;
     }
 
-    autoPlaceGenerators () {
+    async autoPlaceGenerators () {
         const player = this.core.gameManager.player;
         if (!player) return 0;
 
@@ -3225,8 +3261,7 @@ export class BuildingManager {
             return 0;
         }
 
-        const maxAffordable = Math.floor(initialPower / cost);
-        const maxToPlace = Math.min(remainingLimit, maxAffordable);
+        const maxToPlace = remainingLimit;
         if (maxToPlace <= 0) {
             this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.noPowerGen"), "#ffcc66");
             return 0;
@@ -3264,7 +3299,9 @@ export class BuildingManager {
 
         while (candidateIndex < candidates.length && placed < maxToPlace) {
             if (this.core.gameManager.resources.power.current < cost) {
-                break;
+                const gotPower = await this.waitForAutoBuildPower(cost);
+                if (!this.autogensRunning) return 0;
+                if (!gotPower) break;
             }
 
             const position = candidates[candidateIndex++];
@@ -3283,7 +3320,10 @@ export class BuildingManager {
             this.core.gameManager.subtractResources(cost);
             pendingGenerators.push(predicted);
             placed++;
+            await new Promise((resolve) => setTimeout(resolve, 60));
         }
+
+        if (!this.autogensRunning) return 0;
 
         if (placed === 0) {
             if (this.core.gameManager.resources.power.current < cost) {

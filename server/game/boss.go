@@ -61,12 +61,13 @@ type bossKind struct {
 	regenEvery   time.Duration // between shield generator rebuilds in phase 2
 	reward       uint8         // boss points paid out when it is slain
 	startDelay   time.Duration
+	color        []byte // RGB of the whole fortress
 }
 
 var bossKinds = []bossKind{
-	{"BOSS COLD", 30000, 50, 4, 4, 12, true, 8, []BuildingVariant{HEAVY_TURRET, RANGED_TURRET, TWIN_TURRET}, true, 4000, 20, 3 * time.Second, 40 * time.Second, 4, 3 * time.Second},
-	{"BOSS WARM", 24000, 35, 3, 3, 10, true, 5, []BuildingVariant{GATLING_TURRET, HEAVY_TURRET, RANGED_TURRET}, true, 3000, 15, 3 * time.Second, 40 * time.Second, 3, 5 * time.Second},
-	{"BOSS HOT", 18000, 25, 2, 3, 8, false, 4, []BuildingVariant{RAPID_TURRET, GATLING_TURRET, RAGE_TURRET}, true, 3000, 30, 2 * time.Second, 25 * time.Second, 2, 7 * time.Second},
+	{"❄ GLACIUS", 30000, 50, 4, 4, 12, true, 8, []BuildingVariant{HEAVY_TURRET, RANGED_TURRET, TWIN_TURRET}, true, 4000, 20, 3 * time.Second, 40 * time.Second, 4, 3 * time.Second, []byte{70, 190, 255}},
+	{"☀ SOLARIS", 24000, 35, 3, 3, 10, true, 5, []BuildingVariant{GATLING_TURRET, HEAVY_TURRET, RANGED_TURRET}, true, 3000, 15, 3 * time.Second, 40 * time.Second, 3, 5 * time.Second, []byte{255, 170, 50}},
+	{"🔥 PYROS", 18000, 25, 2, 3, 8, false, 4, []BuildingVariant{RAPID_TURRET, GATLING_TURRET, RAGE_TURRET}, true, 3000, 30, 2 * time.Second, 25 * time.Second, 2, 7 * time.Second, []byte{255, 70, 60}},
 }
 
 func bossEnabled() bool {
@@ -235,7 +236,7 @@ func placeBossBuilding(base *Base, slot bossLayoutSlot) (*Building, bool) {
 }
 
 func spawnBoss(kind bossKind) (*Player, []bossLayoutSlot, []bossLayoutSlot, bool) {
-	player, ok := AddPlayer(nil, PERMISSION_NONE, []byte(kind.name), []byte{143, 107, 255}, 0, "")
+	player, ok := AddPlayer(nil, PERMISSION_NONE, []byte(kind.name), kind.color, 0, "")
 	if !ok || player == nil {
 		return nil, nil, nil, false
 	}
@@ -501,9 +502,22 @@ func awardBossKill(killer *Player, victim *Player) {
 	if reward < 1 {
 		reward = 1
 	}
+	// Every boss pays boss points (its reward) plus a perk of its own, keyed by reward:
+	//	4 (cold): the all-rounder, 5 repair points and 4000 power
+	//	3 (warm): a stock of repairs, 15 repair points and 1500 power
+	//	2 (hot):  a power burst, 5 repair points and 8000 power
+	repairPoints := RepairCostPoints
+	powerBonus := uint16(BossKillPowerBonus) * uint16(reward)
+	switch reward {
+	case 3:
+		repairPoints = RepairPointsMax
+		powerBonus = 1500
+	case 2:
+		powerBonus = 8000
+	}
 	killer.AwardBossPoints(reward)
-	killer.AwardRepairPoints(RepairCostPoints)
-	killer.Resources.Power.Increment(uint16(BossKillPowerBonus) * uint16(reward))
+	killer.AwardRepairPoints(repairPoints)
+	killer.Resources.Power.Increment(powerBonus)
 	killer.SetBossSlayer()
 	killer.AddBossKill()
 	if !killer.IsBot {

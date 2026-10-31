@@ -347,6 +347,8 @@ func handleJoinMessage(conn *websocket.Conn, payload []byte) {
 	sendActiveX1RoundScores(player)
 	broadcastPlayerJoined(player)
 	sendAllBossTags(player)
+	claimBossWallet(player, bossWalletKey(userData))
+	sendResourceUpdate(player)
 	if progressUserID != "" {
 		applyBossProgressAsync(player, progressUserID)
 	}
@@ -1252,6 +1254,7 @@ func handleSpendBossPoint(conn *websocket.Conn, payload []byte) {
 		return
 	}
 	if player.SpendBossPoint() {
+		saveBossWallet(player)
 		sendResourceUpdate(player)
 	}
 }

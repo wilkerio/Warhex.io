@@ -43,6 +43,7 @@ type Player struct {
 	RepairPoints uint16
 	// Boss points: earned by killing the world boss, 1 is spent per Load Base
 	BossPoints uint8
+	WalletKey  string // who owns the boss points: the account, or the IP for guests
 	IsBoss     bool
 	// Boss Slayer: temporary +20% power generation after killing the boss
 	BossSlayerUntil time.Time
@@ -568,6 +569,15 @@ func (p *Player) SpendBossPoint() bool {
 	}
 	p.BossPoints--
 	return true
+}
+
+func (p *Player) SetBossPoints(value uint8) {
+	p.Lock()
+	defer p.Unlock()
+	if value > BossPointsMax {
+		value = BossPointsMax
+	}
+	p.BossPoints = value
 }
 
 func (p *Player) GetBossPoints() uint8 {
