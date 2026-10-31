@@ -444,6 +444,7 @@ func main() {
 
 	listenAddress := fmt.Sprintf("%s:%s", bindAddress, PORT)
 	log.Printf("Warhex Server starting on %s\n", listenAddress)
+	go notifyServerOnline()
 
 	if err := http.ListenAndServe(listenAddress, corsMiddleware(mux)); err != nil {
 		log.Fatal(err)
