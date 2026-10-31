@@ -8773,3 +8773,14 @@ body > div[style*="z-index: 25050"] {
 @keyframes mda-pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.3); opacity: 0; } }
 @keyframes mda-flicker { 0%, 62%, 68%, 100% { opacity: 1; } 64%, 66% { opacity: 0.15; } }
 @media (prefers-reduced-motion: reduce) { .mda-ring, .mda-bolt { animation: none; } .mda-ring-1 { opacity: 0.35; } }
+
+
+/* World bosses panel */
+#boss-panel { position: fixed; left: 12px; top: 170px; z-index: 20; min-width: 190px; padding: 8px 10px; border-radius: 12px; background: rgba(13, 6, 32, 0.78); border: 1px solid rgba(143, 107, 255, 0.4); backdrop-filter: blur(6px); color: #e9e1ff; font: 700 12px 'Ubuntu', sans-serif; pointer-events: none; }
+#boss-panel .boss-panel-title { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; margin-bottom: 4px; }
+#boss-panel .boss-panel-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+#boss-panel .boss-panel-row span { flex: 1; font-weight: 900; }
+#boss-panel .boss-panel-row em { font-style: normal; opacity: 0.7; }
+#boss-panel .boss-panel-row b { font-size: 10px; color: #7dffb0; }
+#boss-panel .boss-panel-down { opacity: 0.55; }
+#boss-panel .boss-panel-down b { color: #ffcc66; }

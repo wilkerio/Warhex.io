@@ -6521,7 +6521,7 @@ export default class UIManager {
             badge.textContent = "☠1";
             badge.style.cssText = "margin-left:6px;padding:1px 6px;border-radius:999px;font-size:0.78em;font-weight:800;color:#bff6ff;background:rgba(96,234,255,0.14);border:1px solid rgba(96,234,255,0.45);";
             costBtn.appendChild(badge);
-            costBtn.title = "Costs 1 boss point. Defeat a boss to earn more.";
+            costBtn.title = this.t("hud.bossCostTip");
         }
         const topDiscordBtn = createActionButton(this.t("menu.discord"), () => {
             window.open("https://discord.gg/YAEG9qJGMh", "_blank", "noopener,noreferrer");
@@ -9194,7 +9194,41 @@ export default class UIManager {
         }
     }
 
+    // Small panel listing the three world bosses: on the map or respawning.
+    updateBossPanel () {
+        const now = Date.now();
+        if (now - (this._bossPanelAt || 0) < 1000) return;
+        this._bossPanelAt = now;
+        const bosses = [
+            { key: "GLACIUS", label: "\u2744 GLACIUS", lv: 3, color: "#46beff" },
+            { key: "SOLARIS", label: "\u2600 SOLARIS", lv: 2, color: "#ffaa32" },
+            { key: "PYROS", label: "\uD83D\uDD25 PYROS", lv: 1, color: "#ff463c" }
+        ];
+        const players = this.core.gameManager?.players || [];
+        const isAlive = (b) => players.some((p) => String(p?.name || "").endsWith(b.key));
+        let panel = document.getElementById("boss-panel");
+        if (!bosses.some(isAlive) && !panel) return;
+        if (!panel) {
+            panel = document.createElement("div");
+            panel.id = "boss-panel";
+            document.body.appendChild(panel);
+            try {
+                if (!localStorage.getItem("warhex_boss_tip")) {
+                    localStorage.setItem("warhex_boss_tip", "1");
+                    this.addChatMessage("System", this.t("boss.tip"), "#60eaff");
+                }
+            } catch (e) { /* storage blocked: skip the one-time tip */ }
+        }
+        const rows = bosses.map((b) => {
+            const alive = isAlive(b);
+            return `<div class="boss-panel-row${alive ? "" : " boss-panel-down"}"><span style="color:${b.color}">${b.label}</span>`
+                + `<em>LV ${b.lv}</em><b>${alive ? this.t("boss.alive") : this.t("boss.respawning")}</b></div>`;
+        }).join("");
+        panel.innerHTML = `<div class="boss-panel-title">${this.t("boss.panelTitle")}</div>${rows}`;
+    }
+
     updateResources () {
+        this.updateBossPanel();
         const { power } = this.core.gameManager.resources;
         const effectiveRate = Number(power.generationRate || 0);
         const gainLabel = `+${effectiveRate}/s`;
@@ -9230,7 +9264,7 @@ export default class UIManager {
         const bossPts = Number(this.core.gameManager.resources.bossPoints) || 0;
         powerText += `<div class="boss-readout${bossPts < 1 ? " boss-empty" : ""}">`
             + `<span class="boss-label">Boss points</span>`
-            + `<span class="boss-note">Load Base costs 1</span>`
+            + `<span class="boss-note">${this.t("hud.bossNote")}</span>`
             + `<span class="boss-value">${bossPts}</span>`
             + `</div>`;
 

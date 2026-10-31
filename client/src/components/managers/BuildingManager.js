@@ -2850,7 +2850,7 @@ export class BuildingManager {
         // Load Base costs 1 boss point (players start with 2; the world boss pays out more)
         const bossPoints = Number(this.core.gameManager.resources.bossPoints) || 0;
         if (bossPoints < 1) {
-            this.core.uiManager.addChatMessage("System", "Load Base needs 1 boss point. Defeat a boss to earn more.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.loadBaseNeedsPoint"), "#ffcc66");
             return;
         }
 
@@ -3116,7 +3116,7 @@ export class BuildingManager {
         // Full ATK costs 1 boss point (charged only now that it will really run)
         const atkBossPoints = Number(this.core.gameManager.resources.bossPoints) || 0;
         if (atkBossPoints < 1) {
-            this.core.uiManager.addChatMessage("System", "Full ATK needs 1 boss point. Defeat a boss to earn more.", "#ffcc66");
+            this.core.uiManager.addChatMessage("System", this.core.uiManager.t("bm.fullAtkNeedsPoint"), "#ffcc66");
             return 0;
         }
         this.core.networkManager.sendSpendBossPoint();
@@ -3129,7 +3129,7 @@ export class BuildingManager {
         const totalCost = queue.reduce((sum, entry) => sum + (entry.cost || 0), 0);
         this.core.uiManager.addChatMessage(
             "System",
-            `Full ATK: ${queue.length} pieces, ${totalCost} power. Waits for power if short. Right-click cancels.`,
+            this.core.uiManager.t("bm.fullAtkInfo", { pieces: queue.length, cost: totalCost }),
             "#60c1ff"
         );
         let starved = false;

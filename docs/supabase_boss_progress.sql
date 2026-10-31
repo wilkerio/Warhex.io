@@ -11,3 +11,12 @@ create table if not exists public.boss_progress (
 );
 
 alter table public.boss_progress enable row level security;
+
+-- Boss point balance per account (or per IP for guests), so logging out and in cannot refill it.
+create table if not exists public.boss_wallet (
+  wallet_key text primary key,
+  points integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.boss_wallet enable row level security;

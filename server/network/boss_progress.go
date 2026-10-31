@@ -54,6 +54,10 @@ func bossProgressDB() *sql.DB {
 			boss_kills integer NOT NULL DEFAULT 0,
 			slayer_until timestamptz,
 			updated_at timestamptz NOT NULL DEFAULT now())`)
+		_, _ = db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS public.boss_wallet (
+			wallet_key text PRIMARY KEY,
+			points integer NOT NULL DEFAULT 0,
+			updated_at timestamptz NOT NULL DEFAULT now())`)
 		bossDB = db
 		log.Println("boss progress: database connected")
 	})

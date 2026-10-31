@@ -526,5 +526,5 @@ func awardBossKill(killer *Player, victim *Player) {
 	if OnBossKill != nil {
 		go OnBossKill(killer) // saves the kill and broadcasts the tag (set by the network package)
 	}
-	TriggerChatMessageEvent(victim.ID, []byte(fmt.Sprintf("%s slayed %s and is now a BOSS SLAYER.", getPlayerName(killer), getPlayerName(victim))))
+	TriggerChatMessageEvent(victim.ID, []byte(fmt.Sprintf("%s slayed %s: +%d boss points, +%d repair points, +%d power. BOSS SLAYER!", getPlayerName(killer), getPlayerName(victim), reward, repairPoints, powerBonus)))
 }
