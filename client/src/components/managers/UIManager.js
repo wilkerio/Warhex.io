@@ -4004,7 +4004,7 @@ export default class UIManager {
             if (pendingProvider === "discord") {
                 const shouldOpenInvite = confirm(this.t("dialog.discordJoinPrompt"));
                 if (shouldOpenInvite) {
-                    window.open("https://discord.gg/YAEG9qJGMh", "_blank", "noopener,noreferrer");
+                    window.open("https://discord.gg/CsVHA7R7Vx", "_blank", "noopener,noreferrer");
                 }
             }
         } catch (error) {
@@ -6524,7 +6524,7 @@ export default class UIManager {
             costBtn.title = this.t("hud.bossCostTip");
         }
         const topDiscordBtn = createActionButton(this.t("menu.discord"), () => {
-            window.open("https://discord.gg/YAEG9qJGMh", "_blank", "noopener,noreferrer");
+            window.open("https://discord.gg/CsVHA7R7Vx", "_blank", "noopener,noreferrer");
         });
         topDiscordBtn.id = "top-discord-btn";
         const themeBtn = createActionButton(this.t("settings.title"), () => {
@@ -8539,7 +8539,7 @@ export default class UIManager {
             if (!button || button.dataset.boundDiscordLink) return;
             button.dataset.boundDiscordLink = "1";
             button.addEventListener("click", () => {
-                window.open("https://discord.gg/YAEG9qJGMh", "_blank", "noopener,noreferrer");
+                window.open("https://discord.gg/CsVHA7R7Vx", "_blank", "noopener,noreferrer");
             });
         };
 
@@ -9046,7 +9046,7 @@ export default class UIManager {
         } catch (e) {}
     }
 
-    showDiscordJoinPrompt (inviteUrl = "https://discord.gg/Q337spAqR7") {
+    showDiscordJoinPrompt (inviteUrl = "https://discord.gg/CsVHA7R7Vx") {
         this.hideDiscordJoinPrompt();
 
         const panel = document.createElement("div");

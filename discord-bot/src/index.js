@@ -1,3 +1,4 @@
+const { startRankRoleSync } = require("./rankRoles");
 const { Client, GatewayIntentBits, Events, Partials } = require("discord.js");
 const { config } = require("./config");
 const { commandMap, novidade } = require("./commands");
@@ -35,6 +36,7 @@ client.once(Events.ClientReady, (readyClient) => {
     console.log("[Discord Bot] AI welcome messages: OFF (using local templates).");
   }
   createDashboardServer(readyClient);
+  startRankRoleSync(readyClient, process.env.BOT_RANK_ROLES);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {

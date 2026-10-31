@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strconv"
 	"fmt"
 	"log"
 	"math"
@@ -397,7 +398,12 @@ func runBoss(kind bossKind) {
 		}
 	}()
 
-	nextSpawnAt := time.Now().Add(kind.startDelay)
+	startDelay := kind.startDelay
+	// BOSS_START_DELAY (seconds) pushes the first spawn back, handy to watch the announcement after joining.
+	if extra, err := strconv.Atoi(strings.TrimSpace(os.Getenv("BOSS_START_DELAY"))); err == nil && extra > 0 {
+		startDelay += time.Duration(extra) * time.Second
+	}
+	nextSpawnAt := time.Now().Add(startDelay)
 	var boss *Player
 	var generators, rest []bossLayoutSlot
 	var lastRemountAt, lastRegenAt, lastNoPowerSayAt time.Time

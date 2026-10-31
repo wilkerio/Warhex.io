@@ -102,7 +102,7 @@ export default class NetworkManager {
         this._logoutInProgress = false;
         this._lastPlaytimeTickAt = Date.now();
         this.spawnLeaveWatchers = new Map(); // playerID -> playerName
-        this.discordInviteUrl = "https://discord.gg/Q337spAqR7";
+        this.discordInviteUrl = "https://discord.gg/CsVHA7R7Vx";
         this.discordOnboardingSeenKey = "warhex_discord_onboarding_seen_v1";
         this.ownerEmail = "";
         this.ownerEmails = [];
