@@ -235,6 +235,11 @@ export default class Message {
         return new Message(MessageTypes.CLIENT_EGG, bytes);
     }
 
+    static createDailyEquipMessage (slug) {
+        const bytes = new TextEncoder().encode(JSON.stringify({ p: String(slug || "") }));
+        return new Message(MessageTypes.CLIENT_DAILY_EQUIP, bytes);
+    }
+
     static createClanMessage (obj) {
         const bytes = new TextEncoder().encode(JSON.stringify(obj));
         return new Message(MessageTypes.CLIENT_CLAN, bytes);

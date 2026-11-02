@@ -37,7 +37,12 @@ const SKIN_STYLES = {
     169: { emoji: "\u{1F48E}", ring: "#4fe09a", unit: "#7affc0", orbit: ["\u{1F48E}", "\u2728", "\u{1F48E}"], aura: "#3fd88a" },
     170: { emoji: "\u{1F607}", ring: "#ffd880", unit: "#fff0b8", orbit: ["\u{1FABD}", "\u2728", "\u{1FABD}"], aura: "#ffe39a" },
     // Welcome gift for the Discord login: a warm golden hearth with embers
-    171: { emoji: "\u{1F3E0}", ring: "#ffd27a", unit: "#ffc46b", orbit: ["\u2728", "\u{1F525}", "\u2728", "\u{1F9E1}"], aura: "#ffb450" }
+    171: { emoji: "\u{1F3E0}", ring: "#ffd27a", unit: "#ffc46b", orbit: ["\u2728", "\u{1F525}", "\u2728", "\u{1F9E1}"], aura: "#ffb450" },
+    // Level milestones (10, 20, 30, 40)
+    26: { emoji: "\u2B50", ring: "#d9a45a", unit: "#e0b070", orbit: ["\u2B50", "\u2728"], aura: "#d9a45a" },
+    36: { emoji: "\u{1F48E}", ring: "#7ee0ff", unit: "#a8ecff", orbit: ["\u{1F48E}", "\u2728", "\u{1F48E}"], aura: "#5fd0f5" },
+    46: { emoji: "\u2604\uFE0F", ring: "#ff9ad0", unit: "#ffb8e0", orbit: ["\u2604\uFE0F", "\u2728", "\u2604\uFE0F"], aura: "#ff7ac0" },
+    56: { emoji: "\u{1F451}", ring: "#ffd36e", unit: "#ffe08a", orbit: ["\u{1F451}", "\u2728", "\u{1F525}", "\u2728"], aura: "#ffc94a" }
 };
 
 // Style of a player: the secret nickname first, then the skin reward.

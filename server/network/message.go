@@ -95,6 +95,9 @@ const (
 	MessageTypeBossDamage                  byte = 79 // JSON: {boss, top: [{n, d}]} damage ranking of one world boss (server -> client)
 	MessageTypeSmoke                       byte = 80 // JSON {ok, n} smoke cloud for everyone, or {ok:false, wait} cooldown reply to the sender
 	MessageTypeClientEgg                   byte = 81 // JSON {id}: the client triggered an easter egg
+	MessageTypeDailyState                  byte = 82 // JSON: daily streak state of the account (server -> client)
+	MessageTypeClientDailyEquip            byte = 83 // JSON {p}: equip a daily pack ("" = default)
+	MessageTypePlayerPack                  byte = 84 // PlayerID: 1 byte, Pack index: 1 byte (0 = none)
 	MessageTypeServerVersion               byte = 98
 	MessageTypeRebootAlertMessage          byte = 99
 	MessageTypeError                       byte = 100 // Error message type (ErrorCode: 1 byte)

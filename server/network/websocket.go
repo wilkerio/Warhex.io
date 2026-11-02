@@ -237,6 +237,7 @@ func handleEvent(event game.Event) {
 
 		userData, userOk := GetUserDataByConn(player.Conn)
 		_, playerScore, kills, playtime, _ := game.RemovePlayer(player.Conn)
+		dailyOnPlayerLeft(player.ID)
 
 		if userOk {
 			progressUserID := userData.ProgressUserID()
@@ -278,6 +279,7 @@ func handleEvent(event game.Event) {
 
 		userData, userOk := GetUserDataByConn(player.Conn)
 		_, playerScore, kills, playtime, _ := game.RemovePlayer(player.Conn)
+		dailyOnPlayerLeft(player.ID)
 
 		if userOk {
 			progressUserID := userData.ProgressUserID()
@@ -411,6 +413,7 @@ func removePlayerByConnection(conn *websocket.Conn) {
 
 	if ok {
 		broadcastPlayerLeft(playerID)
+		dailyOnPlayerLeft(playerID)
 		removePlayerMessageState(playerID)
 		// Update user stats in a non-blocking way if an authenticated user ID exists.
 		if userOk {

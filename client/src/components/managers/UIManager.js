@@ -3465,7 +3465,7 @@ export default class UIManager {
 
         // Apoiador / Assinante pack: only the skins this account owns
         SkinCache.legendary
-            .filter((sk) => sk.id >= 172 || (sk.id >= 161 && Array.isArray(userData.skins?.unlocked) && userData.skins.unlocked.includes(sk.id)))
+            .filter((sk) => sk.id >= 172 || this.levelSkinUnlocked(sk) || (sk.id >= 161 && Array.isArray(userData.skins?.unlocked) && userData.skins.unlocked.includes(sk.id)))
             .forEach((sk) => addSkin({ id: sk.id, name: sk.name, folder: "legendary", entitled: true }));
 
         //! TODO: Remove when all veteran skins are implemented
@@ -4111,6 +4111,8 @@ export default class UIManager {
         const localProgress = networkManager?.loggedIn ? null : getProgress();
         let level = localProgress ? localProgress.level : (userData.progression?.level || 1);
         let userXP = localProgress ? localProgress.xp : (userData.progression?.xp || 0);
+
+        this.checkLevelSkinReveal(Math.min(level, MAX_LEVEL));
 
         // Cap the level and XP at MAX_LEVEL
         if (level > MAX_LEVEL) {
@@ -5180,7 +5182,7 @@ export default class UIManager {
             "Monaco": "Mônaco", "Olho": "Olho", "Reino Unido": "Reino Unido", "Russia": "Grécia", "ussia": "Rússia",
             "Suecia": "Suécia", "Suica": "Suíça", "Turquia": "Turquia", "Ucrania": "Ucrânia", "Unicornio": "Unicórnio",
             "skin_01_cyberpunk": "Cyberpunk", "skin_10_samurai": "Samurai", "skin_13_mecha": "Mecha",
-            "skin_20_shadow": "Sombra", "skin_40_mummy": "Múmia", "Hearth": "Boas-vindas", "Mexico": "México", "Colombia": "Colômbia", "Bolivia": "Bolívia", "Polonia": "Polônia", "Finlandia": "Finlândia", "Austria": "Áustria", "India": "Índia", "Indonesia": "Indonésia", "Nigeria": "Nigéria", "Australia": "Austrália", "Nova_Zelandia": "Nova Zelândia", "Romenia": "Romênia", "Bulgaria": "Bulgária", "Costa_Rica": "Costa Rica"
+            "skin_20_shadow": "Sombra", "skin_40_mummy": "Múmia", "Hearth": "Boas-vindas", "Nivel_01": "Nv. 1 · Recruta", "Nivel_02": "Nv. 2 · Cadete", "Nivel_03": "Nv. 3 · Soldado", "Nivel_04": "Nv. 4 · Cabo", "Nivel_05": "Nv. 5 · Sargento", "Nivel_06": "Nv. 6 · Tenente", "Nivel_07": "Nv. 7 · Capitão", "Nivel_08": "Nv. 8 · Major", "Nivel_09": "Nv. 9 · Coronel", "Nivel_10": "Nv. 10 · General", "Nivel_11": "Nv. 11 · Quartzo", "Nivel_12": "Nv. 12 · Ametista", "Nivel_13": "Nv. 13 · Topázio", "Nivel_14": "Nv. 14 · Jade", "Nivel_15": "Nv. 15 · Opala", "Nivel_16": "Nv. 16 · Safira", "Nivel_17": "Nv. 17 · Rubi", "Nivel_18": "Nv. 18 · Esmeralda", "Nivel_19": "Nv. 19 · Turmalina", "Nivel_20": "Nv. 20 · Diamante", "Nivel_21": "Nv. 21 · Brasa", "Nivel_22": "Nv. 22 · Maré", "Nivel_23": "Nv. 23 · Brisa", "Nivel_24": "Nv. 24 · Relâmpago", "Nivel_25": "Nv. 25 · Geada", "Nivel_26": "Nv. 26 · Duna", "Nivel_27": "Nv. 27 · Raiz", "Nivel_28": "Nv. 28 · Orquídea", "Nivel_29": "Nv. 29 · Cometa", "Nivel_30": "Nv. 30 · Supernova", "Nivel_31": "Nv. 31 · Fênix", "Nivel_32": "Nv. 32 · Dragão", "Nivel_33": "Nv. 33 · Titã", "Nivel_34": "Nv. 34 · Quimera", "Nivel_35": "Nv. 35 · Hidra", "Nivel_36": "Nv. 36 · Leviatã", "Nivel_37": "Nv. 37 · Valquíria", "Nivel_38": "Nv. 38 · Oráculo", "Nivel_39": "Nv. 39 · Imortal", "Nivel_40": "Nv. 40 · Mestre Hex", "Mexico": "México", "Colombia": "Colômbia", "Bolivia": "Bolívia", "Polonia": "Polônia", "Finlandia": "Finlândia", "Austria": "Áustria", "India": "Índia", "Indonesia": "Indonésia", "Nigeria": "Nigéria", "Australia": "Austrália", "Nova_Zelandia": "Nova Zelândia", "Romenia": "Romênia", "Bulgaria": "Bulgária", "Costa_Rica": "Costa Rica"
         };
         const key = String(name || "");
         if (map[key]) return map[key];
@@ -5195,7 +5197,7 @@ export default class UIManager {
             if (!Array.isArray(unlocked) || !Array.isArray(this.availableSkins)) return false;
             let added = false;
             let insertAt = Math.min(1, this.availableSkins.length);
-            SkinCache.legendary.filter((sk) => sk.id >= 172 || (sk.id >= 161 && unlocked.includes(sk.id))).forEach((sk) => {
+            SkinCache.legendary.filter((sk) => sk.id >= 172 || this.levelSkinUnlocked(sk) || (sk.id >= 161 && unlocked.includes(sk.id))).forEach((sk) => {
                 SkinCache.supabaseNameToId.set(sk.name, sk.id);
                 if (this.availableSkins.some((a) => a.name === sk.name)) return;
                 this.availableSkins.splice(insertAt++, 0, { name: sk.name, id: sk.id, numericId: sk.id, url: `./assets/skins/legendary/${sk.name}.webp`, pack: true });
@@ -5205,6 +5207,106 @@ export default class UIManager {
         } catch (error) {
             return false;
         }
+    }
+
+    // Level rewards: level L unlocks skin id 16 + L
+    getOwnLevel () {
+        try {
+            const nm = this.core?.networkManager;
+            if (nm?.loggedIn) return Number(nm.userData?.progression?.level) || 1;
+            return Number(getProgress().level) || 1;
+        } catch (error) {
+            return 1;
+        }
+    }
+
+    levelSkinUnlocked (skin) {
+        const id = Number(skin?.id);
+        return id >= 17 && id <= 56 && this.getOwnLevel() >= id - 16;
+    }
+
+    // Shows the "new skin" celebration when the level went up since the last time we looked
+    checkLevelSkinReveal (level) {
+        try {
+            const nm = this.core?.networkManager;
+            const key = `warhex_level_skin_seen_${nm?.loggedIn && nm.userId ? nm.userId : 'guest'}`;
+            const stored = localStorage.getItem(key);
+            localStorage.setItem(key, String(level));
+            if (stored === null) return; // first visit: just remember, no celebration for old levels
+            const before = Number(stored) || 0;
+            if (level > before) setTimeout(() => this.showLevelSkinReveal(before, level), 1600);
+        } catch (error) { /* storage blocked */ }
+    }
+
+    showLevelSkinReveal (fromLevel, toLevel) {
+        const fresh = SkinCache.legendary.filter((sk) => sk.id >= 17 && sk.id <= 56 && sk.id - 16 > fromLevel && sk.id - 16 <= toLevel);
+        if (!fresh.length) return;
+        document.getElementById('level-skin-reveal')?.remove();
+        const top = fresh[fresh.length - 1];
+        const lvl = top.id - 16;
+        const overlay = document.createElement('div');
+        overlay.id = 'level-skin-reveal';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-live', 'polite');
+        const milestone = lvl % 10 === 0;
+        if (milestone) overlay.classList.add('milestone');
+        for (let i = 0; i < 26; i++) {
+            const bit = document.createElement('span');
+            bit.className = 'lsr-confetti';
+            bit.style.left = `${Math.round(Math.random() * 100)}%`;
+            bit.style.animationDelay = `${(Math.random() * 1.2).toFixed(2)}s`;
+            bit.style.animationDuration = `${(2.4 + Math.random() * 1.8).toFixed(2)}s`;
+            bit.style.setProperty('--h', String(Math.floor(Math.random() * 360)));
+            overlay.appendChild(bit);
+        }
+        const card = document.createElement('div');
+        card.className = 'lsr-card';
+        const title = document.createElement('div');
+        title.className = 'lsr-title';
+        title.textContent = this.t('levelSkin.title');
+        const token = document.createElement('div');
+        token.className = 'lsr-token';
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = `./assets/skins/legendary/${top.name}.webp`;
+        token.appendChild(img);
+        const name = document.createElement('div');
+        name.className = 'lsr-name';
+        name.textContent = this.prettySkinName(top.name);
+        const sub = document.createElement('div');
+        sub.className = 'lsr-sub';
+        sub.textContent = fresh.length > 1
+            ? this.t('levelSkin.many', { n: fresh.length, level: toLevel })
+            : this.t('levelSkin.one', { level: lvl });
+        const actions = document.createElement('div');
+        actions.className = 'lsr-actions';
+        const view = document.createElement('button');
+        view.type = 'button';
+        view.textContent = this.t('levelSkin.view');
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'secondary';
+        close.textContent = this.t('levelSkin.close');
+        const dismiss = () => { overlay.classList.add('leaving'); setTimeout(() => overlay.remove(), 320); };
+        view.onclick = () => { dismiss(); this.populateSkinLibrary?.(); this.showSkinLibraryDialog(true); };
+        close.onclick = dismiss;
+        overlay.addEventListener('click', (ev) => { if (ev.target === overlay) dismiss(); });
+        actions.append(view, close);
+        card.append(title, token, name, sub, actions);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+        try { this.feedback.play('levelup'); } catch (error) { /* sound is optional */ }
+        setTimeout(() => { if (overlay.isConnected) dismiss(); }, 12000);
+    }
+
+    // Tab of a skin in "Your Skins": flags, special (packs / hidden) or everything else
+    skinCategory (skin) {
+        const id = Number(skin?.numericId ?? skin?.id);
+        if (Number.isFinite(id) && id >= 172 && id < 200) return 'flags';
+        if (SkinCache.localFlagNames.has(skin?.name) || skin?.name === 'Arabia saudita') return 'flags';
+        if (Number.isFinite(id) && id >= 17 && id <= 56) return 'levels';
+        if (skin?.pack || (Number.isFinite(id) && id >= 151 && id <= 171)) return 'special';
+        return 'other';
     }
 
     populateSkinLibrary() {
@@ -5238,7 +5340,8 @@ export default class UIManager {
             skinCard.classList.add('skin-item');
             const shownName = this.prettySkinName(skin.name);
             skinCard.title = shownName;
-            skinCard.dataset.name = `${shownName} ${skin.name}`.toLowerCase();
+            skinCard.dataset.cat = this.skinCategory(skin);
+            skinCard.dataset.name = `${shownName} ${skin.name}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
             const isEquipped = (skin.name === 'Default' && (!currentEquippedName || currentEquippedName === '')) ||
                                (skin.name === currentEquippedName);
@@ -5294,19 +5397,45 @@ export default class UIManager {
         const countEl = document.getElementById('skin-library-count');
         const searchEl = document.getElementById('skin-library-search');
         const cards = Array.from(container.querySelectorAll('.skin-item'));
+        const tabs = [['all', 'ui.skinTabAll'], ['flags', 'ui.skinTabFlags'], ['special', 'ui.skinTabSpecial'], ['levels', 'ui.skinTabLevels'], ['other', 'ui.skinTabOther']];
+        let tabsEl = document.getElementById('skin-library-tabs');
+        if (!tabsEl) {
+            tabsEl = document.createElement('div');
+            tabsEl.id = 'skin-library-tabs';
+            tabsEl.setAttribute('role', 'tablist');
+            container.parentNode.insertBefore(tabsEl, container);
+        }
+        if (!this.skinTab) this.skinTab = 'all';
         const applyFilter = () => {
-            const query = (searchEl?.value || '').trim().toLowerCase();
+            const query = (searchEl?.value || '').trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
             let visible = 0;
             cards.forEach(card => {
-                const match = !query || card.dataset.name.includes(query);
+                const match = (!query || card.dataset.name.includes(query)) && (this.skinTab === 'all' || card.dataset.cat === this.skinTab);
                 card.hidden = !match;
                 if (match) visible++;
             });
             emptyState.hidden = visible > 0;
             if (countEl) {
-                countEl.textContent = query ? `${visible} of ${cards.length}` : `${cards.length} skins`;
+                countEl.textContent = (query || this.skinTab !== 'all') ? `${visible} of ${cards.length}` : `${cards.length} skins`;
             }
         };
+        const renderTabs = () => {
+            tabsEl.innerHTML = '';
+            tabs.forEach(([key, label]) => {
+                const count = key === 'all' ? cards.length : cards.filter((c) => c.dataset.cat === key).length;
+                if (key !== 'all' && count === 0) return;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'skin-tab' + (this.skinTab === key ? ' active' : '');
+                btn.setAttribute('role', 'tab');
+                btn.setAttribute('aria-selected', this.skinTab === key ? 'true' : 'false');
+                btn.textContent = `${this.t(label)} (${count})`;
+                btn.onclick = () => { this.skinTab = key; renderTabs(); applyFilter(); };
+                tabsEl.appendChild(btn);
+            });
+        };
+        if (this.skinTab !== 'all' && !cards.some((c) => c.dataset.cat === this.skinTab)) this.skinTab = 'all';
+        renderTabs();
         if (searchEl) {
             searchEl.oninput = applyFilter;
         }

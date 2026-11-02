@@ -39,3 +39,10 @@ Atualizado em 2026-11-01. Nada desta sessão foi commitado: tudo está só no PC
 - O servidor de jogo NÃO confere se a conta tem direito a uma skin do pacote (só o seletor esconde): é cosmético.
 - Atividade do Discord só em Web/computador (Android/iOS desmarcados de propósito).
 - O bot só roda enquanto o PC estiver ligado.
+
+## 2026-11-02 — Sequência diária e pacotes de skins
+- Servidor conta o tempo (server/network/daily_streak.go): 30 min ativos por dia (dia vira meia-noite de Brasília), só conta logado e com input nos últimos 30 s. Tabela `public.daily_streak` criada sozinha pelo servidor (RLS ligado).
+- 20 pacotes por dias seguidos (ordem em `dailyPacks` no Go e `PACKS` em client/src/components/DailyRewards.js; devem ficar iguais). Texturas em client/assets/packs.
+- Mensagens novas: 82 estado (JSON), 83 equipar (JSON), 84 pacote do jogador (todos veem). Pacote aplicado em unidades (Unit.bodyColor) e prédios (Building._body) pela cor do dono.
+- Painel/chip: client/src/components/DailyPanel.js. Skins por nível (ids 17-56), abas e busca já feitas antes; ainda sem commit.
+- Falta: testar no navegador, deploy do servidor Go, commit/push, post em Atualizações (/novidade).

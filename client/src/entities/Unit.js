@@ -1,6 +1,7 @@
 import ThemeManager from "../components/managers/ThemeManager.js";
 import { secretUnitColor } from "../EasterEggs.js";
 import Renderable from "../components/Renderable.js";
+import DailyRewards from "../components/DailyRewards.js";
 import Building from "./Building.js";
 import { BuildingSizes, UnitTypes, getUnitDetails } from "../network/constants.js";
 
@@ -49,7 +50,7 @@ export default class Unit extends Renderable {
         return out;
     }
 
-    get bodyColor () { return this._tone("#0D0620", 0.4); }
+    get bodyColor () { return DailyRewards.patternFor(this.color) || this._tone("#0D0620", 0.4); }
     get rimColor () { return this._tone("#ffffff", 0.42); }
     get edgeColor () { return this._tone("#0D0620", 0.5); }
 

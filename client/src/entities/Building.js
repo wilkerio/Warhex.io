@@ -1,5 +1,6 @@
 import Renderable from "../components/Renderable.js";
 import ThemeManager from "../components/managers/ThemeManager.js";
+import DailyRewards from "../components/DailyRewards.js";
 import { BuildingTypes, getBuildingDetails } from "../network/constants.js";
 
 export const SelectionState = {
@@ -93,7 +94,12 @@ export default class Building extends Renderable {
     _accent (dim = 1) { return this._tone("#ffffff", dim >= 1 ? 0.32 : 0.2); }
     _accentLight () { return this._tone("#ffffff", 0.62); }
 
-    _body (amount = 0.4) { return this._tone("#0D0620", Math.min(0.88, amount + 0.22)); }
+    _body (amount = 0.4) {
+        // Daily-reward pack texture on the local player's own buildings
+        const pack = DailyRewards.patternFor(this.color);
+        if (pack) return pack;
+        return this._tone("#0D0620", Math.min(0.88, amount + 0.22));
+    }
     _rim () { return this._tone("#ffffff", 0.42); }
 
     static _parseColor (value) {

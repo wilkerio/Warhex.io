@@ -49,7 +49,48 @@ export default class SkinCache {
         { id: 196, name: "Bulgaria" },
         { id: 197, name: "Cuba" },
         { id: 198, name: "Costa_Rica" },
-        { id: 199, name: "Filipinas" }
+        { id: 199, name: "Filipinas" },
+        // Level rewards: level L unlocks skin id 16 + L (ids 17-56)
+        { id: 17, name: "Nivel_01" },
+        { id: 18, name: "Nivel_02" },
+        { id: 19, name: "Nivel_03" },
+        { id: 20, name: "Nivel_04" },
+        { id: 21, name: "Nivel_05" },
+        { id: 22, name: "Nivel_06" },
+        { id: 23, name: "Nivel_07" },
+        { id: 24, name: "Nivel_08" },
+        { id: 25, name: "Nivel_09" },
+        { id: 26, name: "Nivel_10" },
+        { id: 27, name: "Nivel_11" },
+        { id: 28, name: "Nivel_12" },
+        { id: 29, name: "Nivel_13" },
+        { id: 30, name: "Nivel_14" },
+        { id: 31, name: "Nivel_15" },
+        { id: 32, name: "Nivel_16" },
+        { id: 33, name: "Nivel_17" },
+        { id: 34, name: "Nivel_18" },
+        { id: 35, name: "Nivel_19" },
+        { id: 36, name: "Nivel_20" },
+        { id: 37, name: "Nivel_21" },
+        { id: 38, name: "Nivel_22" },
+        { id: 39, name: "Nivel_23" },
+        { id: 40, name: "Nivel_24" },
+        { id: 41, name: "Nivel_25" },
+        { id: 42, name: "Nivel_26" },
+        { id: 43, name: "Nivel_27" },
+        { id: 44, name: "Nivel_28" },
+        { id: 45, name: "Nivel_29" },
+        { id: 46, name: "Nivel_30" },
+        { id: 47, name: "Nivel_31" },
+        { id: 48, name: "Nivel_32" },
+        { id: 49, name: "Nivel_33" },
+        { id: 50, name: "Nivel_34" },
+        { id: 51, name: "Nivel_35" },
+        { id: 52, name: "Nivel_36" },
+        { id: 53, name: "Nivel_37" },
+        { id: 54, name: "Nivel_38" },
+        { id: 55, name: "Nivel_39" },
+        { id: 56, name: "Nivel_40" }
     ];
 
     // Flag skins redrawn in code (waving cloth + gloss). Same names as the Supabase files, so ids and
@@ -138,7 +179,7 @@ export default class SkinCache {
 
     // Function to get the category based on ID
     static _getCategoryById (id) {
-        if (id >= 151 && id <= 199) return 'legendary';
+        if ((id >= 17 && id <= 56) || (id >= 151 && id <= 199)) return 'legendary';
         for (const category in this.categoryRanges) {
             const { firstId, lastId } = this.categoryRanges[category];
             if (id >= firstId && id <= lastId) {

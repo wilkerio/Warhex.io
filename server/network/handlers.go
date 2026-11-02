@@ -116,6 +116,8 @@ func handleMessage(conn *websocket.Conn, message []byte) {
 		handleClientAchievements(conn, payload)
 	case MessageTypeClientEgg:
 		handleClientEgg(conn, payload)
+	case MessageTypeClientDailyEquip:
+		handleClientDailyEquip(conn, payload)
 	case MessageTypeClientSpendBossPoint:
 		handleSpendBossPoint(conn, payload)
 	case MessageTypeClientBuyRepair:
@@ -298,7 +300,7 @@ func handleJoinMessage(conn *websocket.Conn, payload []byte) {
 	}
 
 	// Pack skins and country flags (ids 161-199) keep their own colour; the picker only offers them to owners.
-	if !secretSkin && equippedSkin >= 161 && equippedSkin <= 199 {
+	if !secretSkin && ((equippedSkin >= 17 && equippedSkin <= 56) || (equippedSkin >= 161 && equippedSkin <= 199)) {
 		if packData, okPack := game.GetLegendarySkin(equippedSkin); okPack {
 			skinData, ok, secretSkin = packData, true, true
 		}
@@ -379,12 +381,14 @@ func handleJoinMessage(conn *websocket.Conn, payload []byte) {
 	sendActiveX1RoundScores(player)
 	broadcastPlayerJoined(player)
 	sendAllBossTags(player)
+	sendAllPacks(player)
 	clanOnPlayerJoined(player)
 	sendAllLevels(player)
 	claimBossWallet(player, bossWalletKey(userData))
 	sendResourceUpdate(player)
 	if progressUserID != "" {
 		applyBossProgressAsync(player, progressUserID)
+		applyDailyAsync(player, progressUserID)
 		loadAccountLevelAsync(player, progressUserID)
 	}
 

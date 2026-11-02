@@ -1,4 +1,5 @@
 import { QueueType } from "../Renderer.js";
+import DailyRewards from "../DailyRewards.js";
 import { BuildingLimits, BuildingTypes, forgetArmoryUpgrades } from "../../network/constants.js";
 
 class GameManager {
@@ -92,6 +93,7 @@ class GameManager {
         forgetArmoryUpgrades();
 
         // Clear players and reset local player reference
+        DailyRewards.clearPlayers();
         this.players = [];
         this.neutrals = [];
         this.bushes = [];

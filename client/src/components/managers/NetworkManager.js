@@ -14,6 +14,7 @@ import Bush from "../../entities/Bush.js";
 import Rock from "../../entities/Rock.js";
 import WildPortal from "../../entities/objective/WildPortal.js";
 import SkinCache from "../SkinCache.js";
+import DailyRewards from "../DailyRewards.js";
 import { clearLocalAuthState, consumeOAuthCallbackSession, ensureUserRow, fetchSkins, fetchUserRowById, invalidateGlobalLeaderboardCache, signUp, signIn, signOut, getCurrentUser, getUserUnlockedSkins, onAuthStateChange, supabase, restoreSessionFromStorage, updateUserProgressStats, updateUserProgressStatsKeepalive } from "../../network/supabaseClient.js";
 
 const JOIN_SECURITY_FLAG_UNAUTHORIZED_EXTENSION = 0x80;
@@ -555,6 +556,11 @@ export default class NetworkManager {
 
         const now = Date.now();
         const isInMatch = Boolean(this.core?.gameManager?.player);
+        DailyRewards.loggedIn = Boolean(this.loggedIn && this.userId);
+        if (isInMatch) {
+            DailyRewards.resolveColor = (id) => this.core.gameManager.players.find((p) => p.id == id)?.color;
+            DailyRewards.sendEquip = (slug) => this.sendMessage(Message.createDailyEquipMessage(slug));
+        }
 
         if (isInMatch) {
             if (!this._lastPlaytimeTickAt) {
@@ -1425,6 +1431,8 @@ export default class NetworkManager {
             }],
             [MessageTypes.RESOURCE_UPDATE, () => this.handleResourceUpdate(payload)],
             [MessageTypes.PLAYER_BOSS_TAG, () => this.handleBossTag(payload)],
+            [MessageTypes.DAILY_STATE, () => DailyRewards.setServerState(payload)],
+            [MessageTypes.PLAYER_PACK, () => DailyRewards.setPlayerPack(payload.playerID, payload.index)],
             [MessageTypes.CLAN_STATE, () => this.handleClanState(payload)],
             [MessageTypes.CLAN_CHAT, () => this.handleClanChat(payload)],
             [MessageTypes.CLAN_TAG, () => this.handleClanTag(payload)],
