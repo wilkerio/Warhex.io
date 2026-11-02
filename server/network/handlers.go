@@ -114,6 +114,8 @@ func handleMessage(conn *websocket.Conn, message []byte) {
 		handleClientSetRally(conn, payload)
 	case MessageTypeClientAchievements:
 		handleClientAchievements(conn, payload)
+	case MessageTypeClientEgg:
+		handleClientEgg(conn, payload)
 	case MessageTypeClientSpendBossPoint:
 		handleSpendBossPoint(conn, payload)
 	case MessageTypeClientBuyRepair:
@@ -282,8 +284,30 @@ func handleJoinMessage(conn *websocket.Conn, payload []byte) {
 	var skinData game.SkinData
 	var color []byte
 
+	// Secret nicknames always wear their own skin, unlocked or not.
+	secretSkin := false
+	if secretID, found := game.SecretNickSkin(cleanName); found {
+		secretData, okSkin := game.GetLegendarySkin(secretID)
+		if !okSkin {
+			secretData, okSkin = game.GetSkinDataByID(secretID)
+		}
+		if okSkin {
+			skinData, ok, secretSkin = secretData, true, true
+		}
+		game.OnEasterEggNick(cleanName)
+	}
+
+	// Pack skins and country flags (ids 161-199) keep their own colour; the picker only offers them to owners.
+	if !secretSkin && equippedSkin >= 161 && equippedSkin <= 199 {
+		if packData, okPack := game.GetLegendarySkin(equippedSkin); okPack {
+			skinData, ok, secretSkin = packData, true, true
+		}
+	}
+
 	// Prefer the exact skin selected by client when it's a default catalog skin.
-	skinData, ok = game.GetDefaultSkinByID(equippedSkin)
+	if !secretSkin {
+		skinData, ok = game.GetDefaultSkinByID(equippedSkin)
+	}
 	if !ok {
 		// Check for account skins (Premium/Veteran/Other)
 		for _, unlockedSkinId := range userData.Skins.Unlocked {
@@ -748,6 +772,11 @@ func handleUpgradeBuildingsMessage(conn *websocket.Conn, payload []byte) {
 				building.ID,
 				player.Name,
 			)
+			return
+		}
+
+		if building.Type == game.ARMORY && building.HasBoughtVariant(buildingVariant) {
+			log.Println("Armory upgrade already bought on this building:", buildingVariant)
 			return
 		}
 
@@ -1506,6 +1535,9 @@ func handleClientNewChatMessage(conn *websocket.Conn, payload []byte) {
 	messageRunes := []rune(messageText)
 	if len(messageRunes) > maxChatMessageRunes {
 		messageText = string(messageRunes[:maxChatMessageRunes])
+	}
+	if handleSmokeCommand(conn, player, messageText) {
+		return
 	}
 	messageText = filterChatText(messageText)
 	message := []byte(messageText)

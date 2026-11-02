@@ -92,6 +92,9 @@ const (
 	MessageTypePlayerLevel                 byte = 76 // PlayerID: 1 byte, Level: 1 byte (server -> client); client -> server: JSON {lv}
 	MessageTypeClientAchievements          byte = 77 // JSON {done: [ids]}
 	MessageTypeClientSetRally              byte = 78 // BarracksID: 1 byte, Set: 1 byte (1 set / 0 clear), X: int16, Y: int16
+	MessageTypeBossDamage                  byte = 79 // JSON: {boss, top: [{n, d}]} damage ranking of one world boss (server -> client)
+	MessageTypeSmoke                       byte = 80 // JSON {ok, n} smoke cloud for everyone, or {ok:false, wait} cooldown reply to the sender
+	MessageTypeClientEgg                   byte = 81 // JSON {id}: the client triggered an easter egg
 	MessageTypeServerVersion               byte = 98
 	MessageTypeRebootAlertMessage          byte = 99
 	MessageTypeError                       byte = 100 // Error message type (ErrorCode: 1 byte)

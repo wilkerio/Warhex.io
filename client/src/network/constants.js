@@ -80,6 +80,9 @@ export const MessageTypes = {
     CLAN_STATE: 73,
     CLAN_CHAT: 74,
     CLAN_TAG: 75,
+    BOSS_DAMAGE: 79,
+    SMOKE: 80,
+    CLIENT_EGG: 81,
     PLAYER_LEVEL: 76,
     CLIENT_ACHIEVEMENTS: 77,
     CLIENT_SET_RALLY: 78,
@@ -924,13 +927,27 @@ export function getUnitBulletDetails (unitType, unitVariant) {
 }
 
 
+// Which basic armory upgrades each (possibly combined) armory variant contains.
+const ARMORY_VARIANT_PARTS = { 1: [1], 2: [2], 3: [3], 4: [2, 3], 5: [5], 6: [2, 5], 7: [3, 5], 8: [2, 3, 5] };
+export const armoryBought = new Set();
+export function rememberArmoryUpgrade (variant) {
+    (ARMORY_VARIANT_PARTS[variant] || [variant]).forEach((part) => armoryBought.add(part));
+}
+export function forgetArmoryUpgrades () {
+    armoryBought.clear();
+}
+
 export function getAvailableBuildingUpgrades (buildingType, buildingVariant, purchasedVariants = []) {
     // Find the key corresponding to the buildingType
     const buildingKey = Object.keys(BuildingTypes).find(key => BuildingTypes[key] === buildingType);
 
     // Armory: allow buying any upgrade without order, hide purchased upgrades.
     if (buildingType === BuildingTypes.ARMORY) {
+        // Armory upgrades are bought once each. A combined variant (4 = booster + cannons, ...) and the
+        // upgrades remembered for this match both count as owned, so a bought upgrade never comes back.
         const purchased = new Set(purchasedVariants);
+        [...purchasedVariants, buildingVariant].forEach((v) => (ARMORY_VARIANT_PARTS[v] || []).forEach((part) => purchased.add(part)));
+        armoryBought.forEach((v) => purchased.add(v));
         const armoryDetails = Object.values(BuildingDetails[buildingKey]);
         const visibleArmoryVariants = new Set([
             BuildingVariantTypes.ARMORY.POWER_ARMOR,

@@ -7,6 +7,62 @@ export default class SkinCache {
     static supabaseIdMap = new Map(); // id -> skin
     static supabaseNameToId = new Map();
 
+    // Hidden legendary skins: not in the picker, only worn by secret nicknames (ids 151-160)
+    static legendary = [
+        { id: 151, name: "Galaxy" }, { id: 152, name: "Inferno" }, { id: 153, name: "Glacier" },
+        { id: 154, name: "Aurum" }, { id: 155, name: "Circuit" }, { id: 156, name: "Dragon" },
+        { id: 157, name: "Plasma" }, { id: 158, name: "Eclipse" }, { id: 159, name: "Toxic" },
+        { id: 160, name: "Iris" },
+        // Subscriber pack (ids 161-165)
+        { id: 161, name: "Aurora" }, { id: 162, name: "Obsidian" }, { id: 163, name: "Prism" },
+        { id: 164, name: "Tempest" }, { id: 165, name: "Royal" },
+        // Supporter pack (ids 166-170)
+        { id: 166, name: "Sakura" }, { id: 167, name: "Abyss" }, { id: 168, name: "Synthwave" },
+        { id: 169, name: "Emerald" }, { id: 170, name: "Halo" },
+        // Welcome gift: whoever logs in with Discord (id 171)
+        { id: 171, name: "Hearth" },
+        // Country flags open to everybody (ids 172-199)
+        { id: 172, name: "Portugal" },
+        { id: 173, name: "Espanha" },
+        { id: 174, name: "Mexico" },
+        { id: 175, name: "Colombia" },
+        { id: 176, name: "Peru" },
+        { id: 177, name: "Uruguai" },
+        { id: 178, name: "Paraguai" },
+        { id: 179, name: "Venezuela" },
+        { id: 180, name: "Bolivia" },
+        { id: 181, name: "Equador" },
+        { id: 182, name: "Holanda" },
+        { id: 183, name: "Polonia" },
+        { id: 184, name: "Noruega" },
+        { id: 185, name: "Dinamarca" },
+        { id: 186, name: "Finlandia" },
+        { id: 187, name: "Austria" },
+        { id: 188, name: "India" },
+        { id: 189, name: "Indonesia" },
+        { id: 190, name: "Egito" },
+        { id: 191, name: "Nigeria" },
+        { id: 192, name: "Australia" },
+        { id: 193, name: "Nova_Zelandia" },
+        { id: 194, name: "Romenia" },
+        { id: 195, name: "Hungria" },
+        { id: 196, name: "Bulgaria" },
+        { id: 197, name: "Cuba" },
+        { id: 198, name: "Costa_Rica" },
+        { id: 199, name: "Filipinas" }
+    ];
+
+    // Flag skins redrawn in code (waving cloth + gloss). Same names as the Supabase files, so ids and
+    // unlocked skins do not change; the local art replaces the old picture when it exists.
+    static localFlagNames = new Set(["Brazil", "Reino Unido", "Alemanha", "Franca", "Italia", "Irlanda", "Belgica", "lituania", "Luxemburgo", "Monaco", "Ucrania", "ussia", "Suecia", "Suica", "Japao", "Canada", "China", "Turquia", "Russia", "Argentina", "Armenia", "Chile", "Catar", "Iraque", "Coreia do Sul", "Eua"]);
+
+    static applyLocalSkinArt (skins) {
+        if (!Array.isArray(skins)) return skins;
+        return skins.map((skin) => (skin && this.localFlagNames.has(skin.name)
+            ? { ...skin, url: `./assets/skins/flags/${encodeURIComponent(skin.name)}.webp` }
+            : skin));
+    }
+
     static cache = new Map();
     static localStorageSkinDataKey = "skinData";
     static supabaseSkinsKey = "supabaseSkins";
@@ -26,7 +82,7 @@ export default class SkinCache {
             // Load Supabase skins from localStorage
             const supabaseData = localStorage.getItem(this.supabaseSkinsKey);
             if (supabaseData) {
-                const parsed = JSON.parse(supabaseData);
+                const parsed = this.applyLocalSkinArt(JSON.parse(supabaseData));
                 this.supabaseSkins = parsed;
                 this.supabaseIdMap.clear();
                 this.supabaseNameToId.clear();
@@ -82,6 +138,7 @@ export default class SkinCache {
 
     // Function to get the category based on ID
     static _getCategoryById (id) {
+        if (id >= 151 && id <= 199) return 'legendary';
         for (const category in this.categoryRanges) {
             const { firstId, lastId } = this.categoryRanges[category];
             if (id >= firstId && id <= lastId) {
@@ -93,7 +150,7 @@ export default class SkinCache {
 
     // Get skin data by category and ID
     static _getSkinData (category, id) {
-        const skins = SkinCache.categories[category];
+        const skins = category === 'legendary' ? SkinCache.legendary : SkinCache.categories[category];
         const index = skins.findIndex(skin => skin.id === id);  // Find the index based on the id
         const skin = skins[index];
 
@@ -122,7 +179,7 @@ export default class SkinCache {
     // Set Supabase skins
     static setSupabaseSkins(skins) {
         // Assign stable numeric IDs in the 200+ range so they fit in the 1-byte protocol
-        const skinsWithIds = skins.map((skin, idx) => {
+        const skinsWithIds = this.applyLocalSkinArt(skins).map((skin, idx) => {
             const numericId = this.supabaseIdOffset + idx; // 200,201,...
             if (numericId > 255) {
                 console.warn('Supabase skin ID overflow: truncating list at byte limit');

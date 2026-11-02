@@ -1,4 +1,5 @@
 import Renderable from "../components/Renderable.js";
+import { playerStyle, secretRingColor } from "../EasterEggs.js";
 import Building from "./Building.js";
 import Unit from "./Unit.js";
 import ThemeManager from "../components/managers/ThemeManager.js";
@@ -134,7 +135,18 @@ export default class Player extends Renderable {
         return this.units.some(isOutsideProtection) || this.spawningUnits.some(isOutsideProtection);
     }
 
+    // World bosses have far more core health than a player's 2000, so the bar needs their real max
+    static bossMaxHealth (name) {
+        const n = String(name || "");
+        if (n.endsWith("GLACIUS")) return 30000;
+        if (n.endsWith("SOLARIS")) return 24000;
+        if (n.endsWith("PYROS")) return 18000;
+        return 0;
+    }
+
     setHealth (health) {
+        const bossMax = Player.bossMaxHealth(this.name);
+        if (bossMax && this.health.max !== bossMax) this.health.max = bossMax;
         const safeHealth = Number.isFinite(health) ? health : this.targetHealth;
         this.targetHealth = Math.max(0, Math.min(safeHealth, this.health.max));
     }
@@ -286,6 +298,8 @@ export default class Player extends Renderable {
     }
 
     updateHealth (deltaTime) {
+        const bossMax = Player.bossMaxHealth(this.name);
+        if (bossMax && this.health.max !== bossMax) this.health.max = bossMax;
         // Stable smoothing in seconds to avoid core radius spikes when health updates arrive.
         const dtSeconds = Math.max(0, Number(deltaTime) / 1000);
         const smoothingSpeed = 12;
@@ -455,6 +469,74 @@ export default class Player extends Renderable {
 
             // Inner white helper ring removed for cleaner core visuals.
 
+            // Secret nicknames: a glowing ring and an emoji (cosmetic, every client draws it from the name)
+            const secret = playerStyle(this);
+            if (secret) {
+                // Reward skins also glow: a soft aura behind the core, pulsing
+                if (secret.aura) {
+                    const pulse2 = 0.5 + 0.5 * Math.sin(Date.now() / 420);
+                    const auraR = healthRadius * (1.9 + 0.15 * pulse2);
+                    const g = context.createRadialGradient(screenX, screenY, healthRadius * 0.8, screenX, screenY, auraR);
+                    g.addColorStop(0, secret.aura + "66");
+                    g.addColorStop(1, secret.aura + "00");
+                    context.save();
+                    context.fillStyle = g;
+                    context.beginPath();
+                    context.arc(screenX, screenY, auraR, 0, Math.PI * 2);
+                    context.fill();
+                    context.restore();
+                }
+                const ringColor = secretRingColor(secret);
+                const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 260);
+                context.save();
+                context.strokeStyle = ringColor;
+                context.globalAlpha = 0.55 + 0.35 * pulse;
+                context.lineWidth = 4;
+                context.beginPath();
+                context.arc(screenX, screenY, healthRadius + 10 + pulse * 3, 0, Math.PI * 2);
+                context.stroke();
+                context.globalAlpha = 1;
+                context.font = "26px 'Ubuntu', sans-serif";
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                context.fillText(secret.emoji, screenX, screenY - healthRadius - 20);
+                // Legendary nicks: emojis orbit the core
+                if (secret.orbit) {
+                    context.font = "20px 'Ubuntu', sans-serif";
+                    const t = Date.now() / 900;
+                    secret.orbit.forEach((icon, i) => {
+                        const a = t + (Math.PI * 2 * i) / secret.orbit.length;
+                        context.fillText(icon, screenX + Math.cos(a) * (healthRadius + 34), screenY + Math.sin(a) * (healthRadius + 34));
+                    });
+                }
+                context.restore();
+            }
+
+            // Boss health bar under the core: the shrinking core alone is hard to read at that size
+            const bossBarMax = Player.bossMaxHealth(this.name);
+            if (bossBarMax) {
+                const pct = Math.max(0, Math.min(1, this.health.current / bossBarMax));
+                const barW = 170;
+                const barH = 12;
+                const barX = screenX - barW / 2;
+                const barY = screenY + Math.max(healthRadius, this.buildingRadius.min) + 22;
+                context.save();
+                context.fillStyle = "rgba(13, 6, 32, 0.85)";
+                context.beginPath();
+                context.roundRect(barX - 2, barY - 2, barW + 4, barH + 4, 8);
+                context.fill();
+                context.fillStyle = pct > 0.5 ? "#57f287" : pct > 0.25 ? "#ffc857" : "#ff5c6c";
+                context.beginPath();
+                context.roundRect(barX, barY, Math.max(2, barW * pct), barH, 6);
+                context.fill();
+                context.font = "800 11px 'Ubuntu', sans-serif";
+                context.textAlign = "center";
+                context.textBaseline = "middle";
+                context.fillStyle = "#ffffff";
+                context.fillText(`${Math.round(pct * 100)}%`, screenX, barY + barH / 2 + 0.5);
+                context.restore();
+            }
+
             // Draw the player's name smaller and outside the core to reduce visual competition.
             const bossLevels = { GLACIUS: "3", SOLARIS: "2", PYROS: "1" };
             const bossPrizes = { GLACIUS: "+4 PTS", SOLARIS: "+3 PTS · REPAIRS", PYROS: "+2 PTS · POWER" };
@@ -558,7 +640,7 @@ export default class Player extends Renderable {
             const otherLevel = !this.isClient && !bossLevel ? Player.levelTags.get(this.id) : 0;
             if (otherLevel) {
                 const lvSize = Math.max(fontSize * 0.5, 11);
-                const lvLabel = `LV ${otherLevel}`;
+                const lvLabel = `${Player.supporterTags.has(this.id) ? "💝 " : ""}LV ${otherLevel}`;
                 context.save();
                 context.font = `900 ${lvSize}px 'Ubuntu', sans-serif`;
                 context.textAlign = "center";
@@ -582,7 +664,7 @@ export default class Player extends Renderable {
             const myLevel = this.isClient && !bossLevel ? window.__warhexCore?.uiManager?.getMyLevelInfo?.() : null;
             if (myLevel) {
                 const lvSize = Math.max(fontSize * 0.55, 12);
-                const lvLabel = `LV ${myLevel.level} · ${myLevel.title}`;
+                const lvLabel = `${Player.supporterTags.has(this.id) ? "💝 " : ""}LV ${myLevel.level} · ${myLevel.title}`;
                 context.save();
                 context.font = `900 ${lvSize}px 'Ubuntu', sans-serif`;
                 context.textAlign = "center";
@@ -659,7 +741,8 @@ export default class Player extends Renderable {
         const wallSize = Number(BuildingSizes?.WALL?.size) || 27;
         const helperRadius = Math.max(this.coreRadius.max + 16, this.buildingRadius.max + wallOuterRingOffset - wallSize);
         // Build limit: thin, soft violet dashes (round caps) instead of heavy grey bars
-        circleBorder(helperRadius, outerLimitColor, 0, 3, [2, 16]); // fixed
+        // Brighter and thicker than the theme colour so it stays readable on dark backgrounds
+        circleBorder(helperRadius, "rgba(205, 188, 255, 0.95)", 0, 4.5, [5, 12]); // fixed
         baseCore();
 
 
@@ -753,3 +836,4 @@ export default class Player extends Renderable {
 Player.bossTags = new Map();
 Player.clanTags = new Map(); // player id -> clan tag
 Player.levelTags = new Map(); // player id -> account level (sent by the server)
+Player.supporterTags = new Set(); // player ids that carry the supporter heart (sent by the server)

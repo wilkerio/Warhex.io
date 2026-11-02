@@ -4,3 +4,6 @@
 server/.env
 server/.env.local
 
+
+discord-bot/dm_state.json
+discord-bot/donations_log.json

@@ -1,5 +1,5 @@
 import { QueueType } from "../Renderer.js";
-import { BuildingLimits, BuildingTypes } from "../../network/constants.js";
+import { BuildingLimits, BuildingTypes, forgetArmoryUpgrades } from "../../network/constants.js";
 
 class GameManager {
     constructor (core) {
@@ -88,6 +88,8 @@ class GameManager {
             limit.current = 0;
             this.core.toolbar.updateBuildingLimit(limit.type, 0);
         });
+
+        forgetArmoryUpgrades();
 
         // Clear players and reset local player reference
         this.players = [];

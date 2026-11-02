@@ -3,6 +3,8 @@ package game
 import (
 	"log"
 	"math"
+	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -52,7 +54,9 @@ type Player struct {
 	BossKills       uint16 // times the world boss was slain: the permanent tag
 	// Set on a boss player: how many shield generators stand, the core damage divisor and the prize
 	ClanID          atomic.Uint32 // 0 = no clan; clanmates never damage each other
+	BuildingsLost   atomic.Uint32 // buildings of this player destroyed by enemies; 0 = flawless run
 	AccountLevel    atomic.Uint32 // 0 = unknown; account level shown on the core
+	Supporter       atomic.Bool   // donated or boosts the Discord: a small heart badge by the name
 	BossShieldAlive atomic.Int32
 	BossShieldDiv   int32
 	bossShieldRem   atomic.Int32 // damage the shield absorbed but has not turned into whole core damage yet
@@ -588,6 +592,33 @@ func (p *Player) RecordBossContribution(attacker *Player, amount uint16) {
 	}
 	p.bossContrib[attacker] += uint32(amount)
 	p.bossContribMu.Unlock()
+}
+
+// BossDamageEntry is one line of a world boss damage ranking.
+type BossDamageEntry struct {
+	Name   string `json:"n"`
+	Damage uint32 `json:"d"`
+}
+
+// BossDamageRanking returns the players who dealt the most damage to this boss's core, best first.
+func (p *Player) BossDamageRanking(limit int) []BossDamageEntry {
+	contrib := p.bossContributors()
+	entries := make([]BossDamageEntry, 0, len(contrib))
+	for attacker, dmg := range contrib {
+		if attacker == nil || dmg == 0 {
+			continue
+		}
+		name := strings.TrimSpace(strings.Trim(string(attacker.Name[:]), string(rune(0))))
+		if name == "" {
+			name = "?"
+		}
+		entries = append(entries, BossDamageEntry{Name: name, Damage: dmg})
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Damage > entries[j].Damage })
+	if limit > 0 && len(entries) > limit {
+		entries = entries[:limit]
+	}
+	return entries
 }
 
 func (p *Player) bossContributors() map[*Player]uint32 {

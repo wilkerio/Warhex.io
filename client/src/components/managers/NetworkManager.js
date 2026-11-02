@@ -1,6 +1,6 @@
 import Network from "../../network/Network.js";
 import Message from "../../network/Message.js";
-import { BuildingPlacementFailReasons, BuildingTypes, BuildingVariantTypes, ErrorCodes, MessageTypes, PLAYER_NAME_MAX_BYTES, UnitTypes, UnitVariantTypes, X1DuelModes, getBulletDetails } from "../../network/constants.js";
+import { BuildingPlacementFailReasons, BuildingTypes, BuildingVariantTypes, ErrorCodes, MessageTypes, PLAYER_NAME_MAX_BYTES, UnitTypes, UnitVariantTypes, X1DuelModes, getBulletDetails, rememberArmoryUpgrade } from "../../network/constants.js";
 import Player from "../../entities/Player.js";
 import { getAchievements } from "../Achievements.js";
 import NeutralBase from "../../entities/objective/NeutralBase.js";
@@ -14,7 +14,7 @@ import Bush from "../../entities/Bush.js";
 import Rock from "../../entities/Rock.js";
 import WildPortal from "../../entities/objective/WildPortal.js";
 import SkinCache from "../SkinCache.js";
-import { clearLocalAuthState, consumeOAuthCallbackSession, ensureUserRow, fetchSkins, fetchUserRowById, invalidateGlobalLeaderboardCache, signUp, signIn, signOut, getCurrentUser, onAuthStateChange, supabase, restoreSessionFromStorage, updateUserProgressStats, updateUserProgressStatsKeepalive } from "../../network/supabaseClient.js";
+import { clearLocalAuthState, consumeOAuthCallbackSession, ensureUserRow, fetchSkins, fetchUserRowById, invalidateGlobalLeaderboardCache, signUp, signIn, signOut, getCurrentUser, getUserUnlockedSkins, onAuthStateChange, supabase, restoreSessionFromStorage, updateUserProgressStats, updateUserProgressStatsKeepalive } from "../../network/supabaseClient.js";
 
 const JOIN_SECURITY_FLAG_UNAUTHORIZED_EXTENSION = 0x80;
 const KNOWN_GAME_EDITING_EXTENSIONS = [
@@ -994,6 +994,7 @@ export default class NetworkManager {
                 if (this.userData.statistics) {
                     this._lastSyncedStatsSignature = this._buildStatsSignature(this.userData.statistics);
                 }
+                await this.mergePackSkins();
                 // Ensure skins and unlocked properties exist before accessing them
                 const equippedSkin = Number(localStorage.getItem("equippedSkin")) || 0;
                 if (this.userData.skins && Array.isArray(this.userData.skins.unlocked) && this.userData.skins.unlocked.includes(equippedSkin)) {
@@ -1427,6 +1428,8 @@ export default class NetworkManager {
             [MessageTypes.CLAN_STATE, () => this.handleClanState(payload)],
             [MessageTypes.CLAN_CHAT, () => this.handleClanChat(payload)],
             [MessageTypes.CLAN_TAG, () => this.handleClanTag(payload)],
+            [MessageTypes.BOSS_DAMAGE, () => this.core.uiManager.setBossDamage(payload)],
+            [MessageTypes.SMOKE, () => this.core.uiManager.handleSmoke(payload)],
             [MessageTypes.PLAYER_LEVEL, () => this.handlePlayerLevel(payload)],
             [MessageTypes.UNITS_POSITION_UPDATE, () => this.handleUnitsPositionUpdate(payload)],
             [MessageTypes.UNITS_ROTATION_UPDATE, () => this.handleUnitsRotationUpdate(payload)],
@@ -1819,8 +1822,9 @@ export default class NetworkManager {
     }
 
     handlePlayerLevel (payload) {
-        const { playerID, level } = payload;
+        const { playerID, level, supporter } = payload;
         if (level > 0) Player.levelTags.set(playerID, level);
+        if (supporter) Player.supporterTags.add(playerID); else Player.supporterTags.delete(playerID);
     }
 
     // After joining: tell the server our level (used only without a database) and the achievements we already unlocked.
@@ -1838,6 +1842,53 @@ export default class NetworkManager {
             const ids = getAchievements().filter((a) => a.done).map((a) => a.id);
             if (ids.length) this.sendMessage(Message.createAchievementsMessage(ids));
         } catch (error) {}
+    }
+
+    // Tell the server an easter egg was triggered (it announces brand new ones on Discord)
+    sendEgg (id) {
+        try { this.sendMessage(Message.createEggMessage(id)); } catch (error) {}
+    }
+
+    async hasDiscordLogin () {
+        try {
+            if (this.userData?.discord?.id) return true;
+            const { data } = await supabase.auth.getSession();
+            const user = data?.session?.user;
+            if (!user) return false;
+            if (user.app_metadata?.provider === "discord") return true;
+            return (user.identities || []).some((identity) => identity?.provider === "discord");
+        } catch (error) {
+            return false;
+        }
+    }
+
+    // The Apoiador / Assinante packs live in Supabase (user_skins rows, name = skin name). Turn them
+    // into skin ids so the skin picker and the join message treat them like any unlocked skin.
+    async mergePackSkins () {
+        try {
+            if (!this.userId || !this.userData) return;
+            const rows = await getUserUnlockedSkins(this.userId);
+            const byName = new Map(SkinCache.legendary.filter((sk) => sk.id >= 161).map((sk) => [sk.name.toLowerCase(), sk.id]));
+            const ids = rows.map((r) => byName.get(String(r.skin_name || "").toLowerCase())).filter(Boolean);
+            // Welcome gift: logging in with Discord unlocks "Hearth" (Boas-vindas)
+            if (await this.hasDiscordLogin()) {
+                ids.push(171);
+                try {
+                    if (localStorage.getItem("warhex_welcome_skin_v1") !== "1") {
+                        localStorage.setItem("warhex_welcome_skin_v1", "1");
+                        localStorage.setItem("equippedSkin", "171");
+                        setTimeout(() => this.core?.uiManager?.addChatMessage?.("Warhex", "\u{1F3E0} Bem-vindo ao Warhex.io! Você ganhou a skin exclusiva Boas-vindas, com aura dourada e soldados brilhando. Abra Your Skins para trocar. · Welcome! You unlocked the exclusive Hearth skin.", "#ffc46b"), 4000);
+                    }
+                } catch (error) { /* storage blocked */ }
+            }
+            if (!ids.length) return;
+            if (!this.userData.skins) this.userData.skins = { unlocked: [0], equipped: 0 };
+            if (!Array.isArray(this.userData.skins.unlocked)) this.userData.skins.unlocked = [0];
+            ids.forEach((id) => { if (!this.userData.skins.unlocked.includes(id)) this.userData.skins.unlocked.push(id); });
+            if (this.core?.uiManager?.addPackSkins?.()) this.core.uiManager.populateSkinLibrary?.();
+        } catch (error) {
+            console.warn("Could not read the pack skins:", error?.message || error);
+        }
     }
 
     sendClan (obj) {
@@ -2455,6 +2506,7 @@ export default class NetworkManager {
                 return b && b.type === BuildingTypes.ARMORY;
             });
             if (hasArmory) {
+                rememberArmoryUpgrade(buildingVariant);
                 if (buildingVariant === BuildingVariantTypes.ARMORY.POWER_ARMOR) {
                     this.core.gameManager.applyUnitUpgrade(UnitTypes.SOLDIER, UnitVariantTypes.SOLDIER.LIGHT_ARMOR);
                     this.core.gameManager.applyUnitUpgrade(UnitTypes.TANK, UnitVariantTypes.TANK.BASIC);

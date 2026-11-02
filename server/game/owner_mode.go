@@ -28,9 +28,18 @@ func loadOwnerUserID() string {
 	return strings.ToLower(raw)
 }
 
+// WARHEX_OWNER_USER_ID may hold several ids separated by commas.
 func IsOwnerUserID(userID string) bool {
 	clean := strings.ToLower(strings.TrimSpace(userID))
-	return clean != "" && clean == ownerUserID
+	if clean == "" {
+		return false
+	}
+	for _, id := range strings.Split(ownerUserID, ",") {
+		if clean == strings.TrimSpace(id) {
+			return true
+		}
+	}
+	return false
 }
 
 func isOwnerFromOwnerRef(owner Owner) bool {

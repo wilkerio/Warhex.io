@@ -1,4 +1,11 @@
-﻿const express = require('express');
+const fs = require('fs');
+try {
+    fs.readFileSync(require('path').join(__dirname, '.env'), 'utf8').split(/\r?\n/).forEach((line) => {
+        const m = line.replace(/^﻿/, '').match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+        if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
+    });
+} catch (_) { /* no .env: use the real environment */ }
+const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
 const { spawn } = require('child_process');
@@ -242,6 +249,33 @@ app.get('/online', async (req, res) => {
         onlineCache = { value: counts.reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0), at: Date.now() };
     }
     res.json({ online: onlineCache.value });
+});
+
+// Player feedback: the game sends it here and this hands it to the Discord bot (same machine), which posts it
+// in the right channel (suggestions/praise -> Sugestões, bugs -> Reportar-Erros). One note per IP per minute.
+const FEEDBACK_BOT_URL = (process.env.FEEDBACK_BOT_URL || 'http://127.0.0.1:8790/feedback').trim();
+const FEEDBACK_TYPES = new Set(['sugestao', 'bug', 'elogio']);
+const feedbackLastByIp = new Map();
+app.post('/feedback', express.json({ limit: '8kb' }), async (req, res) => {
+    const body = req.body || {};
+    const type = FEEDBACK_TYPES.has(body.type) ? body.type : 'sugestao';
+    const text = String(body.text || '').replace(/\r/g, '').trim().slice(0, 1000);
+    const nick = String(body.nick || '').replace(/[\r\n`*_~|>@]/g, '').trim().slice(0, 32);
+    const lang = ['pt', 'es', 'en'].includes(body.lang) ? body.lang : 'en';
+    if (text.length < 5) return res.status(400).json({ error: 'too_short' });
+
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    if (Date.now() - (feedbackLastByIp.get(ip) || 0) < 60000) return res.status(429).json({ error: 'slow_down' });
+
+    try {
+        await axios.post(FEEDBACK_BOT_URL, { type, text, nick, lang }, { timeout: 8000 });
+        feedbackLastByIp.set(ip, Date.now());
+        if (feedbackLastByIp.size > 5000) feedbackLastByIp.clear();
+        res.json({ ok: true });
+    } catch (error) {
+        console.warn('feedback: the bot did not take it:', error.message);
+        res.status(502).json({ error: 'bot_unavailable' });
+    }
 });
 
 app.get('/get-server', async (req, res) => {

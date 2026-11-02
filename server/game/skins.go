@@ -276,3 +276,121 @@ func clampColor01(v float64) float64 {
 	}
 	return v
 }
+
+// secretNickSkins maps hidden nicknames to a skin they always wear, even if the player has not
+// unlocked it. Cosmetic only; the client draws a matching ring and emoji for some of the same names.
+var secretNickSkins = map[string]byte{
+	// Common secrets
+	"warhex":  154, // Aurum
+	"neon":    155, // Circuit
+	"lenda":   152, // Inferno
+	"retro":   159, // Toxic
+	"pixel":   157, // Plasma
+	"moderno": 165, // Royal (owner test skin)
+	"gelo":    153, // Glacier
+	"mosca":   100, // Fly
+	"peixe":   102, // Goldfish
+	// Legendary nicknames (hard to guess)
+	"bigbang":     151, // Galaxy
+	"hexlendario": 156, // Dragon
+	"astral":      158, // Eclipse
+	"eldorado":    154, // Aurum
+	"ragnarok":    157, // Plasma
+	"kraken":      153, // Glacier
+	"valhalla":    155, // Circuit
+	"phoenix":     152, // Inferno
+	"cthulhu":     160, // Iris
+	"omega":       158, // Eclipse
+}
+
+// legendarySkins are the hidden skins (art lives in client/assets/skins/legendary).
+var legendarySkins = map[byte]SkinData{
+	151: {ID: 151, Name: "Galaxy", BaseColorHex: "#8f6bff"},
+	152: {ID: 152, Name: "Inferno", BaseColorHex: "#ff7a1a"},
+	153: {ID: 153, Name: "Glacier", BaseColorHex: "#7cc8f5"},
+	154: {ID: 154, Name: "Aurum", BaseColorHex: "#e0a81c"},
+	155: {ID: 155, Name: "Circuit", BaseColorHex: "#28d9b4"},
+	156: {ID: 156, Name: "Dragon", BaseColorHex: "#2fbf6f"},
+	157: {ID: 157, Name: "Plasma", BaseColorHex: "#c13cff"},
+	158: {ID: 158, Name: "Eclipse", BaseColorHex: "#ff9a2a"},
+	159: {ID: 159, Name: "Toxic", BaseColorHex: "#9be02a"},
+	160: {ID: 160, Name: "Iris", BaseColorHex: "#4fd9a0"},
+	// Subscriber pack (a reward, not tied to any nickname)
+	161: {ID: 161, Name: "Aurora", BaseColorHex: "#46f0b4"},
+	162: {ID: 162, Name: "Obsidian", BaseColorHex: "#ff8a24"},
+	163: {ID: 163, Name: "Prism", BaseColorHex: "#e08af0"},
+	164: {ID: 164, Name: "Tempest", BaseColorHex: "#7ea8ff"},
+	165: {ID: 165, Name: "Royal", BaseColorHex: "#9a4cf0"},
+	// Supporter pack (donors and the Apoiador role)
+	166: {ID: 166, Name: "Sakura", BaseColorHex: "#f08ab8"},
+	167: {ID: 167, Name: "Abyss", BaseColorHex: "#2fc6d0"},
+	168: {ID: 168, Name: "Synthwave", BaseColorHex: "#ff4ad0"},
+	169: {ID: 169, Name: "Emerald", BaseColorHex: "#34c97a"},
+	170: {ID: 170, Name: "Halo", BaseColorHex: "#9cc4ff"},
+	// Welcome gift for logging in with Discord
+	171: {ID: 171, Name: "Hearth", BaseColorHex: "#ffb450"},
+	// Country flags, open to everybody
+	172: {ID: 172, Name: "Portugal", BaseColorHex: "#ff0000"},
+	173: {ID: 173, Name: "Espanha", BaseColorHex: "#f1bf00"},
+	174: {ID: 174, Name: "México", BaseColorHex: "#006847"},
+	175: {ID: 175, Name: "Colômbia", BaseColorHex: "#fcd116"},
+	176: {ID: 176, Name: "Peru", BaseColorHex: "#d91023"},
+	177: {ID: 177, Name: "Uruguai", BaseColorHex: "#0038a8"},
+	178: {ID: 178, Name: "Paraguai", BaseColorHex: "#d52b1e"},
+	179: {ID: 179, Name: "Venezuela", BaseColorHex: "#00247d"},
+	180: {ID: 180, Name: "Bolívia", BaseColorHex: "#f9e100"},
+	181: {ID: 181, Name: "Equador", BaseColorHex: "#ffdd00"},
+	182: {ID: 182, Name: "Holanda", BaseColorHex: "#21468b"},
+	183: {ID: 183, Name: "Polônia", BaseColorHex: "#dc143c"},
+	184: {ID: 184, Name: "Noruega", BaseColorHex: "#ba0c2f"},
+	185: {ID: 185, Name: "Dinamarca", BaseColorHex: "#c60c30"},
+	186: {ID: 186, Name: "Finlândia", BaseColorHex: "#003580"},
+	187: {ID: 187, Name: "Áustria", BaseColorHex: "#ed2939"},
+	188: {ID: 188, Name: "Índia", BaseColorHex: "#ff9933"},
+	189: {ID: 189, Name: "Indonésia", BaseColorHex: "#ce1126"},
+	190: {ID: 190, Name: "Egito", BaseColorHex: "#ce1126"},
+	191: {ID: 191, Name: "Nigéria", BaseColorHex: "#008751"},
+	192: {ID: 192, Name: "Austrália", BaseColorHex: "#00008b"},
+	193: {ID: 193, Name: "Nova Zelândia", BaseColorHex: "#00247d"},
+	194: {ID: 194, Name: "Romênia", BaseColorHex: "#fcd116"},
+	195: {ID: 195, Name: "Hungria", BaseColorHex: "#cd2a3e"},
+	196: {ID: 196, Name: "Bulgária", BaseColorHex: "#00966e"},
+	197: {ID: 197, Name: "Cuba", BaseColorHex: "#002a8f"},
+	198: {ID: 198, Name: "Costa Rica", BaseColorHex: "#002b7f"},
+	199: {ID: 199, Name: "Filipinas", BaseColorHex: "#0038a8"},
+}
+
+// GetLegendarySkin returns a hidden legendary skin with its colour parsed.
+func GetLegendarySkin(id byte) (SkinData, bool) {
+	skin, ok := legendarySkins[id]
+	if !ok {
+		return SkinData{}, false
+	}
+	skin.BaseColor = ParseHexColor(skin.BaseColorHex)
+	return skin, true
+}
+
+// SecretNickSkin returns the skin a secret nickname wears.
+func SecretNickSkin(name string) (byte, bool) {
+	id, ok := secretNickSkins[strings.ToLower(strings.TrimSpace(name))]
+	return id, ok
+}
+
+// OnEasterEgg is set by the network layer: it records a discovery and announces new ones.
+var OnEasterEgg func(id string, finder string)
+
+// SecretNickNames lists every nickname that carries a secret.
+func SecretNickNames() []string {
+	names := make([]string, 0, len(secretNickSkins))
+	for name := range secretNickSkins {
+		names = append(names, name)
+	}
+	return names
+}
+
+// OnEasterEggNick reports a secret nickname the moment somebody joins with it.
+func OnEasterEggNick(nick string) {
+	if OnEasterEgg != nil {
+		OnEasterEgg("nick:"+strings.ToLower(strings.TrimSpace(nick)), strings.TrimSpace(nick))
+	}
+}

@@ -425,6 +425,29 @@
             </div>
         </div>
 
+        <div class="dialog" id="feedback-dialog">
+            <div class="menu-card privacy-card">
+                <button id="feedback-dialog-close" class="exit-button">x</button>
+                <h2>Feedback</h2>
+                <div class="privacy-content">
+                    <p id="feedback-intro"></p>
+                    <select id="feedback-type" aria-label="Feedback type"></select>
+                    <textarea id="feedback-text" maxlength="1000" rows="5"></textarea>
+                    <div id="feedback-count"></div>
+                    <button id="feedback-send" class="support-link" type="button"></button>
+                    <p id="feedback-status" role="status"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="dialog" id="support-dialog">
+            <div class="menu-card privacy-card">
+                <button id="support-dialog-close" class="exit-button">x</button>
+                <h2>Support Warhex.io</h2>
+                <div class="privacy-content" id="support-content"></div>
+            </div>
+        </div>
+
         <div class="dialog" id="changelog-dialog">
             <div class="menu-card privacy-card">
                 <button id="changelog-dialog-close" class="exit-button">x</button>
@@ -515,6 +538,7 @@
 
                         <button class="play-button" id="play-button" type="button">Play</button>
                         <button class="tutorial-button" id="tutorial-button" type="button">Tutorial</button>
+                        <button class="support-menu-button" id="support-menu-button" type="button">💝 Support</button>
                     </div>
 
                     <div id="discord-shop-links">
@@ -583,6 +607,8 @@
 
             <div id="legal-links-panel">
                 <button id="discord-open-button" class="legal-link-button">Discord</button>
+                <button id="support-open-button" class="legal-link-button">Support</button>
+                <button id="feedback-open-button" class="legal-link-button">Feedback</button>
                 <button id="changelog-open-button" class="legal-link-button">Changelog</button>
                 <button id="privacy-open-button" class="legal-link-button">Privacy Policy</button>
                 <button id="terms-open-button" class="legal-link-button">Terms of Use</button>
@@ -604,6 +630,14 @@
             </div>
             <div id="game-over-record" class="go-record" hidden></div>
             <div id="game-over-xp" class="go-xp" hidden></div>
+            <div id="game-over-support" class="go-support" hidden>
+                <p id="go-support-text"></p>
+                <div class="go-support-actions">
+                    <button type="button" id="go-support-donate" class="support-link"></button>
+                    <button type="button" id="go-support-feedback" class="support-link support-link-ghost"></button>
+                    <button type="button" id="go-support-close" class="go-support-close" aria-label="Close">x</button>
+                </div>
+            </div>
             <div class="actions">
                 <button class="wh-btn wh-btn-primary" id="play-again-button" type="button">Play again</button>
                 <button class="wh-btn wh-btn-ghost continue-button" id="continue-button" type="button">Menu</button>

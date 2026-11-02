@@ -10,6 +10,7 @@ import LanguageManager from "./LanguageManager.js";
 import Feedback from "../Feedback.js";
 import { addXp, getProgress, recordMatch, xpForMatch } from "../Progression.js";
 import { getMissions, reportMission, countCompleted, MISSION_BONUS_XP } from "../Missions.js";
+import { runChatCode, showSmokeCloud } from "../../EasterEggs.js";
 import { getAchievements, countAchievementsDone, reportAchievement, reportBossKill, titleKeyForLevel, BOSS_KINDS } from "../Achievements.js";
 import { getStarter, reportStarter, dismissStarter, isStarterVisible, STARTER_GOALS, STARTER_GOAL_XP, STARTER_FINISH_XP } from "../StarterGoals.js";
 
@@ -629,6 +630,8 @@ export default class UIManager {
         setText("#privacy-dialog h2", "legal.privacyPolicy");
         setText("#terms-dialog h2", "legal.termsOfUse");
         setText("#about-dialog h2", "legal.about");
+        this.renderSupportDialog();
+        this.renderFeedbackTexts();
         const changelogDialogTitle = document.querySelector("#changelog-dialog h2");
         if (changelogDialogTitle) changelogDialogTitle.textContent = changelogButtonLabel;
         document.querySelectorAll(".privacy-updated").forEach((el) => {
@@ -2962,7 +2965,7 @@ export default class UIManager {
 
     buildAvailableSkins(rawSkins) {
         const defaultSkin = { name: 'Default', id: 0, numericId: 0, url: null };
-        const sourceSkins = this.sanitizeSupabaseSkins(rawSkins);
+        const sourceSkins = SkinCache.applyLocalSkinArt(this.sanitizeSupabaseSkins(rawSkins));
         if (sourceSkins.length === 0) {
             return [defaultSkin];
         }
@@ -3200,6 +3203,9 @@ export default class UIManager {
             },
 
             legal: {
+                supportOpenButton: "support-open-button",
+                supportDialog: "support-dialog",
+                supportCloseButton: "support-dialog-close",
                 changelogOpenButton: "changelog-open-button",
                 changelogDialog: "changelog-dialog",
                 changelogCloseButton: "changelog-dialog-close",
@@ -3363,7 +3369,7 @@ export default class UIManager {
                 skinTitle.textContent = skinData.name;
 
                 const skinImage = document.createElement("img");
-                skinImage.src = `./assets/skins/veteran/${skinData.name}.webp`;
+                skinImage.src = `./assets/skins/${skinData.folder || "veteran"}/${skinData.name}.webp`;
                 skinImage.setAttribute("loading", "lazy");
 
                 skinDetails.appendChild(skinTitle);
@@ -3374,7 +3380,7 @@ export default class UIManager {
 
             // Check if the skin is unlocked or level-locked
             const isEquipped = skinData.id === userData.skins.equipped;
-            const isUnlocked = skinData.requiredLevel && skinData.requiredLevel <= userData.progression.level;
+            const isUnlocked = skinData.entitled || (skinData.requiredLevel && skinData.requiredLevel <= userData.progression.level);
 
             let button = div.querySelector("button");
             let levelLocked = div.querySelector(".skin-level-locked");
@@ -3456,6 +3462,11 @@ export default class UIManager {
         veteranSkins.forEach(skinData => {
             addSkin(skinData);
         });
+
+        // Apoiador / Assinante pack: only the skins this account owns
+        SkinCache.legendary
+            .filter((sk) => sk.id >= 172 || (sk.id >= 161 && Array.isArray(userData.skins?.unlocked) && userData.skins.unlocked.includes(sk.id)))
+            .forEach((sk) => addSkin({ id: sk.id, name: sk.name, folder: "legendary", entitled: true }));
 
         //! TODO: Remove when all veteran skins are implemented
         const lastSkin = veteranSkins[veteranSkins.length - 1];
@@ -4201,8 +4212,12 @@ export default class UIManager {
                 btn.style.cursor = "pointer";
                 btn.style.flex = "1";
                 btn.style.whiteSpace = "nowrap";
-                btn.addEventListener("click", () => this.showMyProfilePanel(true));
                 accountButtonsContainer.insertBefore(btn, this.DOM.account.accountButton || null);
+            }
+            // index.html already ships this button without a handler, so bind it here, once
+            if (!btn.dataset.profileBound) {
+                btn.addEventListener("click", () => this.showMyProfilePanel(true));
+                btn.dataset.profileBound = "1";
             }
             return btn;
         };
@@ -5153,7 +5168,47 @@ export default class UIManager {
         }
     }
     
+    // The file names of the skins are not nice labels ("Franca", "ussia", "skin_01_cyberpunk"):
+    // show proper names. Note: the file "Russia" actually holds the Greek flag and "ussia" the Russian one.
+    prettySkinName (name) {
+        const map = {
+            "Default": "Padrão", "Alemanha": "Alemanha", "Arabia saudita": "Arábia Saudita", "Argentina": "Argentina",
+            "Armenia": "Armênia", "Belgica": "Bélgica", "Bola 8": "Bola 8", "Brazil": "Brasil", "Canada": "Canadá",
+            "Catar": "Catar", "Chile": "Chile", "China": "China", "Coreia do Sul": "Coreia do Sul", "Emoji": "Emoji",
+            "Eua": "EUA", "Franca": "França", "Futebol": "Futebol", "Hamburguer": "Hambúrguer", "Iraque": "Iraque",
+            "Irlanda": "Irlanda", "Italia": "Itália", "Japao": "Japão", "lituania": "Lituânia", "Luxemburgo": "Luxemburgo",
+            "Monaco": "Mônaco", "Olho": "Olho", "Reino Unido": "Reino Unido", "Russia": "Grécia", "ussia": "Rússia",
+            "Suecia": "Suécia", "Suica": "Suíça", "Turquia": "Turquia", "Ucrania": "Ucrânia", "Unicornio": "Unicórnio",
+            "skin_01_cyberpunk": "Cyberpunk", "skin_10_samurai": "Samurai", "skin_13_mecha": "Mecha",
+            "skin_20_shadow": "Sombra", "skin_40_mummy": "Múmia", "Hearth": "Boas-vindas", "Mexico": "México", "Colombia": "Colômbia", "Bolivia": "Bolívia", "Polonia": "Polônia", "Finlandia": "Finlândia", "Austria": "Áustria", "India": "Índia", "Indonesia": "Indonésia", "Nigeria": "Nigéria", "Australia": "Austrália", "Nova_Zelandia": "Nova Zelândia", "Romenia": "Romênia", "Bulgaria": "Bulgária", "Costa_Rica": "Costa Rica"
+        };
+        const key = String(name || "");
+        if (map[key]) return map[key];
+        const cleaned = key.replace(/^skin_\d+_/i, "").replace(/[_-]+/g, " ").trim();
+        return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : key;
+    }
+
+    // Reward skins (Assinante / Apoiador packs) the account owns go to the top of the list
+    addPackSkins () {
+        try {
+            const unlocked = this.core?.networkManager?.userData?.skins?.unlocked;
+            if (!Array.isArray(unlocked) || !Array.isArray(this.availableSkins)) return false;
+            let added = false;
+            let insertAt = Math.min(1, this.availableSkins.length);
+            SkinCache.legendary.filter((sk) => sk.id >= 172 || (sk.id >= 161 && unlocked.includes(sk.id))).forEach((sk) => {
+                SkinCache.supabaseNameToId.set(sk.name, sk.id);
+                if (this.availableSkins.some((a) => a.name === sk.name)) return;
+                this.availableSkins.splice(insertAt++, 0, { name: sk.name, id: sk.id, numericId: sk.id, url: `./assets/skins/legendary/${sk.name}.webp`, pack: true });
+                added = true;
+            });
+            return added;
+        } catch (error) {
+            return false;
+        }
+    }
+
     populateSkinLibrary() {
+        this.addPackSkins();
         const container = document.getElementById('skin-grid-container');
         if (!container) {
             console.warn('Skin grid container not found');
@@ -5181,8 +5236,9 @@ export default class UIManager {
             const skinCard = document.createElement('button');
             skinCard.type = 'button';
             skinCard.classList.add('skin-item');
-            skinCard.title = skin.name;
-            skinCard.dataset.name = skin.name.toLowerCase();
+            const shownName = this.prettySkinName(skin.name);
+            skinCard.title = shownName;
+            skinCard.dataset.name = `${shownName} ${skin.name}`.toLowerCase();
 
             const isEquipped = (skin.name === 'Default' && (!currentEquippedName || currentEquippedName === '')) ||
                                (skin.name === currentEquippedName);
@@ -5209,7 +5265,7 @@ export default class UIManager {
 
             const label = document.createElement('span');
             label.classList.add('skin-label');
-            label.textContent = skin.name;
+            label.textContent = shownName;
             skinCard.appendChild(label);
 
             if (isEquipped) {
@@ -6190,6 +6246,7 @@ export default class UIManager {
         usernameSpan.classList.add("name");
         // System lines show a translated label; player names stay as typed
         usernameSpan.textContent = safeUsername.toLowerCase() === "system" ? this.t("chat.systemLabel") : safeUsername;
+        if (safeUsername.toLowerCase() === "warhex") usernameSpan.classList.add("warhex-bot-name");
         usernameSpan.style.color = color;
         const currentPlayerName = String(this.core?.gameManager?.player?.name || "");
         const isSelfByPlayer = Boolean(player && player.isClient);
@@ -6924,7 +6981,9 @@ export default class UIManager {
                 else this.addChatMessage("System", this.t("clan.none"));
                 return;
             }
+            if (runChatCode(message, this)) return;
             this.core.networkManager.sendChatMessage(message);
+            this.warhexAssistant(message);
             this.tutorialActionMarks.chatAt = now;
             this.lastSendMessage = normalized;
             this.lastSendMessageAt = now;
@@ -8995,6 +9054,236 @@ export default class UIManager {
         }
     }
 
+    getFeedbackTexts () {
+        const lang = this.languageManager?.getLanguage?.() || "en";
+        return {
+            en: { btn: "Feedback", intro: "Tell us what to improve. Your message goes straight to our Discord team.", types: { sugestao: "💡 Suggestion", bug: "🐞 Bug report", elogio: "💛 Praise" }, ph: "Write your message (min. 5 characters)…", send: "Send", ok: "Sent! Thank you.", short: "Write a bit more.", wait: "Wait a minute before sending another one.", fail: "Could not send. Try again later." },
+            pt: { btn: "Feedback", intro: "Conte o que melhorar. Sua mensagem vai direto para a equipe no Discord.", types: { sugestao: "💡 Sugestão", bug: "🐞 Reportar bug", elogio: "💛 Elogio" }, ph: "Escreva sua mensagem (mín. 5 caracteres)…", send: "Enviar", ok: "Enviado! Obrigado.", short: "Escreva um pouco mais.", wait: "Espere 1 minuto para enviar outro.", fail: "Não deu para enviar. Tente mais tarde." },
+            es: { btn: "Feedback", intro: "Cuéntanos qué mejorar. Tu mensaje va directo al equipo en Discord.", types: { sugestao: "💡 Sugerencia", bug: "🐞 Reportar bug", elogio: "💛 Elogio" }, ph: "Escribe tu mensaje (mín. 5 caracteres)…", send: "Enviar", ok: "¡Enviado! Gracias.", short: "Escribe un poco más.", wait: "Espera 1 minuto para enviar otro.", fail: "No se pudo enviar. Inténtalo más tarde." }
+        }[lang] || null;
+    }
+
+    renderFeedbackTexts () {
+        const x = this.getFeedbackTexts() || this.getFeedbackTexts.call({ languageManager: { getLanguage: () => "en" } });
+        if (!x) return;
+        const set = (sel, fn) => { const el = document.querySelector(sel); if (el) fn(el); };
+        set("#feedback-open-button", (el) => { el.textContent = x.btn; });
+        set("#feedback-dialog h2", (el) => { el.textContent = x.btn; });
+        set("#feedback-intro", (el) => { el.textContent = x.intro; });
+        set("#feedback-text", (el) => { el.placeholder = x.ph; });
+        set("#feedback-send", (el) => { el.textContent = x.send; });
+        set("#feedback-type", (el) => {
+            const current = el.value;
+            el.innerHTML = Object.entries(x.types).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+            if (current) el.value = current;
+        });
+    }
+
+    bindFeedbackForm () {
+        const send = document.querySelector("#feedback-send");
+        if (!send || send.dataset.bound) return;
+        send.dataset.bound = "1";
+        const area = document.querySelector("#feedback-text");
+        const count = document.querySelector("#feedback-count");
+        const status = document.querySelector("#feedback-status");
+        area.addEventListener("input", () => { count.textContent = `${area.value.length}/1000`; });
+        send.addEventListener("click", async () => {
+            const x = this.getFeedbackTexts();
+            const text = area.value.trim();
+            if (text.length < 5) { status.textContent = x.short; return; }
+            const base = String(this.core?.networkManager?.network?.loadBalancerAddress || "").replace(/\/$/, "");
+            if (!base) { status.textContent = x.fail; return; }
+            send.disabled = true;
+            try {
+                const response = await fetch(`${base}/feedback`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        type: document.querySelector("#feedback-type").value,
+                        text,
+                        nick: document.querySelector("#player-name")?.value || "",
+                        lang: this.languageManager?.getLanguage?.() || "en"
+                    })
+                });
+                if (response.ok) { status.textContent = x.ok; area.value = ""; count.textContent = ""; }
+                else status.textContent = response.status === 429 ? x.wait : (response.status === 400 ? x.short : x.fail);
+            } catch (error) {
+                status.textContent = x.fail;
+            }
+            send.disabled = false;
+        });
+    }
+
+    // "Warhex" answers common questions in the chat, only for the player who asked (nobody else sees it).
+    // Practical questions (attack, select troops, build, how to play) start a short lesson: one tip at a time,
+    // with a Next button, ending on a button that opens the full guided tutorial. Unknown questions are ignored.
+    getWarhexLessons (langOverride) {
+        const lang = langOverride || this.languageManager?.getLanguage?.() || "en";
+        const L = (pt, en, es) => (lang === "pt" ? pt : (lang === "es" ? es : en));
+        return {
+            attack: [
+                L("⚔️ Para atacar você precisa de tropas. Passo 1: construa um Barracks (ícone na barra de baixo) e ele começa a produzir soldados.",
+                  "⚔️ To attack you need troops. Step 1: build a Barracks (icon on the bottom bar) and it starts producing soldiers.",
+                  "⚔️ Para atacar necesitas tropas. Paso 1: construye un Barracks (icono en la barra inferior) y empezará a producir soldados."),
+                L("Passo 2: selecione as tropas. Aperte Q ou arraste o mouse em volta delas para marcar.",
+                  "Step 2: select your troops. Press Q or drag the mouse around them to select.",
+                  "Paso 2: selecciona las tropas. Pulsa Q o arrastra el ratón alrededor de ellas."),
+                L("Passo 3: com as tropas marcadas, clique com o botão direito no mapa ou sobre a base inimiga e elas vão até lá e atacam.",
+                  "Step 3: with the troops selected, right-click the map or an enemy base and they go there and attack.",
+                  "Paso 3: con las tropas seleccionadas, clic derecho en el mapa o en una base enemiga y irán a atacar."),
+                L("Dica: ative Group Troops para elas andarem juntas e use o minimapa para achar alvos. Comandantes (compre no painel do núcleo) lideram o ataque.",
+                  "Tip: enable Group Troops so they move together and use the minimap to find targets. Commanders (buy them in the Core panel) lead the attack.",
+                  "Consejo: activa Group Troops para que se muevan juntas y usa el minimapa para buscar objetivos. Los comandantes (cómpralos en el panel del núcleo) lideran el ataque.")
+            ],
+            select: [
+                L("🖱️ Selecionar tropas: aperte Q para marcar as tropas ou arraste o mouse em volta delas.",
+                  "🖱️ Selecting troops: press Q to select them or drag the mouse around them.",
+                  "🖱️ Seleccionar tropas: pulsa Q o arrastra el ratón alrededor de ellas."),
+                L("Depois clique com o botão direito no mapa para mandá-las para lá. Em cima de um inimigo, elas atacam.",
+                  "Then right-click the map to send them there. On an enemy, they attack.",
+                  "Luego clic derecho en el mapa para enviarlas. Sobre un enemigo, atacan.")
+            ],
+            build: [
+                L("🏗️ Construir: clique no ícone na barra de baixo (Generator, House, Wall, Turret...) e depois clique no mapa perto da sua base para colocar.",
+                  "🏗️ Building: click an icon on the bottom bar (Generator, House, Wall, Turret...) then click the map near your base to place it.",
+                  "🏗️ Construir: haz clic en un icono de la barra inferior (Generator, House, Wall, Turret...) y luego en el mapa cerca de tu base."),
+                L("Tudo custa Aura. Comece por Generators (produzem Aura), depois Walls e Turrets para defender e um Barracks para ter tropas.",
+                  "Everything costs Aura. Start with Generators (they produce Aura), then Walls and Turrets to defend and a Barracks for troops.",
+                  "Todo cuesta Aura. Empieza con Generators (producen Aura), luego Walls y Turrets para defender y un Barracks para tener tropas."),
+                L("Para melhorar, clique na construção e escolha a melhoria no painel ao lado. Para vender, use Destroy.",
+                  "To upgrade, click the building and pick the upgrade in the side panel. To sell, use Destroy.",
+                  "Para mejorar, haz clic en la construcción y elige la mejora en el panel lateral. Para vender, usa Destroy.")
+            ],
+            play: [
+                L("🎮 Objetivo: sobreviver e destruir as bases rivais. Você começa com um núcleo e Aura para gastar.",
+                  "🎮 Goal: survive and destroy the rival bases. You start with a core and some Aura to spend.",
+                  "🎮 Objetivo: sobrevivir y destruir las bases rivales. Empiezas con un núcleo y algo de Aura."),
+                L("1) Generators produzem Aura. 2) Walls e Turrets protegem o núcleo. 3) Barracks fazem tropas. 4) Mova a câmera com WASD.",
+                  "1) Generators produce Aura. 2) Walls and Turrets protect the core. 3) Barracks make troops. 4) Move the camera with WASD.",
+                  "1) Los Generators producen Aura. 2) Walls y Turrets protegen el núcleo. 3) Los Barracks hacen tropas. 4) Mueve la cámara con WASD."),
+                L("Quer aprender fazendo? O tutorial guiado mostra cada passo, na prática.",
+                  "Want to learn by doing? The guided tutorial shows every step, hands on.",
+                  "¿Quieres aprender haciendo? El tutorial guiado muestra cada paso en la práctica.")
+            ],
+            move: [
+                L("🧭 Mova a câmera com WASD. Use o minimapa para ver o mapa todo.",
+                  "🧭 Move the camera with WASD. Use the minimap to see the whole map.",
+                  "🧭 Mueve la cámara con WASD. Usa el minimapa para ver todo el mapa.")
+            ],
+            aura: [
+                L("✨ Aura é o seu recurso principal: você gasta para construir e melhorar. Generators produzem mais Aura com o tempo.",
+                  "✨ Aura is your main resource: you spend it to build and upgrade. Generators produce more Aura over time.",
+                  "✨ Aura es tu recurso principal: la gastas para construir y mejorar. Los Generators producen más Aura con el tiempo.")
+            ],
+            leave: [
+                L("Não existe botão de sair no meio da partida. Para sair, feche ou atualize a aba (F5). Se sua base cair, a tela final leva você ao menu.",
+                  "There is no leave button during a match. To leave, close or refresh the tab (F5). If your base falls, the end screen takes you to the menu.",
+                  "No hay botón de salir en plena partida. Para salir, cierra o recarga la pestaña (F5). Si cae tu base, la pantalla final te lleva al menú.")
+            ]
+        };
+    }
+
+    warhexAssistant (message) {
+        const now = Date.now();
+        if (now - (this._warhexAskedAt || 0) < 3000) return;
+        const q = String(message || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[?!.,]/g, " ").replace(/\s+/g, " ").trim();
+        if (q.length < 4) return;
+        const has = (re) => re.test(q);
+        let key = null;
+        if (has(/\b(como|how|donde|onde)\b.*\b(ataca|atacar|ataco|atacam|attack|atacas|atacan)\b|\b(ataque|attack)\b.*\b(como|how|inimig|enemy|enemigo)/)) key = "attack";
+        else if (has(/\b(como|how)\b.*\b(sai|saem|sair|sale|salen)\b.*\b(da|de la|do|from|of)\b.*\b(base|nucleo|core)\b|\b(tropas?|soldados?|troops?|units?|unidades?)\b.*\b(sai|sair|saem|mover|move|mando|mandar|send|enviar|andar)\b|\b(como|how)\b.*\b(mando|mandar|envio|enviar|send|move)\b.*\b(tropas?|soldados?|troops?|units?)\b/)) key = "attack";
+        else if (has(/\b(como|how|que)\b.*\b(seleciono|selecionar|selecionam|select|selecciono|seleccionar)\b/)) key = "select";
+        else if (has(/\b(como|how)\b.*\b(construo|construir|constroi|build|construyo|construye)\b/)) key = "build";
+        else if (has(/\b(como (eu )?(saio|sai|sair)|how (do i |to |can i )?(leave|exit|quit)|como salir|como (me )?(voy|salgo))\b/)) key = "leave";
+        else if (has(/\b(como (se )?(joga|jogar|funciona)|nao sei jogar|me ajuda|ajuda|how (do i |to |does it )?(play|work)|help|i dont know how|como (se )?(juega|jugar)|ayuda|no se jugar|tutorial)\b/)) key = "play";
+        else if (has(/\b(como (eu )?(me )?(movo|mover|mexo|mexer|anda|andar)|how (do i |to |can i )?move|controls?|controles|teclas|como (me )?(muevo|mover))\b/)) key = "move";
+        else if (has(/\b(o que (e|significa) (a )?aura|what is (the )?aura|que es (el |la )?aura)\b/)) key = "aura";
+        if (!key) return;
+        this._warhexAskedAt = now;
+        // Answer in the language the player wrote in; if it is unclear, use the game language
+        const count = (re) => (q.match(re) || []).length;
+        const score = {
+            pt: count(/\b(nao|voce|joga|jogar|sai|saio|sair|seleciono|ajuda|mexo|mexer|movo|constroi|construo|eu|da|do|tropas)\b/g),
+            es: count(/\b(donde|juega|jugar|salir|ayuda|selecciono|muevo|cual|se juega|el|la|las|los|enviar)\b/g),
+            en: count(/\b(how|do|i|to|the|attack|play|leave|exit|build|help|what|is|my|troops|select|move)\b/g)
+        };
+        const best = Object.keys(score).sort((x, y) => score[y] - score[x])[0];
+        const second = Object.keys(score).filter((k) => k !== best).sort((x, y) => score[y] - score[x])[0];
+        const gameLang = this.languageManager?.getLanguage?.() || "en";
+        let lang = score[best] > score[second] ? best : gameLang;
+        // Words shared by Portuguese and Spanish ("como", "ataca"...): follow the game language if it is one of them, else Portuguese
+        if (score[best] === 0 && /\b(como|cual|ataca|atacar|construir|tropas)\b/.test(q)) lang = gameLang === "es" ? "es" : "pt";
+        this.runWarhexLesson(key, 0, lang);
+    }
+
+    runWarhexLesson (key, index, langOverride) {
+        const lang = langOverride || this.languageManager?.getLanguage?.() || "en";
+        const steps = this.getWarhexLessons(lang)[key] || [];
+        const text = steps[index];
+        if (!text) return;
+        const next = lang === "pt" ? "Próximo ▶" : (lang === "es" ? "Siguiente ▶" : "Next ▶");
+        const tutorial = lang === "en" ? "▶ Open guided tutorial" : "▶ Abrir tutorial guiado";
+        const isLast = index >= steps.length - 1;
+        setTimeout(() => {
+            this.addChatMessage("Warhex", text, "#f5a623");
+            const last = this.DOM.chat.messages?.lastElementChild;
+            if (!last) return;
+            const addButton = (label, handler) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "warhex-chat-button";
+                btn.textContent = label;
+                btn.addEventListener("click", () => { last.querySelectorAll(".warhex-chat-button").forEach((x) => { x.disabled = true; }); handler(); });
+                last.appendChild(btn);
+            };
+            if (!isLast) addButton(next, () => this.runWarhexLesson(key, index + 1, lang));
+            else if (key !== "leave" && key !== "move" && key !== "aura") addButton(tutorial, () => this.openTutorial());
+            this.DOM.chat.messages.scrollTop = this.DOM.chat.messages.scrollHeight;
+        }, index === 0 ? 600 : 150);
+    }
+
+    renderSupportDialog () {
+        const box = document.querySelector("#support-content");
+        if (!box) return;
+        const lang = this.languageManager?.getLanguage?.() || "en";
+        const T = {
+            en: { btn: "Support", title: "Support Warhex.io", intro: "Warhex.io is an independent .io strategy game. Support it and unlock exclusive glowing skins. Cosmetic only: no gameplay advantage.", donate: "Donate", donateText: "Pix (Brazil) or PayPal (worldwide). Then run /doei on our Discord with your transaction ID.", donateBtn: "Donate on Discord", pix: "Pix (Brazil)", pixText: "Scan the QR or copy the key. You choose the amount.", copyKey: "Copy key", copyCode: "Copy Pix code", copied: "Copied!", boost: "Boost the Discord", boostText: "Boost our Discord server and the Server Booster role unlocks the same skins while you boost.", boostBtn: "Join the Discord", gets: "You get the Supporter role and 10 exclusive skins:" },
+            pt: { btn: "Apoiar", title: "Apoie o Warhex.io", intro: "Warhex.io é um jogo .io de estratégia independente. Apoie e libere skins exclusivas com aura brilhante. Só visual: sem vantagem no jogo.", donate: "Doar", donateText: "Pix (Brasil) ou PayPal (internacional). Depois use /doei no nosso Discord com o ID da transação.", donateBtn: "Doar pelo Discord", pix: "Pix (Brasil, sem taxa)", pixText: "Escaneie o QR ou copie a chave. Você escolhe o valor.", copyKey: "Copiar chave", copyCode: "Copiar Pix copia e cola", copied: "Copiado!", boost: "Impulsionar o Discord", boostText: "Impulsione nosso servidor do Discord e o cargo Server Booster libera as mesmas skins enquanto você impulsiona.", boostBtn: "Entrar no Discord", gets: "Você recebe o cargo Apoiador e 10 skins exclusivas:" },
+            es: { btn: "Apoyar", title: "Apoya Warhex.io", intro: "Warhex.io es un juego .io de estrategia independiente. Apóyalo y desbloquea skins exclusivas con aura brillante. Solo estético: sin ventaja en el juego.", donate: "Donar", donateText: "Pix (Brasil) o PayPal (internacional). Luego usa /doei en nuestro Discord con el ID de la transacción.", donateBtn: "Donar en Discord", pix: "Pix (Brasil)", pixText: "Escanea el QR o copia la clave. Tú eliges el monto.", copyKey: "Copiar clave", copyCode: "Copiar código Pix", copied: "¡Copiado!", boost: "Impulsar el Discord", boostText: "Impulsa nuestro servidor de Discord y el rol Server Booster desbloquea las mismas skins mientras impulsas.", boostBtn: "Entrar al Discord", gets: "Recibes el rol Apoyador y 10 skins exclusivas:" }
+        };
+        const x = T[lang] || T.en;
+        const names = ["Sakura", "Abyss", "Synthwave", "Emerald", "Halo", "Aurora", "Obsidian", "Prism", "Tempest", "Royal"];
+        const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+        const btn = document.querySelector("#support-open-button");
+        if (btn) btn.textContent = x.btn;
+        const menuBtn = document.querySelector("#support-menu-button");
+        if (menuBtn) menuBtn.textContent = "💝 " + ({ pt: "Doar e ganhar skins", es: "Donar y ganar skins" }[lang] || "Donate & get skins");
+        const title = document.querySelector("#support-dialog h2");
+        if (title) title.textContent = x.title;
+        const pixKey = "60dcf55e-790c-40c2-8110-6149ad595fe5";
+        const pixCode = "00020101021126580014br.gov.bcb.pix013660dcf55e-790c-40c2-8110-6149ad595fe55204000053039865802BR5921WILKER J J DOS SANTOS6008BRASILIA62070503***63046AE9";
+        const paypal = "https://www.paypal.com/donate/?business=V3L2FBNMMZHE8&no_recurring=0&currency_code=USD";
+        const discord = "https://discord.gg/CsVHA7R7Vx";
+        box.innerHTML = `<p>${esc(x.intro)}</p>
+            <p><strong>${esc(x.gets)}</strong></p>
+            <div class="support-skins">${names.map((n) => `<figure><img src="assets/skins/legendary/${n}.webp" alt="${n}" width="64" height="64" loading="lazy"><figcaption>${n}</figcaption></figure>`).join("")}</div>
+            <div class="support-tier"><h3>💝 ${esc(x.donate)}</h3><p>${esc(x.donateText)}</p>
+                <a class="support-link" href="${paypal}" target="_blank" rel="noopener noreferrer">PayPal</a>
+                <a class="support-link" href="${discord}" target="_blank" rel="noopener noreferrer">${esc(x.donateBtn)}</a></div>
+            <div class="support-tier support-pix"><h3>⚡ ${esc(x.pix)}</h3><p>${esc(x.pixText)}</p>
+                <img class="support-qr" src="assets/donate/pix-qr.png" alt="Pix QR code" width="180" height="180" loading="lazy">
+                <p class="support-key"><code>${pixKey}</code></p>
+                <button type="button" class="support-link" data-copy="${pixKey}">${esc(x.copyKey)}</button>
+                <button type="button" class="support-link" data-copy="${pixCode}">${esc(x.copyCode)}</button></div>
+            <div class="support-tier"><h3>🚀 ${esc(x.boost)}</h3><p>${esc(x.boostText)}</p>
+                <a class="support-link" href="${discord}" target="_blank" rel="noopener noreferrer">${esc(x.boostBtn)}</a></div>`;
+        box.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+            const label = b.textContent;
+            try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = x.copied; } catch (e) { window.prompt("Copy:", b.dataset.copy); }
+            setTimeout(() => { b.textContent = label; }, 1500);
+        }));
+    }
+
     addLegalDialogListeners () {
         const legal = this.DOM?.legal;
         if (!legal) return;
@@ -9017,6 +9306,11 @@ export default class UIManager {
             });
         };
 
+        bindDialog(legal.supportOpenButton, legal.supportDialog, legal.supportCloseButton);
+        bindDialog(document.querySelector("#feedback-open-button"), document.querySelector("#feedback-dialog"), document.querySelector("#feedback-dialog-close"));
+        this.bindFeedbackForm();
+        if (legal.supportOpenButton) legal.supportOpenButton.addEventListener("click", () => this.renderSupportDialog());
+        document.querySelector("#support-menu-button")?.addEventListener("click", () => legal.supportOpenButton?.click());
         bindDialog(legal.changelogOpenButton, legal.changelogDialog, legal.changelogCloseButton);
         bindDialog(legal.privacyOpenButton, legal.privacyDialog, legal.privacyCloseButton);
         bindDialog(legal.termsOpenButton, legal.termsDialog, legal.termsCloseButton);
@@ -9333,6 +9627,37 @@ export default class UIManager {
     showGameOverContainer (show) {
         this.core.camera.enableControls(!show)
         this.DOM.game.over.container.style.display = show ? "flex" : "none";
+        if (show) this.maybeShowGameOverSupport();
+    }
+
+    // Every third death a small, closable card asks if they are enjoying the game (donate or feedback)
+    maybeShowGameOverSupport () {
+        const card = document.getElementById("game-over-support");
+        if (!card) return;
+        card.hidden = true;
+        let deaths = 0;
+        try {
+            deaths = (Number(localStorage.getItem("warhex_deaths")) || 0) + 1;
+            localStorage.setItem("warhex_deaths", String(deaths));
+        } catch (e) { deaths = 1; }
+        if (deaths % 3 !== 0) return;
+        const lang = this.languageManager?.getLanguage?.() || "en";
+        const T = {
+            en: ["Enjoying Warhex.io? Support the game and unlock glowing skins, or tell us what to improve.", "💝 Donate & get skins", "💬 Feedback"],
+            pt: ["Gostando do Warhex.io? Apoie o jogo e libere skins com aura, ou conte o que melhorar.", "💝 Doar e ganhar skins", "💬 Feedback"],
+            es: ["¿Te gusta Warhex.io? Apoya el juego y desbloquea skins con aura, o cuéntanos qué mejorar.", "💝 Donar y ganar skins", "💬 Feedback"]
+        }[lang] || null;
+        const x = T || ["Enjoying Warhex.io? Support the game and unlock glowing skins, or tell us what to improve.", "💝 Donate & get skins", "💬 Feedback"];
+        document.getElementById("go-support-text").textContent = x[0];
+        document.getElementById("go-support-donate").textContent = x[1];
+        document.getElementById("go-support-feedback").textContent = x[2];
+        if (!card.dataset.bound) {
+            card.dataset.bound = "1";
+            document.getElementById("go-support-donate").addEventListener("click", () => document.getElementById("support-open-button")?.click());
+            document.getElementById("go-support-feedback").addEventListener("click", () => document.getElementById("feedback-open-button")?.click());
+            document.getElementById("go-support-close").addEventListener("click", () => { card.hidden = true; });
+        }
+        card.hidden = false;
     }
 
     showChat (show) {
@@ -9360,6 +9685,8 @@ export default class UIManager {
     }
 
     showSkinLibraryDialog (show) {
+        // Rebuild the list on open: the account (and its reward skins) may have loaded after the first draw
+        if (show && this.addPackSkins()) this.populateSkinLibrary();
         this.DOM.skins.libraryDialog.style.display = show ? "flex" : "none";
     }
 
@@ -9639,6 +9966,50 @@ export default class UIManager {
         this._bossBannerTimer = setTimeout(() => banner.classList.remove("boss-banner-show"), 5000);
     }
 
+    // Smoke troll: {ok, n} for everyone, or {ok:false, wait} only to the player who tried too soon
+    handleSmoke (payload) {
+        if (payload?.ok) {
+            showSmokeCloud();
+            this.addChatMessage("System", this.t("egg.smoke", { name: String(payload.n || "?") }), "#c9ccd6");
+            return;
+        }
+        const total = Math.max(0, Number(payload?.wait) || 0);
+        const time = `${Math.floor(total / 3600)}h ${Math.floor((total % 3600) / 60)}m`;
+        this.addChatMessage("System", this.t("egg.smokeWait", { time }), "#ffcc66");
+    }
+
+    // Damage ranking of one world boss, sent by the server every couple of seconds
+    setBossDamage (payload) {
+        const boss = String(payload?.boss || "").replace(/[^A-Z]/g, "");
+        if (!boss || !Array.isArray(payload?.top)) return;
+        this._bossDamage = this._bossDamage || {};
+        this._bossDamage[boss] = { top: payload.top.slice(0, 5), at: Date.now() };
+        this.renderBossDamage();
+    }
+
+    renderBossDamage () {
+        const now = Date.now();
+        const entries = Object.entries(this._bossDamage || {}).filter(([, v]) => now - v.at < 8000);
+        let box = document.getElementById("boss-damage");
+        if (!entries.length) {
+            if (box) box.remove();
+            return;
+        }
+        if (!box) {
+            box = document.createElement("div");
+            box.id = "boss-damage";
+            document.body.appendChild(box);
+        }
+        const fmt = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+        const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+        const me = String(this.core.gameManager?.player?.name || "");
+        box.innerHTML = `<div class="boss-damage-title">${this.t("boss.dmgTitle")}</div>` + entries.map(([boss, v]) =>
+            `<div class="boss-damage-boss">${boss}</div>` + v.top.map((e, i) =>
+                `<div class="boss-damage-row${e.n === me ? " me" : ""}"><span>${i + 1}. ${esc(e.n)}</span><b>${fmt(e.d)}</b></div>`).join("")).join("");
+        clearTimeout(this._bossDamageTimer);
+        this._bossDamageTimer = setTimeout(() => this.renderBossDamage(), 8200);
+    }
+
     // Small panel listing the three world bosses: on the map or respawning.
     updateBossPanel () {
         const now = Date.now();
@@ -9651,6 +10022,14 @@ export default class UIManager {
         ];
         const players = this.core.gameManager?.players || [];
         const isAlive = (b) => players.some((p) => String(p?.name || "").endsWith(b.key));
+        // Every few minutes, while a boss is alive, remind everyone that bosses are a team effort
+        if (bosses.some(isAlive) && this.core.gameManager?.player) {
+            if (!this._bossTeamUpAt) this._bossTeamUpAt = now - 240000; // first reminder about a minute in
+            if (now - this._bossTeamUpAt >= 300000) {
+                this._bossTeamUpAt = now;
+                this.addChatMessage("System", this.t("boss.teamUp"), "#60eaff");
+            }
+        }
         let panel = document.getElementById("boss-panel");
         if (!bosses.some(isAlive) && !panel) return;
         if (!panel) {
@@ -9666,8 +10045,14 @@ export default class UIManager {
         }
         const rows = bosses.map((b) => {
             const alive = isAlive(b);
+            const boss = players.find((p) => String(p?.name || "").endsWith(b.key));
+            const bossMax = { GLACIUS: 30000, SOLARIS: 24000, PYROS: 18000 }[b.key] || 0;
+            const pct = alive && boss && bossMax ? Math.max(0, Math.min(100, Math.round((boss.targetHealth / bossMax) * 100))) : 0;
+            const state = alive ? `${pct}%` : this.t("boss.respawning");
             return `<div class="boss-panel-row${alive ? "" : " boss-panel-down"}"><span style="color:${b.color}">${b.label}</span>`
-                + `<em>LV ${b.lv}</em><b>${alive ? this.t("boss.alive") : this.t("boss.respawning")}</b></div>`;
+                + `<em>LV ${b.lv}</em><b>${state}</b>`
+                + (alive ? `<i class="boss-panel-hp"><u style="width:${pct}%;background:${b.color}"></u></i>` : "")
+                + `</div>`;
         }).join("");
         panel.innerHTML = `<div class="boss-panel-title">${this.t("boss.panelTitle")}</div>${rows}`;
 

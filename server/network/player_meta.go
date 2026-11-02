@@ -40,7 +40,12 @@ func clampLevel(n int) uint32 {
 func encodePlayerLevel(player *game.Player) []byte {
 	buffer := new(bytes.Buffer)
 	buffer.WriteByte(byte(player.ID))
-	buffer.WriteByte(byte(player.AccountLevel.Load()))
+	// Level is 1..40, so the top bit is free: it carries the supporter badge
+	levelByte := byte(player.AccountLevel.Load())
+	if player.Supporter.Load() {
+		levelByte |= 0x80
+	}
+	buffer.WriteByte(levelByte)
 	return EncodeMessage(Message{Type: MessageTypePlayerLevel, Payload: buffer.Bytes()})
 }
 
@@ -95,6 +100,16 @@ func loadAccountLevelAsync(player *game.Player, progressUserID string) {
 			lv = clampLevel(int(level.Int64))
 		}
 		player.AccountLevel.Store(lv)
+
+		// Supporter: holds a skin that the Discord roles (Apoiador / Server Booster) unlocked
+		var supporter bool
+		serr := db.QueryRowContext(ctx,
+			`SELECT EXISTS (SELECT 1 FROM public.user_skins WHERE user_id::text = $1 AND unlock_method LIKE 'role%' AND skin_name IN ('Sakura','Abyss','Synthwave','Emerald','Halo'))`, progressUserID,
+		).Scan(&supporter)
+		if serr != nil {
+			log.Printf("account supporter: load failed: %v", serr)
+		}
+		player.Supporter.Store(supporter)
 		broadcastPlayerLevel(player)
 	}()
 }

@@ -26,6 +26,7 @@
     "worker-loader": "^3.0.8"
   },
   "dependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
     "@supabase/supabase-js": "^2.49.8",
     "html-webpack-plugin": "^5.6.3"
   }

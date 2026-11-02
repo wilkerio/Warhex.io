@@ -111,29 +111,47 @@ export default class Wall extends Building {
     }
 
     _renderMicroGenerator (context) {
-        // Same round body as the wall, but cyan: glowing rim, pulsing energy ring and a hex core
+        // Not a wall: a hexagonal power cell. Dark hex shell with accent rim, four energy pips
+        // on the corners, a pulsing glow and a lightning bolt in the middle.
         const pulse = 0.5 + 0.5 * Math.sin(Date.now() * this.animationSpeed * 2 + this.animationOffset);
-        this._drawCircle(context, 0, 0, this.size, this._body(0.45), this._accent(), 3);
+        if (!this.points[1]) this.points[1] = Shapes.getPolygonPoints(this.size * 1.02, 6);
+        this._drawPolygon(context, this.points[1], this._body(0.45), this._accent(), 3);
 
         context.save();
-        context.globalAlpha = 0.18 + 0.22 * pulse;
+        context.globalAlpha = 0.2 + 0.25 * pulse;
         context.fillStyle = this._accent();
         context.beginPath();
-        context.arc(0, 0, this.size * 0.7, 0, Math.PI * 2);
+        context.arc(0, 0, this.size * 0.5, 0, Math.PI * 2);
         context.fill();
         context.restore();
 
+        // Corner pips
         context.save();
-        context.strokeStyle = this._accent();
-        context.globalAlpha = 0.5;
-        context.lineWidth = 1.5;
-        context.beginPath();
-        context.arc(0, 0, this.size * (0.62 + 0.08 * pulse), 0, Math.PI * 2);
-        context.stroke();
+        context.fillStyle = this._accentLight();
+        for (let i = 0; i < 6; i++) {
+            const angle = (Math.PI / 3) * i;
+            context.beginPath();
+            context.arc(Math.cos(angle) * this.size * 0.78, Math.sin(angle) * this.size * 0.78, this.size * 0.07, 0, Math.PI * 2);
+            context.fill();
+        }
         context.restore();
 
+        // Lightning bolt
+        const s = this.size;
         context.save();
-        this._drawPolygon(context, this.points[0], this._accentLight(), this._accent(), 2);
+        context.beginPath();
+        context.moveTo(s * 0.1, -s * 0.42);
+        context.lineTo(-s * 0.24, s * 0.06);
+        context.lineTo(-s * 0.02, s * 0.06);
+        context.lineTo(-s * 0.1, s * 0.42);
+        context.lineTo(s * 0.24, -s * 0.08);
+        context.lineTo(s * 0.02, -s * 0.08);
+        context.closePath();
+        context.fillStyle = this._accentLight();
+        context.fill();
+        context.lineWidth = 1.5;
+        context.strokeStyle = this._accent();
+        context.stroke();
         context.restore();
     }
 

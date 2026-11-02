@@ -90,6 +90,17 @@ func getSpawnGridCell(index int) (int, int) {
 	}
 }
 
+// spawnSlotPosition turns a grid cell into a world position. Odd rows are shifted by half a step
+// (honeycomb layout) so no base sits directly under another one.
+func spawnSlotPosition(gridX, gridY int) PositionInt {
+	step := int(MIN_PLAYER_SPAWN_DISTANCE)
+	x := gridX * step
+	if absInt(gridY)%2 == 1 {
+		x += step / 2
+	}
+	return PositionInt{X: int16(x), Y: int16(gridY * step)}
+}
+
 func calculateMapRadius(numPlayers int) int16 {
 	if numPlayers < 1 {
 		numPlayers = 1
@@ -103,7 +114,7 @@ func calculateMapRadius(numPlayers int) int16 {
 		maxGrid = absInt(gridY)
 	}
 
-	requiredRadius := maxGrid*int(MIN_PLAYER_SPAWN_DISTANCE) + int(MIN_BORDER_DISTANCE) + extraBorderPadding
+	requiredRadius := maxGrid*int(MIN_PLAYER_SPAWN_DISTANCE) + int(MIN_PLAYER_SPAWN_DISTANCE)/2 + int(MIN_BORDER_DISTANCE) + extraBorderPadding
 	if requiredRadius < minRadius {
 		requiredRadius = minRadius
 	}
@@ -211,7 +222,6 @@ func FindFreePosition() PositionInt {
 
 	newPlayerIndex := len(State.Players)
 	mapRadius := calculateMapRadius(newPlayerIndex + 1)
-	step := int(MIN_PLAYER_SPAWN_DISTANCE)
 
 	isValidSlot := func(pos PositionInt) bool {
 		return isWithinMapBounds(pos, mapRadius) &&
@@ -220,10 +230,7 @@ func FindFreePosition() PositionInt {
 
 	// 1) Try deterministic preferred slot first.
 	gridX, gridY := getSpawnGridCell(newPlayerIndex)
-	preferredPos := PositionInt{
-		X: int16(gridX * step),
-		Y: int16(gridY * step),
-	}
+	preferredPos := spawnSlotPosition(gridX, gridY)
 	if isValidSlot(preferredPos) {
 		log.Printf("Player spawned at preferred grid position: X=%d, Y=%d (index %d)", preferredPos.X, preferredPos.Y, newPlayerIndex)
 		return preferredPos
@@ -233,10 +240,7 @@ func FindFreePosition() PositionInt {
 	maxCandidates := len(State.Players) + len(State.NeutralBases) + 256
 	for i := 0; i < maxCandidates; i++ {
 		gridX, gridY := getSpawnGridCell(i)
-		pos := PositionInt{
-			X: int16(gridX * step),
-			Y: int16(gridY * step),
-		}
+		pos := spawnSlotPosition(gridX, gridY)
 		if !isValidSlot(pos) {
 			continue
 		}
@@ -269,17 +273,11 @@ func FindFreeRelocationPosition(excludePlayerID ID) (PositionInt, bool) {
 	for _, neutralBase := range State.NeutralBases {
 		occupiedPositions = append(occupiedPositions, neutralBase.Base.GetPosition())
 	}
-
 	mapRadius := calculateMapRadius(len(State.Players))
-	step := int(MIN_PLAYER_SPAWN_DISTANCE)
-
 	maxCandidates := len(State.Players) + len(State.NeutralBases) + 64
 	for i := 0; i < maxCandidates; i++ {
 		gridX, gridY := getSpawnGridCell(i)
-		pos := PositionInt{
-			X: int16(gridX * step),
-			Y: int16(gridY * step),
-		}
+		pos := spawnSlotPosition(gridX, gridY)
 
 		if !isWithinMapBounds(pos, mapRadius) {
 			continue
@@ -302,7 +300,14 @@ func IsRelocationSlotAvailable(pos PositionInt, excludePlayerID ID) bool {
 	if step <= 0 {
 		return false
 	}
-	if pos.X%step != 0 || pos.Y%step != 0 {
+	if pos.Y%step != 0 {
+		return false
+	}
+	rowOffset := int16(0)
+	if (pos.Y/step)%2 != 0 {
+		rowOffset = step / 2
+	}
+	if (pos.X-rowOffset)%step != 0 {
 		return false
 	}
 

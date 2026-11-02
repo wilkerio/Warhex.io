@@ -1,5 +1,6 @@
 //? Game Leaderboard 
 import Player from "../entities/Player.js";
+import { checkScoreMilestone } from "../EasterEggs.js";
 // Menu Leaderboard is handled in UIManager
 export default class Leaderboard {
     constructor(core) {
@@ -106,6 +107,7 @@ export default class Leaderboard {
 
             if (change.playerId === currentPlayerId) {
                 this.currentPlayerScore = newScoreValue;
+                checkScoreMilestone(newScoreValue, this.core.uiManager);
             }
 
             if (!existingPlayer || existingPlayer.parsedScore !== newScoreValue) {
@@ -119,7 +121,7 @@ export default class Leaderboard {
                     // Add new player
                     this.players.push({
                         id: change.playerId,
-                        name: this.core.gameManager.getPlayerById(change.playerId).name,
+                        name: this.core.gameManager.getPlayerById(change.playerId)?.name || "",
                         score: formattedScore,
                         parsedScore: newScoreValue
                     });
@@ -175,7 +177,10 @@ export default class Leaderboard {
             const nameSpan = document.createElement('span');
             nameSpan.classList.add('name');
             const clanTag = Player.clanTags.get(player.id);
-            nameSpan.textContent = clanTag ? `[${clanTag}] ${player.name}` : player.name;
+            // The score update can arrive before the player itself: look the name up again when drawing
+            if (!player.name) player.name = this.core.gameManager.getPlayerById(player.id)?.name || "";
+            const shownName = player.name || "...";
+            nameSpan.textContent = clanTag ? `[${clanTag}] ${shownName}` : shownName;
             if (this.core?.networkManager?.isOwnerDisplayName?.(player.name)) {
                 playerContainer.classList.add("owner-entry");
                 nameSpan.classList.add("owner-name");
@@ -185,7 +190,8 @@ export default class Leaderboard {
                 if (this.core?.uiManager?.tutorialActionMarks) {
                     this.core.uiManager.tutorialActionMarks.leaderboardNickAt = Date.now();
                 }
-                this.core.camera.setPosition(this.core.gameManager.getPlayerById(player.id).position, true);
+                const target = this.core.gameManager.getPlayerById(player.id);
+                if (target) this.core.camera.setPosition(target.position, true);
             };
 
             nameSpan.addEventListener('click', onNameClick);

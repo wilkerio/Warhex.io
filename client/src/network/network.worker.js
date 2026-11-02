@@ -175,6 +175,8 @@ function decodePayload (messageType, payload) {
         [MessageTypes.CLAN_STATE]: decodeJson,
         [MessageTypes.CLAN_CHAT]: decodeJson,
         [MessageTypes.CLAN_TAG]: decodeJson,
+        [MessageTypes.BOSS_DAMAGE]: decodeJson,
+        [MessageTypes.SMOKE]: decodeJson,
         [MessageTypes.PLAYER_LEVEL]: decodePlayerLevel,
         [MessageTypes.SPAWN_UNIT]: decodeSpawnUnit,
         [MessageTypes.UNITS_POSITION_UPDATE]: decodeUnitsPositionUpdate,
@@ -973,7 +975,8 @@ function decodeJson (payload) {
 
 function decodePlayerLevel (payload) {
     const dataView = new DataView(payload);
-    return { playerID: dataView.getUint8(0), level: dataView.getUint8(1) };
+    const levelByte = dataView.getUint8(1);
+    return { playerID: dataView.getUint8(0), level: levelByte & 0x7F, supporter: (levelByte & 0x80) !== 0 };
 }
 
 function decodeBossTag (payload) {

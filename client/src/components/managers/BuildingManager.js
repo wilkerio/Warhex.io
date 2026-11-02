@@ -3069,6 +3069,65 @@ export class BuildingManager {
         return queue;
     }
 
+    // Autogens packing model. Equal circles pack densest on a hexagonal lattice (density pi/sqrt(12)),
+    // so we search lattice rotation and offset for the one that fits the most generators inside the
+    // allowed ring, then add a fine polar scan to fill any leftover gap the lattice cannot reach.
+    // Every candidate is still validated by canAutoPlaceGenerator, so collisions stay impossible.
+    buildAutogensPackedCandidates (base, generatorSize) {
+        const { minRadius, maxRadius } = this.getPlacementRadiusRangeForType(base, BuildingTypes.GENERATOR, generatorSize);
+        if (!(maxRadius >= minRadius)) return [];
+
+        const cx = base.position.x;
+        const cy = base.position.y;
+        const spacing = generatorSize * 2 + 1.5;
+        const rowStep = spacing * Math.sqrt(3) / 2;
+        const reach = Math.ceil(maxRadius / rowStep) + 2;
+
+        const buildLattice = (theta, u, v) => {
+            const cos = Math.cos(theta);
+            const sin = Math.sin(theta);
+            const points = [];
+            for (let j = -reach; j <= reach; j++) {
+                const rowShift = (Math.abs(j) % 2) * 0.5;
+                for (let i = -reach; i <= reach; i++) {
+                    const lx = (i + rowShift + u) * spacing;
+                    const ly = (j + v) * rowStep;
+                    const x = lx * cos - ly * sin;
+                    const y = lx * sin + ly * cos;
+                    const r = Math.hypot(x, y);
+                    if (r >= minRadius && r <= maxRadius) points.push({ x: cx + x, y: cy + y, r });
+                }
+            }
+            return points;
+        };
+
+        let best = [];
+        const thetaSteps = 12;
+        const offsetSteps = 6;
+        for (let t = 0; t < thetaSteps; t++) {
+            const theta = (Math.PI / 3) * (t / thetaSteps);
+            for (let a = 0; a < offsetSteps; a++) {
+                for (let b = 0; b < offsetSteps; b++) {
+                    const points = buildLattice(theta, a / offsetSteps, b / offsetSteps);
+                    if (points.length > best.length) best = points;
+                }
+            }
+        }
+        best.sort((p, q) => p.r - q.r || Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx));
+
+        const fine = [];
+        const step = Math.max(4, generatorSize * 0.4);
+        for (let r = minRadius; r <= maxRadius + 0.01; r += step) {
+            const count = Math.max(8, Math.ceil((Math.PI * 2 * r) / step));
+            for (let k = 0; k < count; k++) {
+                const angle = (Math.PI * 2 * k) / count;
+                fine.push({ x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) });
+            }
+        }
+
+        return [...best, ...fine];
+    }
+
     buildAutogensPresetCandidates (base) {
         if (!base) return [];
         const candidates = [];
@@ -3325,7 +3384,11 @@ export class BuildingManager {
             allUnits.push(...(p.units || []));
         });
 
+        // Classic layout first (the hand-tuned socket rings); the packed model stays as a fallback only.
         let candidates = this.buildAutogensPresetCandidates(base);
+        if (!Array.isArray(candidates) || candidates.length === 0) {
+            candidates = this.buildAutogensPackedCandidates(base, generatorSize);
+        }
         if (!Array.isArray(candidates) || candidates.length === 0) {
             candidates = this.getAutoGeneratorCandidates(base, generatorSize);
         }
@@ -3358,6 +3421,11 @@ export class BuildingManager {
             }
 
             const position = candidates[candidateIndex++];
+            // Cheap reject before the polygon test: two generators cannot overlap.
+            const minGap = generatorSize * 2 - 0.5;
+            if (pendingGenerators.some((g) => Math.hypot(g.position.x - position.x, g.position.y - position.y) < minGap)) {
+                continue;
+            }
             if (!this.canAutoPlaceGenerator(base, position, allUnits, pendingGenerators, generatorSize)) {
                 continue;
             }
@@ -3924,7 +3992,7 @@ export class BuildingManager {
 
         for (let i = 0; i < candidateCount; i++) {
             const cell = Renderer.getSpawnGridCell(i);
-            const x = cell.x * step;
+            const x = cell.x * step + (Math.abs(cell.y) % 2 === 1 ? step / 2 : 0);
             const y = cell.y * step;
 
             if (x < minBound || x > maxBound || y < minBound || y > maxBound) {

@@ -70,9 +70,9 @@ type bossKind struct {
 }
 
 var bossKinds = []bossKind{
-	{"❄ GLACIUS", 30000, 50, 4, 4, 12, true, 8, []BuildingVariant{HEAVY_TURRET, RANGED_TURRET, TWIN_TURRET}, true, 4000, 20, 3 * time.Second, 40 * time.Second, 4, 3 * time.Second, []byte{70, 190, 255}},
-	{"☀ SOLARIS", 24000, 35, 3, 3, 10, true, 5, []BuildingVariant{GATLING_TURRET, HEAVY_TURRET, RANGED_TURRET}, true, 3000, 15, 3 * time.Second, 40 * time.Second, 3, 5 * time.Second, []byte{255, 170, 50}},
-	{"🔥 PYROS", 18000, 25, 2, 3, 8, false, 4, []BuildingVariant{RAPID_TURRET, GATLING_TURRET, RAGE_TURRET}, true, 3000, 30, 2 * time.Second, 25 * time.Second, 2, 7 * time.Second, []byte{255, 70, 60}},
+	{"❄ GLACIUS", 30000, 20, 4, 4, 12, true, 8, []BuildingVariant{HEAVY_TURRET, RANGED_TURRET, TWIN_TURRET}, true, 4000, 20, 3 * time.Second, 40 * time.Second, 4, 3 * time.Second, []byte{70, 190, 255}},
+	{"☀ SOLARIS", 24000, 15, 3, 3, 10, true, 5, []BuildingVariant{GATLING_TURRET, HEAVY_TURRET, RANGED_TURRET}, true, 3000, 15, 3 * time.Second, 40 * time.Second, 3, 5 * time.Second, []byte{255, 170, 50}},
+	{"🔥 PYROS", 18000, 12, 2, 3, 8, false, 4, []BuildingVariant{RAPID_TURRET, GATLING_TURRET, RAGE_TURRET}, true, 3000, 30, 2 * time.Second, 25 * time.Second, 2, 7 * time.Second, []byte{255, 70, 60}},
 }
 
 func bossEnabled() bool {
@@ -525,6 +525,18 @@ func awardBossKill(killer *Player, victim *Player) {
 	case 2:
 		powerBonus = 8000
 	}
+	// Hidden line for a flawless kill: the slayer never lost a single building
+	if killer.BuildingsLost.Load() == 0 {
+		bossSay(victim, bossFlawlessLine(victim.Name[:]))
+		if OnEasterEgg != nil {
+			upper := strings.ToUpper(string(victim.Name[:]))
+			for _, key := range []string{"glacius", "solaris", "pyros"} {
+				if strings.Contains(upper, strings.ToUpper(key)) {
+					OnEasterEgg("boss:flawless:"+key, strings.TrimSpace(strings.Trim(string(killer.Name[:]), string(rune(0)))))
+				}
+			}
+		}
+	}
 	killer.AwardBossPoints(reward)
 	killer.AwardRepairPoints(repairPoints)
 	killer.Resources.Power.Increment(powerBonus)
@@ -549,4 +561,18 @@ func awardBossKill(killer *Player, victim *Player) {
 		go OnBossKill(killer) // saves the kill and broadcasts the tag (set by the network package)
 	}
 	TriggerChatMessageEvent(victim.ID, []byte(fmt.Sprintf("%s slayed %s: +%d boss points, +%d repair points, +%d aura. BOSS SLAYER!", getPlayerName(killer), getPlayerName(victim), reward, repairPoints, powerBonus)))
+}
+
+// bossFlawlessLine is the secret last word of a boss beaten by someone who never lost a building.
+func bossFlawlessLine(rawName []byte) string {
+	name := strings.ToUpper(string(rawName))
+	switch {
+	case strings.Contains(name, "GLACIUS"):
+		return "Not one wall fell... the cold bows to you. / Nenhum muro caiu... o gelo se curva a você. / Ni un muro cayó... el frío se inclina ante ti."
+	case strings.Contains(name, "SOLARIS"):
+		return "Flawless. Even the sun could not burn you. / Perfeito. Nem o sol conseguiu te queimar. / Perfecto. Ni el sol pudo quemarte."
+	case strings.Contains(name, "PYROS"):
+		return "You walked through my fire untouched... legend. / Você atravessou meu fogo sem um arranhão... lenda. / Cruzaste mi fuego sin un rasguño... leyenda."
+	}
+	return "Flawless victory. / Vitória perfeita. / Victoria perfecta."
 }

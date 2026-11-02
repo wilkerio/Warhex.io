@@ -1,5 +1,6 @@
 import Core from "./components/Core.js";
 import CrazyGamesBridge from "./integrations/CrazyGamesBridge.js";
+import { initDiscordActivity } from "./integrations/DiscordActivity.js";
 import { consumeOAuthCallbackSession } from "./network/supabaseClient.js";
 
 const USER_SCRIPT_FILENAME_PATTERN = /\.user\.js(?:$|\?)/i;
@@ -92,6 +93,13 @@ async function bootstrap() {
         }
     } catch (oauthError) {
         console.error("OAuth bootstrap processing error:", oauthError);
+    }
+
+    // Inside a Discord voice channel (Activity): hook the SDK before the game connects
+    try {
+        await initDiscordActivity(getLoadBalancerAddress());
+    } catch (activityError) {
+        console.error("Discord Activity setup failed:", activityError);
     }
 
     const platformBridge = new CrazyGamesBridge();

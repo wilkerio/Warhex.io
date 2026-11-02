@@ -19,7 +19,24 @@ type Building struct {
 	RemoveFlag            bool          // Flag to mark unit for removal
 	HasRally              bool          // Barracks only: new units walk to RallyPoint right after spawning
 	RallyPoint            PositionFloat // Where this barracks sends its new units
+	boughtVariants        map[BuildingVariant]bool // Armory: every upgrade can be bought once per building
 	sync.RWMutex
+}
+
+// HasBoughtVariant reports whether this armory already bought the given upgrade.
+func (b *Building) HasBoughtVariant(v BuildingVariant) bool {
+	b.RLock()
+	defer b.RUnlock()
+	return b.boughtVariants[v]
+}
+
+func (b *Building) markVariantBought(v BuildingVariant) {
+	b.Lock()
+	defer b.Unlock()
+	if b.boughtVariants == nil {
+		b.boughtVariants = make(map[BuildingVariant]bool)
+	}
+	b.boughtVariants[v] = true
 }
 
 func (b *Building) GetRotation() float64 {

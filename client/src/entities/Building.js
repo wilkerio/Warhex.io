@@ -162,10 +162,12 @@ export default class Building extends Renderable {
         const dy = this.position.y - basePosition.y;
         const baseAngle = Math.atan2(dy, dx);
         const angle = baseAngle + this.getPlacementRotationAngle();
-        const distance = Math.sqrt(dx * dx + dy * dy) * targetScale;
+        // Aim from the building's own position (that is what the polygon rotation reads), so the
+        // facing is exactly baseAngle + rotation step, like the server computes it.
+        const reach = Math.max(1, Math.sqrt(dx * dx + dy * dy) * (targetScale - 1));
         this.setTargetPoint({
-            x: basePosition.x + Math.cos(angle) * distance,
-            y: basePosition.y + Math.sin(angle) * distance
+            x: this.position.x + Math.cos(angle) * reach,
+            y: this.position.y + Math.sin(angle) * reach
         });
     }
 

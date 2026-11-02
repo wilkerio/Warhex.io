@@ -56,6 +56,31 @@ function decodeXml(text) {
     .replace(/&#39;/g, "'");
 }
 
+// The RSS feed can lag behind by an hour or more (Shorts especially). Reading the channel tabs
+// catches a new upload within one poll; titles come from the oEmbed endpoint.
+async function fetchTabVideos(handleOrId, known) {
+  const base = String(handleOrId).startsWith("UC") ? `https://www.youtube.com/channel/${handleOrId}` : `https://www.youtube.com/${String(handleOrId).startsWith("@") ? handleOrId : "@" + handleOrId}`;
+  const found = [];
+  for (const tab of ["videos", "shorts"]) {
+    try {
+      const res = await fetch(`${base}/${tab}`, { headers: { ...UA, "Accept-Language": "pt-BR,pt;q=0.9" } });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const ids = [...new Set([...html.matchAll(/"videoId":"([\w-]{11})"/g)].map((m) => m[1]))].slice(0, 5);
+      for (const id of ids) if (!known.has(id) && !found.some((v) => v.id === id)) found.push({ id, title: "", url: `https://www.youtube.com/watch?v=${id}` });
+    } catch (error) {
+      /* the tab scrape is only a faster second source */
+    }
+  }
+  for (const video of found) {
+    try {
+      const r = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(video.url)}&format=json`, { headers: UA });
+      if (r.ok) video.title = (await r.json()).title || "";
+    } catch (error) { /* title stays empty */ }
+  }
+  return found;
+}
+
 async function fetchVideos(channelId) {
   const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { headers: UA });
   if (!res.ok) throw new Error(`feed ${res.status}`);
@@ -115,6 +140,11 @@ function startYouTubeNotify(client) {
       if (!channelId) throw new Error("channel id not found");
       const videos = await fetchVideos(channelId);
       const state = loadState();
+      if (state.seeded) {
+        const known = new Set([...videos.map((v) => v.id), ...state.seen]);
+        const extra = await fetchTabVideos(process.env.YOUTUBE_CHANNEL || channelId, known);
+        videos.unshift(...extra);
+      }
       if (!state.seeded) {
         // First run: remember what already exists so old videos are not announced.
         state.seen = videos.map((v) => v.id);
@@ -138,4 +168,4 @@ function startYouTubeNotify(client) {
   setInterval(tick, POLL_MS);
 }
 
-module.exports = { startYouTubeNotify, postVideoNotice, resolveChannelId, fetchVideos };
+module.exports = { startYouTubeNotify, postVideoNotice, resolveChannelId, fetchVideos, fetchTabVideos };

@@ -1,4 +1,5 @@
 import ThemeManager from "../components/managers/ThemeManager.js";
+import { secretUnitColor } from "../EasterEggs.js";
 import Renderable from "../components/Renderable.js";
 import Building from "./Building.js";
 import { BuildingSizes, UnitTypes, getUnitDetails } from "../network/constants.js";
@@ -193,6 +194,41 @@ export default class Unit extends Renderable {
             this.renderShadow(context, worldPosition);
         }
         context.globalAlpha = this.alpha;
+
+        // Secret-nick owners: their soldiers glow in the owner's style colour
+        if (this.secretStyle) {
+            const glowColor = secretUnitColor(this.secretStyle);
+            if (glowColor) {
+                context.save();
+                context.strokeStyle = glowColor;
+                context.globalAlpha = 0.5 + 0.3 * Math.sin(Date.now() / 220 + this.size);
+                context.lineWidth = 3;
+                if (this.secretStyle.aura) {
+                    const ug = context.createRadialGradient(worldPosition.x, worldPosition.y, this.size * 0.5, worldPosition.x, worldPosition.y, this.size * 2.4);
+                    ug.addColorStop(0, this.secretStyle.aura + "55");
+                    ug.addColorStop(1, this.secretStyle.aura + "00");
+                    context.save();
+                    context.globalAlpha = 1;
+                    context.fillStyle = ug;
+                    context.beginPath();
+                    context.arc(worldPosition.x, worldPosition.y, this.size * 2.4, 0, Math.PI * 2);
+                    context.fill();
+                    context.restore();
+                }
+                context.beginPath();
+                context.arc(worldPosition.x, worldPosition.y, this.size + 5, 0, Math.PI * 2);
+                context.stroke();
+                if (this.secretStyle.orbit && this.secretStyle.orbit.length) {
+                    const a = Date.now() / 500 + this.size;
+                    context.globalAlpha = 0.9;
+                    context.font = "11px sans-serif";
+                    context.textAlign = "center";
+                    context.textBaseline = "middle";
+                    context.fillText(this.secretStyle.orbit[0], worldPosition.x + Math.cos(a) * (this.size + 9), worldPosition.y + Math.sin(a) * (this.size + 9));
+                }
+                context.restore();
+            }
+        }
 
         // Add health bar rendering here (Commander/Tri Commander don't show health bars)
         if (this.type !== UnitTypes.COMMANDER && this.type !== UnitTypes.TRI_COMMANDER && this.health < this.maxHealth) { // Only show if not full health

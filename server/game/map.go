@@ -56,7 +56,8 @@ func generateBushes(centers []PositionInt, neutralBases []PositionInt, radius fl
 		return true
 	}
 
-	for len(bushes) < numBushes {
+	// Capped so a crowded map (many neutral bases) can never spin forever.
+	for attempts := 0; len(bushes) < numBushes && attempts < numBushes*500; attempts++ {
 		// Generate random position within a rectangle
 		bushX := int16(rand.Float64()*2*radius - radius) // -radius to +radius
 		bushY := int16(rand.Float64()*2*radius - radius)
@@ -91,7 +92,7 @@ func generateRocks(centers []PositionInt, neutralBases []PositionInt, radius flo
 	}
 
 	// Generate large rocks first
-	for len(rocks) < numRocks/2 { // Generate half as large rocks
+	for attempts := 0; len(rocks) < numRocks/2 && attempts < numRocks*500; attempts++ { // Generate half as large rocks
 		// Generate random position within a rectangle
 		rockX := int16(rand.Float64()*2*radius - radius)
 		rockY := int16(rand.Float64()*2*radius - radius)
@@ -146,7 +147,7 @@ func generateRocks(centers []PositionInt, neutralBases []PositionInt, radius flo
 	}
 
 	// Generate remaining small rocks
-	for len(rocks) < numRocks {
+	for attempts := 0; len(rocks) < numRocks && attempts < numRocks*500; attempts++ {
 		// Generate random position within a rectangle
 		rockX := int16(rand.Float64()*2*radius - radius)
 		rockY := int16(rand.Float64()*2*radius - radius)
@@ -174,21 +175,24 @@ func generateRocks(centers []PositionInt, neutralBases []PositionInt, radius flo
 	return rocks
 }
 
-// neutralBasesEnabled lets the neutral base be switched off with NEUTRAL_BASES=off (on by default).
+// neutralBasesEnabled keeps neutral bases off unless NEUTRAL_BASES=on.
 func neutralBasesEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEUTRAL_BASES"))) {
-	case "0", "off", "false", "no":
-		return false
-	default:
+	case "1", "on", "true", "yes":
 		return true
+	default:
+		return false
 	}
 }
 
 func generateRectangularGameMap() (playerPositions, neutralPositions []PositionInt) {
-	// Player positions are dynamic (map grows with the player count). One neutral base waits
-	// at the centre of the map; players spawn around it (spawn code avoids neutral bases).
+	// Player positions are dynamic (map grows with the player count). Neutral bases wait
+	// between spawn cells; players spawn around it (spawn code avoids neutral bases).
 	if neutralBasesEnabled() {
-		neutralPositions = append(neutralPositions, PositionInt{X: 0, Y: 0})
+		// Four midpoints between the spawn grid cells (the centre cell is a spawn), so every spawn has one close.
+		neutralPositions = append(neutralPositions,
+			PositionInt{X: -750, Y: -750}, PositionInt{X: 750, Y: -750},
+			PositionInt{X: -750, Y: 750}, PositionInt{X: 750, Y: 750})
 	}
 	return nil, neutralPositions
 }

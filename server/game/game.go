@@ -119,7 +119,8 @@ func startRegenerationLoop() {
 	for range ticker.C {
 		State.RLock()
 		for _, player := range State.Players {
-			if !player.Base.Health.hasMaxHealth() && !player.WasBaseDamagedWithin(15*time.Second) {
+			// World bosses never heal their core: damage dealt to them stays dealt
+			if !player.IsBoss && !player.Base.Health.hasMaxHealth() && !player.WasBaseDamagedWithin(15*time.Second) {
 				player.Base.Health.Increment(PLAYER_HEALTH_REGENERATION)
 				TriggerBaseHealthUpdateEvent(player.Base)
 			}
@@ -1630,6 +1631,12 @@ func checkBulletCollisions(player *Player, players []*Player, neutrals []*Neutra
 						otherPlayer.Base.RemoveBullet(bullet.ID)
 					}
 
+					// World bosses: unit shots (tanks) that hit the fortress also chip the core,
+					// still through the shield divisor. Normal players keep the old rules.
+					if player.IsBoss && !player.IsMarkedForRemoval() && !(player.HasProtection() && !AreDuelOpponents(player, otherPlayer)) {
+						applyUnitBulletCoreDamage(player, otherPlayer, bulletHealth)
+					}
+
 					isAlive = building.TakeDamage(bulletHealth)
 					if !isAlive { // Unit is destroyed
 						building.MarkForRemoval()
@@ -1677,27 +1684,7 @@ func checkBulletCollisions(player *Player, players []*Player, neutrals []*Neutra
 				otherPlayer.Base.RemoveBullet(bullet.ID)
 			}
 
-			isBaseAlive := player.Base.TakeDamage(bulletHealth)
-			player.RecordBossContribution(otherPlayer, bulletHealth)
-			if isBaseAlive && isPlayerBaseDefeated(player.Base) {
-				isBaseAlive = false
-			}
-			if !isBaseAlive {
-				if !player.IsMarkedForRemoval() {
-					scoreIncrement := player.Score / 2
-					powerIncrement := math.Min((float64(player.Score)/100)*10, 6000)
-					otherPlayer.IncrementScoreAllowDuel(scoreIncrement)
-					otherPlayer.IncrementKills(1)
-					otherPlayer.AwardRepairPoints(RepairPointsPerKill)
-					awardBossKill(otherPlayer, player)
-					ApplyOwnerKillReward(otherPlayer)
-					otherPlayer.Resources.Power.Increment(uint16(powerIncrement))
-					player.MarkForRemoval()
-					TriggerPlayerKilledEvent(player, otherPlayer)
-				}
-			} else {
-				TriggerBaseHealthUpdateEvent(player.Base)
-			}
+			applyUnitBulletCoreDamage(player, otherPlayer, bulletHealth)
 
 			// Core retaliates: closest attacking unit also takes damage.
 			var (
@@ -1871,6 +1858,31 @@ func checkBulletCollisions(player *Player, players []*Player, neutrals []*Neutra
 				}
 			}
 		}
+	}
+}
+
+// applyUnitBulletCoreDamage hits victim's core with a unit-fired bullet and resolves the kill.
+func applyUnitBulletCoreDamage(victim *Player, attacker *Player, damage uint16) {
+	isBaseAlive := victim.Base.TakeDamage(damage)
+	victim.RecordBossContribution(attacker, damage)
+	if isBaseAlive && isPlayerBaseDefeated(victim.Base) {
+		isBaseAlive = false
+	}
+	if !isBaseAlive {
+		if !victim.IsMarkedForRemoval() {
+			scoreIncrement := victim.Score / 2
+			powerIncrement := math.Min((float64(victim.Score)/100)*10, 6000)
+			attacker.IncrementScoreAllowDuel(scoreIncrement)
+			attacker.IncrementKills(1)
+			attacker.AwardRepairPoints(RepairPointsPerKill)
+			awardBossKill(attacker, victim)
+			ApplyOwnerKillReward(attacker)
+			attacker.Resources.Power.Increment(uint16(powerIncrement))
+			victim.MarkForRemoval()
+			TriggerPlayerKilledEvent(victim, attacker)
+		}
+	} else {
+		TriggerBaseHealthUpdateEvent(victim.Base)
 	}
 }
 
@@ -2537,6 +2549,9 @@ func handleUnitDestroyed(unit *Unit, killer *Player) {
 func handleBuildingDestroyed(building *Building, base *Base, killer *Player) {
 	ok := base.RemoveBuilding(building.ID)
 	if ok {
+		if owner, isPlayer := base.Owner.(*Player); isPlayer && owner != nil {
+			owner.BuildingsLost.Add(1)
+		}
 		grantDestroyRewardForBuilding(killer, building)
 		TriggerBuildingRemovedEvent(base, building)
 	}

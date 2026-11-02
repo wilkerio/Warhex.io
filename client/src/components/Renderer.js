@@ -1,4 +1,5 @@
 import Renderable from "./Renderable.js";
+import { playerStyle } from "../EasterEggs.js";
 import Player from "../entities/Player.js";
 import Effect from "../entities/effects/Effect.js";
 import ThemeManager from "./managers/ThemeManager.js";
@@ -51,7 +52,7 @@ export class Renderer {
         const spawnStep = 1500;
         const { x, y } = Renderer.getSpawnGridCell(safePlayerCount - 1);
         const maxGrid = Math.max(Math.abs(x), Math.abs(y));
-        const radius = Math.max(minRadius, maxGrid * spawnStep + borderDistance + extraBorderPadding);
+        const radius = Math.max(minRadius, maxGrid * spawnStep + spawnStep / 2 + borderDistance + extraBorderPadding);
         return radius * 2;
     }
 
@@ -656,8 +657,10 @@ export class Renderer {
     }
 
     _renderQueues(context, camera, deltaTime) {
+        // Visibility is refreshed every frame: players spawn, leave and move while the camera is
+        // idle, and a stale list hid their bases and bullets until the camera moved again.
+        this._updateVisiblePlayers();
         if (this.cameraMoved || this.cameraZoomChanged) {
-            this._updateVisiblePlayers();
             this.cameraMoved = false; // Reset the flag after checking visibility
             this.cameraZoomChanged = false; // Reset zoom change flag
 
@@ -684,6 +687,9 @@ export class Renderer {
         const unitsOver = [];
 
         for (const player of this.queues.player) {
+            const ownerStyle = playerStyle(player);
+            for (const unit of player.units) unit.secretStyle = ownerStyle;
+            for (const unit of player.spawningUnits) unit.secretStyle = ownerStyle;
             for (const unit of player.spawningUnits) {
                 let isUnder = false;
                 for (const p of this.visiblePlayers) {

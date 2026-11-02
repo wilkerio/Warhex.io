@@ -2,6 +2,11 @@ const { startRankRoleSync } = require("./rankRoles");
 const { startYouTubeNotify } = require("./youtubeNotify");
 const notifyRoles = require("./notifyRoles");
 const { startBumpReminder } = require("./bumpReminder");
+const { startProfileRotator } = require("./profileRotator");
+const { startSkinRoleSync } = require("./skinRoleSync");
+const { startFeedbackServer } = require("./feedbackServer");
+const { startApoiadoresWall } = require("./apoiadoresWall");
+const doei = require("./commands/doei");
 const { Client, GatewayIntentBits, Events, Partials } = require("discord.js");
 const { config } = require("./config");
 const { commandMap, novidade } = require("./commands");
@@ -42,11 +47,16 @@ client.once(Events.ClientReady, (readyClient) => {
   startRankRoleSync(readyClient, process.env.BOT_RANK_ROLES);
   startYouTubeNotify(readyClient);
   startBumpReminder(readyClient);
+  startProfileRotator(readyClient);
+  startSkinRoleSync(readyClient);
+  startFeedbackServer(readyClient);
+  startApoiadoresWall(readyClient);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isButton()) {
     try {
+      if (await doei.handleButton(interaction)) return;
       await notifyRoles.handleButton(interaction);
     } catch (error) {
       console.error("Role button failed:", error);
@@ -58,6 +68,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
   if (interaction.isModalSubmit()) {
     try {
+      if (await doei.handleModal(interaction)) return;
       await novidade.handleModal(interaction);
     } catch (error) {
       console.error("Modal submit failed:", error);

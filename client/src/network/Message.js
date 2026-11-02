@@ -230,6 +230,11 @@ export default class Message {
         return new Message(MessageTypes.CLIENT_ACHIEVEMENTS, bytes);
     }
 
+    static createEggMessage (id) {
+        const bytes = new TextEncoder().encode(JSON.stringify({ id }));
+        return new Message(MessageTypes.CLIENT_EGG, bytes);
+    }
+
     static createClanMessage (obj) {
         const bytes = new TextEncoder().encode(JSON.stringify(obj));
         return new Message(MessageTypes.CLIENT_CLAN, bytes);

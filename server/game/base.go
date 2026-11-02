@@ -336,6 +336,9 @@ func (b *Base) UpgradeBuilding(buildingID ID, variant BuildingVariant) bool {
 	}
 
 	building.Variant = variant
+	if building.Type == ARMORY {
+		building.markVariantBought(variant)
+	}
 	//? Upgraded building => New health
 	building.Health = GetInitialHealth(building.Type, variant)
 
