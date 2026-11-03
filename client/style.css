@@ -9196,3 +9196,18 @@ body.touch canvas { touch-action: none; }
 .season-challenges li.done b { color: #57f287; }
 .season-week-me { margin: 0 0 4px; font-size: .85rem; color: #60eaff; }
 .season-invite-box { margin: 14px 0 8px; font-size: .85rem; opacity: .85; }
+
+/* check-in perks */
+.daily-card h3 { margin: 18px 0 2px; font-size: 16px; }
+.daily-upcoming { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 12px; font-size: 13px; }
+.daily-upcoming b { color: #ffd25a; margin-right: 4px; }
+.daily-upcoming span { background: rgba(143,107,255,.18); border: 1px solid rgba(143,107,255,.4); border-radius: 999px; padding: 3px 10px; }
+.daily-upcoming i { font-style: normal; color: #60eaff; margin-right: 4px; }
+.daily-perks { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 8px; }
+.daily-perk { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #eef2ff; cursor: pointer; font: inherit; }
+.daily-perk em { font-style: normal; font-weight: 700; font-size: 13px; }
+.daily-perk small { color: #b9bfe0; font-size: 11px; }
+.daily-perk.equipped { border-color: #60eaff; box-shadow: 0 0 0 1px #60eaff inset; }
+.daily-perk.locked { opacity: .45; cursor: default; }
+.daily-perk:focus-visible { outline: 2px solid #60eaff; outline-offset: 2px; }
+.daily-swatch { width: 100%; height: 18px; border-radius: 9px; background: rgba(255,255,255,.1); }

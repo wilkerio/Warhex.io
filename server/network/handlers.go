@@ -116,6 +116,8 @@ func handleMessage(conn *websocket.Conn, message []byte) {
 		handleClientAchievements(conn, payload)
 	case MessageTypeClientEgg:
 		handleClientEgg(conn, payload)
+	case MessageTypeClientPerkEquip:
+		handleClientPerkEquip(conn, payload)
 	case MessageTypeClientEngage:
 		handleClientEngage(conn, payload)
 	case MessageTypeClientInvite:
@@ -388,6 +390,7 @@ func handleJoinMessage(conn *websocket.Conn, payload []byte) {
 	broadcastPlayerJoined(player)
 	sendAllBossTags(player)
 	sendAllPacks(player)
+	sendAllFx(player)
 	clanOnPlayerJoined(player)
 	sendAllLevels(player)
 	claimBossWallet(player, bossWalletKey(userData))

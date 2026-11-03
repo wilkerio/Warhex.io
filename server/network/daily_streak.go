@@ -42,6 +42,8 @@ type dailyState struct {
 	Secs     int      `json:"secs"`
 	Packs    []string `json:"packs"`
 	Equipped string   `json:"equipped"`
+	Fx       string   `json:"fx"`   // equipped bullet effect
+	Bush     string   `json:"bush"` // equipped bush colour
 
 	dirty    bool
 	lastSave time.Time
@@ -163,6 +165,8 @@ func dailyView(st *dailyState, today string) map[string]interface{} {
 		"goal":     dailyGoalSeconds,
 		"packs":    st.Packs,
 		"equipped": st.Equipped,
+		"fx":       st.Fx,
+		"bush":     st.Bush,
 	}
 }
 
@@ -235,10 +239,14 @@ func applyDailyAsync(player *game.Player, userID string) {
 		dailyRollover(st, today)
 		view := dailyView(st, today)
 		idx := dailyPackIndex(st.Equipped)
+		fxIdx := dailyFxIndex(st.Fx)
 		dailyMu.Unlock()
 		dailySendState(player.Conn, view, nil)
 		if idx != 0 {
 			dailySetPackOf(player, idx)
+		}
+		if fxIdx != 0 {
+			dailySetFxOf(player, fxIdx)
 		}
 	}()
 }
@@ -247,6 +255,7 @@ type dailyTickAction struct {
 	conn  *websocket.Conn
 	view  map[string]interface{}
 	fresh []string
+	perks []string
 	save  *dailyState
 	user  string
 	pack  *game.Player
@@ -300,9 +309,11 @@ func dailyTick() {
 			} else {
 				st.Streak = 1
 			}
+			oldBest := st.Best
 			if st.Streak > st.Best {
 				st.Best = st.Streak
 			}
+			act.perks = dailyFreshPerks(oldBest, st.Best)
 			st.Last = today
 			st.Secs = dailyGoalSeconds
 			act.fresh = []string{} // non-nil marks "goal just met" for the client
@@ -322,6 +333,7 @@ func dailyTick() {
 			st.dirty = false
 			st.lastSave = now
 			act.view = dailyView(st, today)
+			act.view["freshPerks"] = act.perks
 		} else {
 			st.pushed++
 			if st.pushed >= dailyPushEvery {
@@ -388,5 +400,6 @@ func handleClientDailyEquip(conn *websocket.Conn, payload []byte) {
 func dailyOnPlayerLeft(id game.ID) {
 	dailyMu.Lock()
 	delete(dailyPackOf, id)
+	delete(dailyFxOf, id)
 	dailyMu.Unlock()
 }

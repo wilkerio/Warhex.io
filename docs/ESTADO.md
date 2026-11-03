@@ -66,3 +66,8 @@ Atualizado em 2026-11-01. Nada desta sessão foi commitado: tudo está só no PC
 - Temporadas: Natal (1/12/26–7/1/27), Carnaval (29/1–15/2/27), Páscoa (14/3–5/4/27), Junina (5/6–6/7/27), Halloween (10/10–2/11/27). Skins 57–76 (4 por temporada, imagens `Carnaval_0N`, `Pascoa_0N`, `Junina_0N`, `Halloween_0N`). Tier agora leva o nome do arquivo (`f`) e a temporada o ícone.
 - Cliente: `Engage.js` (store), painel da temporada com desafios, ranking semanal e convite; tela de fim de partida com título (Recruta..Lenda Hex), confete, contagem de pontos, chips de destaques e botão Compartilhar (cartão PNG); pílula de meta na partida; `?convite=CODIGO` guardado até a 1ª partida.
 - NÃO testado em navegador/celular, nem com banco real. "Repetição" = cartão de melhores momentos, não vídeo.
+
+## 2026-11-03 — Check-in: prêmio por dia de sequência (efeito de tiro e cor da moita)
+- Cada dia de sequência pode liberar algo diferente: pacotes (já existiam) + efeitos de tiro (dias 1, 4, 6, 8, 12, 16, 20, 30) + cores de moita (dias 2, 3, 5, 9, 11, 13, 15, 25). Liberado = melhor sequência da conta >= dia (nada extra no banco, só o que está equipado: `fx` e `bush` dentro do estado de `daily_streak`).
+- Servidor: `server/network/daily_perks.go`. Msgs 90 (equipar {k,id}) e 91 (efeito de cada jogador, todos veem). Aviso de novos prêmios no toast da meta diária (`freshPerks`).
+- Cliente: `FX`/`BUSH` em DailyRewards.js (ordem dos efeitos = servidor), rastro e brilho em Bullet.js, paleta em Bush.js (só na tela do dono, recria o sprite ao trocar), painel da sequência com "Próximos prêmios", efeitos e cores. NÃO testado em navegador.

@@ -239,6 +239,10 @@ export default class Message {
         return new Message(MessageTypes.CLIENT_SEASON, new Uint8Array(0));
     }
 
+    static createPerkEquipMessage (kind, id) {
+        return new Message(MessageTypes.CLIENT_PERK_EQUIP, new TextEncoder().encode(JSON.stringify({ k: String(kind), id: String(id || "") })));
+    }
+
     static createEngageRequestMessage () {
         return new Message(MessageTypes.CLIENT_ENGAGE, new Uint8Array(0));
     }

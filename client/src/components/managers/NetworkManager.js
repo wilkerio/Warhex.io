@@ -562,6 +562,7 @@ export default class NetworkManager {
         if (isInMatch) {
             DailyRewards.resolveColor = (id) => this.core.gameManager.players.find((p) => p.id == id)?.color;
             DailyRewards.sendEquip = (slug) => this.sendMessage(Message.createDailyEquipMessage(slug));
+            DailyRewards.sendPerk = (kind, id) => this.sendMessage(Message.createPerkEquipMessage(kind, id));
             Season.requestFresh = () => this.sendMessage(Message.createSeasonRequestMessage());
             Engage.requestFresh = () => this.sendMessage(Message.createEngageRequestMessage());
             if (DailyRewards.loggedIn && !this._inviteSent) {
@@ -1445,6 +1446,7 @@ export default class NetworkManager {
             [MessageTypes.DAILY_STATE, () => DailyRewards.setServerState(payload)],
             [MessageTypes.SEASON_STATE, () => Season.setState(payload)],
             [MessageTypes.ENGAGE_STATE, () => Engage.setState(payload)],
+            [MessageTypes.PLAYER_FX, () => DailyRewards.setPlayerFx(payload.playerID, payload.index)],
             [MessageTypes.PLAYER_PACK, () => DailyRewards.setPlayerPack(payload.playerID, payload.index)],
             [MessageTypes.CLAN_STATE, () => this.handleClanState(payload)],
             [MessageTypes.CLAN_CHAT, () => this.handleClanChat(payload)],

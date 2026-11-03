@@ -1,4 +1,5 @@
 import Renderable from "../components/Renderable.js";
+import DailyRewards from "../components/DailyRewards.js";
 
 // Bushes are drawn once into an offscreen canvas; each frame only blits it.
 const CACHE_SCALE = 2; // crisp when the camera zooms in
@@ -88,17 +89,18 @@ export default class Bush extends Renderable {
         g.restore();
 
         // Dark outer layer with a teal rim: sits well on the violet background
-        this.drawLobes(g, lobes, size * 0.7, "#145a3e");
+        const pal = DailyRewards.bushPalette() || ["#145a3e", "#1b7249", "#2a8f5c", "#7ff0a8", "#3fbf7f"];
+        this.drawLobes(g, lobes, size * 0.7, pal[0]);
         // Lighter band just inside the edge gives volume without outlines
-        this.drawLobes(g, this.buildLobes(size * 0.86, this.createRandom(), 9), size * 0.6, "#1b7249");
+        this.drawLobes(g, this.buildLobes(size * 0.86, this.createRandom(), 9), size * 0.6, pal[1]);
 
         // Mid layer
-        this.drawLobes(g, innerLobes, size * 0.42, "#2a8f5c");
+        this.drawLobes(g, innerLobes, size * 0.42, pal[2]);
 
         // Light crown
         const crown = g.createRadialGradient(-size * 0.12, -size * 0.14, 0, 0, 0, size * 0.5);
-        crown.addColorStop(0, "#7ff0a8");
-        crown.addColorStop(1, "#3fbf7f");
+        crown.addColorStop(0, pal[3]);
+        crown.addColorStop(1, pal[4]);
         this.drawLobes(g, crownLobes, size * 0.22, crown);
 
         // A few leaf highlights
@@ -113,11 +115,12 @@ export default class Bush extends Renderable {
 
         this.sprite = canvas;
         this.spriteExtent = extent;
+        this.spriteKey = DailyRewards.bushKey();
     }
 
     // Rendering
     render(context, camera) {
-        if (!this.sprite) this.buildSprite();
+        if (!this.sprite || this.spriteKey !== DailyRewards.bushKey()) this.buildSprite();
 
         // Adjust position based on camera offset
         const x = this.position.x - camera.x;

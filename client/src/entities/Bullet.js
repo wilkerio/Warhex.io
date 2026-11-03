@@ -2,6 +2,7 @@ import Renderable from "../components/Renderable.js";
 import { BulletTypes } from "../network/constants.js";
 import Shapes from "../components/Shapes.js";
 import ThemeManager from "../components/managers/ThemeManager.js";
+import DailyRewards from "../components/DailyRewards.js";
 
 export default class Bullet extends Renderable {
     constructor (details, color, position = { x: 0, y: 0 }, id = -1) {
@@ -160,9 +161,37 @@ export default class Bullet extends Renderable {
         context.save();
         context.translate(screenX, screenY);
         context.globalAlpha = this.alpha; 
+        this._drawFx(context);
         this._drawPolygon(context, this.points, this.color);
         context.globalAlpha = 1.0;
         context.restore();
+    }
+
+    // Check-in bullet effect: a fading tail behind the bullet and a soft glow (only for owners that unlocked one)
+    _drawFx (context) {
+        const fx = DailyRewards.fxFor(this.color);
+        if (!fx) return;
+        const t = performance.now();
+        const colorAt = (i) => (fx.colors[0] === "rainbow"
+            ? `hsl(${Math.floor((t / 6 + i * 40) % 360)}, 95%, 60%)`
+            : fx.colors[i % fx.colors.length]);
+        const dx = -this.directionX;
+        const dy = -this.directionY;
+        const step = this.size * 1.1;
+        const base = context.globalAlpha;
+        for (let i = 1; i <= 5; i += 1) {
+            context.globalAlpha = base * (0.55 - i * 0.09);
+            context.fillStyle = colorAt(i);
+            context.beginPath();
+            context.arc(dx * step * i, dy * step * i, Math.max(1.5, this.size * (1 - i * 0.14)), 0, Math.PI * 2);
+            context.fill();
+        }
+        context.globalAlpha = base * 0.35;
+        context.fillStyle = colorAt(0);
+        context.beginPath();
+        context.arc(0, 0, this.size * 1.7, 0, Math.PI * 2);
+        context.fill();
+        context.globalAlpha = base;
     }
 
     _renderTrapperBullet (context, screenX, screenY) {
