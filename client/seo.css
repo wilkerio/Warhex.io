@@ -107,3 +107,10 @@ footer .fine { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--
 
 .grid { margin-bottom: 18px; }
 @media (max-width: 800px) { .content table { display: block; overflow-x: auto; } .content { overflow-wrap: anywhere; } }
+
+/* language switch in the top bar */
+.lang { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); }
+.lang a { color: var(--mute); text-decoration: none; padding: 3px 8px; border-radius: 7px; font-size: 12px; font-weight: 800; letter-spacing: .06em; }
+.lang a:hover { color: #fff; }
+.lang a[aria-current="page"] { background: linear-gradient(90deg, var(--violet), var(--cyan)); color: #120a2e; }
+@media (max-width: 800px) { .bar .lang { margin-left: auto; } .bar .btn { margin-left: 0; } }

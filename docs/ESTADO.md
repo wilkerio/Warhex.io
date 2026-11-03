@@ -94,3 +94,4 @@ Atualizado em 2026-11-01. Nada desta sessão foi commitado: tudo está só no PC
 - Gerador: o script `build_seo.py` ficou no scratchpad da sessão (não está no repo); se for refazer, edite os HTML direto.
 - Sitemap atualizado; link "Guias · Guides" no rodapé do jogo (`#guides-link`) para o Google achar as páginas a partir da home.
 - Falta: publicar o site, enviar o sitemap no Google Search Console e no Bing Webmaster Tools.
+- Páginas agora em 3 idiomas (24 páginas): PT em `/<slug>/`, EN em `/en/<slug>/`, ES em `/es/<slug>/`, com hreflang (pt-BR, en, es, x-default=en), seletor PT/EN/ES no topo e sitemap com alternates. Gerador versionado em `tools/seo/` (rode `python tools/seo/build_seo_all.py`; o conteúdo PT está em `build_seo.py`, EN/ES em `seo_i18n_*.py`).

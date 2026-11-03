@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://warhex.io/</loc>
     <lastmod>2026-03-12</lastmod>
@@ -45,47 +45,239 @@
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/o-que-e-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/what-is-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/que-es-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/what-is-warhex/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/what-is-warhex/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/o-que-e-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/what-is-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/que-es-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/what-is-warhex/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/que-es-warhex/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/o-que-e-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/what-is-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/que-es-warhex/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/what-is-warhex/"/>
   </url>
   <url>
     <loc>https://warhex.io/como-jogar/</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/como-jogar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/how-to-play/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/como-jugar/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/how-to-play/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/how-to-play/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/como-jogar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/how-to-play/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/como-jugar/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/how-to-play/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/como-jugar/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/como-jogar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/how-to-play/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/como-jugar/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/how-to-play/"/>
   </url>
   <url>
     <loc>https://warhex.io/chefes-do-mundo/</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/chefes-do-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/world-bosses/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/jefes-del-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/world-bosses/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/world-bosses/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/chefes-do-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/world-bosses/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/jefes-del-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/world-bosses/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/jefes-del-mundo/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/chefes-do-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/world-bosses/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/jefes-del-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/world-bosses/"/>
   </url>
   <url>
     <loc>https://warhex.io/clas-e-traicao/</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/clas-e-traicao/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/clans-and-betrayal/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/clanes-y-traicion/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/clans-and-betrayal/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/clans-and-betrayal/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/clas-e-traicao/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/clans-and-betrayal/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/clanes-y-traicion/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/clans-and-betrayal/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/clanes-y-traicion/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/clas-e-traicao/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/clans-and-betrayal/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/clanes-y-traicion/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/clans-and-betrayal/"/>
   </url>
   <url>
     <loc>https://warhex.io/skins-e-temporadas/</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/skins-e-temporadas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/skins-and-seasons/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/skins-y-temporadas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/skins-and-seasons/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/skins-and-seasons/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/skins-e-temporadas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/skins-and-seasons/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/skins-y-temporadas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/skins-and-seasons/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/skins-y-temporadas/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/skins-e-temporadas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/skins-and-seasons/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/skins-y-temporadas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/skins-and-seasons/"/>
   </url>
   <url>
     <loc>https://warhex.io/sequencia-diaria/</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/sequencia-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/daily-streak/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/racha-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/daily-streak/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/daily-streak/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/sequencia-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/daily-streak/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/racha-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/daily-streak/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/racha-diaria/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/sequencia-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/daily-streak/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/racha-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/daily-streak/"/>
   </url>
   <url>
     <loc>https://warhex.io/alternativa-ao-bloble-io/</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/alternativa-ao-bloble-io/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/bloble-io-alternative/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/alternativa-a-bloble-io/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/bloble-io-alternative/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/bloble-io-alternative/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/alternativa-ao-bloble-io/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/bloble-io-alternative/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/alternativa-a-bloble-io/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/bloble-io-alternative/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/alternativa-a-bloble-io/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/alternativa-ao-bloble-io/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/bloble-io-alternative/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/alternativa-a-bloble-io/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/bloble-io-alternative/"/>
   </url>
   <url>
     <loc>https://warhex.io/perguntas-frequentes/</loc>
     <lastmod>2026-11-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/perguntas-frequentes/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/faq/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/preguntas-frecuentes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/faq/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/en/faq/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/perguntas-frequentes/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/faq/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/preguntas-frecuentes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/faq/"/>
+  </url>
+  <url>
+    <loc>https://warhex.io/es/preguntas-frecuentes/</loc>
+    <lastmod>2026-11-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://warhex.io/perguntas-frequentes/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://warhex.io/en/faq/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://warhex.io/es/preguntas-frecuentes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://warhex.io/en/faq/"/>
   </url>
 </urlset>
