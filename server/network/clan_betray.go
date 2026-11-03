@@ -2,7 +2,6 @@ package network
 
 import (
 	"encoding/json"
-	"fmt"
 	"server/game"
 	"time"
 
@@ -54,6 +53,22 @@ func broadcastNotice(text string) {
 	broadcastToAll(EncodeMessage(Message{Type: MessageTypeNotice, Payload: body}))
 }
 
+// noticeBody is a language-neutral notice: a key plus parameters, translated by the client.
+func noticeBody(key string, params ...interface{}) []byte {
+	body, _ := json.Marshal(map[string]interface{}{"k": key, "p": params})
+	return EncodeMessage(Message{Type: MessageTypeNotice, Payload: body})
+}
+
+func sendNoticeKey(conn *websocket.Conn, key string, params ...interface{}) {
+	if conn != nil {
+		sendToClient(conn, noticeBody(key, params...), nil)
+	}
+}
+
+func broadcastNoticeKey(key string, params ...interface{}) {
+	broadcastToAll(noticeBody(key, params...))
+}
+
 // activeOverrideLocked returns the live override of a player. Caller holds clanMu.
 func activeOverrideLocked(id game.ID) *tagOverride {
 	o := tagOverrides[id]
@@ -94,7 +109,7 @@ func init() {
 
 func clanSpendAura(conn *websocket.Conn, player *game.Player, cost uint16) bool {
 	if !player.SpendPower(cost) {
-		sendNotice(conn, fmt.Sprintf("Aura insuficiente: custa %d.", cost))
+		sendNoticeKey(conn, "noAura", cost)
 		return false
 	}
 	sendResourceUpdate(player)
@@ -116,7 +131,7 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		}
 		clanMu.Unlock()
 		if !ok {
-			sendNotice(conn, "Não dá para se disfarçar agora.")
+			sendNoticeKey(conn, "disguiseNo")
 			return
 		}
 		if !clanSpendAura(conn, player, clanDisguiseCost) {
@@ -126,7 +141,7 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		tagOverrides[player.ID] = &tagOverride{player: player, tag: name, clanID: act.ID, kind: "disguise", until: time.Now().Add(clanDisguiseFor)}
 		clanMu.Unlock()
 		broadcastClanTag(player)
-		sendNotice(conn, fmt.Sprintf("Disfarçado com a tag [%s] por 3 minutos.", name))
+		sendNoticeKey(conn, "disguiseOn", name)
 
 	case "infiltrate":
 		clanMu.Lock()
@@ -134,7 +149,7 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		ok := c != nil && clanByConn[conn] == nil && len(c.members) < clanMaxMembers
 		clanMu.Unlock()
 		if !ok {
-			sendNotice(conn, "Não dá para infiltrar esse clã agora.")
+			sendNoticeKey(conn, "infiltrateNo")
 			return
 		}
 		if !clanSpendAura(conn, player, clanInfiltrateCost) {
@@ -159,7 +174,7 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		clanMu.Unlock()
 		broadcastClanTag(player)
 		refreshAllClanStates()
-		sendNotice(conn, fmt.Sprintf("Você se infiltrou no clã [%s]. Ninguém sabe.", clanName))
+		sendNoticeKey(conn, "infiltrateOn", clanName)
 
 	case "unmask":
 		admin := player.IsOwnerGodMode() // the game owner can check anyone, from anywhere, for free
@@ -181,13 +196,13 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 			// Any player: a fake tag of any clan, or a spy hidden in any clan
 			if act.Target != 0 {
 				if o := activeOverrideLocked(game.ID(act.Target)); o != nil && o.kind == "disguise" {
-					exposed, exposedName, what = o.player, playerDisplayName(o.player), "tag falsa"
+					exposed, exposedName, what = o.player, playerDisplayName(o.player), "fake"
 					delete(tagOverrides, game.ID(act.Target))
 				} else {
 					for _, cl := range clans {
 						for _, m := range cl.members {
 							if m.spy && m.player != nil && uint32(m.player.ID) == act.Target {
-								exposedName, what = m.name, "espião"
+								exposedName, what = m.name, "spy"
 								exposed = removeMemberLocked(cl, m)
 								break
 							}
@@ -207,7 +222,7 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		} else if c != nil {
 			if act.Target != 0 { // someone wearing our tag
 				if o := activeOverrideLocked(game.ID(act.Target)); o != nil && o.kind == "disguise" && o.clanID == c.id {
-					exposed, exposedName, what = o.player, playerDisplayName(o.player), "tag falsa"
+					exposed, exposedName, what = o.player, playerDisplayName(o.player), "fake"
 					delete(tagOverrides, game.ID(act.Target))
 				}
 			} else { // a member of ours
@@ -225,20 +240,19 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		}
 		clanMu.Unlock()
 		if what == "" {
-			sendNotice(conn, "Nada suspeito: essa pessoa é confiável (ou não é do clã).")
+			sendNoticeKey(conn, "unmaskNone")
 			return
 		}
 		game.GrantPower(player, clanUnmaskReward)
 		sendResourceUpdate(player)
 		if exposed != nil {
 			broadcastClanTag(exposed)
-			if what == "espião" {
-				sendNotice(exposed.Conn, "Você foi desmascarado e expulso do clã!")
+			if what == "spy" {
+				sendNoticeKey(exposed.Conn, "unmaskedYou")
 			}
 		}
-		text := fmt.Sprintf("🕵 %s foi desmascarado (%s)! +%d Aura para quem descobriu.", exposedName, what, clanUnmaskReward)
 		for _, cn := range members {
-			sendNotice(cn, text)
+			sendNoticeKey(cn, "unmasked", exposedName, what, clanUnmaskReward)
 		}
 		refreshAllClanStates()
 
@@ -257,7 +271,7 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		}
 		clanMu.Unlock()
 		if target == nil {
-			sendNotice(conn, "Só um espião pode trair, e precisa escolher um alvo do clã.")
+			sendNoticeKey(conn, "betrayNo")
 			return
 		}
 		if !clanSpendAura(conn, player, clanStrikeCost) {
@@ -279,10 +293,10 @@ func clanIntrigue(conn *websocket.Conn, player *game.Player, act clanAction) {
 		killed := game.BetrayalStrike(player, victim)
 		broadcastClanTag(player)
 		refreshAllClanStates()
-		line := fmt.Sprintf("☠ %s traiu o clã [%s]!", playerDisplayName(player), clanName)
 		if killed {
-			line = fmt.Sprintf("☠ %s traiu o clã [%s] e destruiu o comandante de %s!", playerDisplayName(player), clanName, victimName)
+			broadcastNoticeKey("betrayedKill", playerDisplayName(player), clanName, victimName)
+		} else {
+			broadcastNoticeKey("betrayed", playerDisplayName(player), clanName)
 		}
-		broadcastNotice(line)
 	}
 }

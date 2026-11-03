@@ -17,6 +17,7 @@ import SkinCache from "../SkinCache.js";
 import DailyRewards from "../DailyRewards.js";
 import { Season } from "../SeasonPanel.js";
 import { Engage } from "../Engage.js";
+import { T } from "../Tr.js";
 import { clearLocalAuthState, consumeOAuthCallbackSession, ensureUserRow, fetchSkins, fetchUserRowById, invalidateGlobalLeaderboardCache, signUp, signIn, signOut, getCurrentUser, getUserUnlockedSkins, onAuthStateChange, supabase, restoreSessionFromStorage, updateUserProgressStats, updateUserProgressStatsKeepalive } from "../../network/supabaseClient.js";
 
 const JOIN_SECURITY_FLAG_UNAUTHORIZED_EXTENSION = 0x80;
@@ -1456,7 +1457,16 @@ export default class NetworkManager {
             [MessageTypes.DAILY_STATE, () => { this._wireDaily(); DailyRewards.setServerState(payload); }],
             [MessageTypes.SEASON_STATE, () => Season.setState(payload)],
             [MessageTypes.ENGAGE_STATE, () => Engage.setState(payload)],
-            [MessageTypes.NOTICE, () => { if (payload && payload.t) this.core.uiManager?.notifySystemInfo?.(String(payload.t)); }],
+            [MessageTypes.NOTICE, () => {
+                if (!payload) return;
+                let text = payload.t ? String(payload.t) : "";
+                if (payload.k) {
+                    const p = Array.isArray(payload.p) ? payload.p.map(String) : [];
+                    if (payload.k === "unmasked" && p[1]) p[1] = T(`notice.what.${p[1]}`);
+                    text = T(`notice.${payload.k}`, p);
+                }
+                if (text) this.core.uiManager?.notifySystemInfo?.(text);
+            }],
             [MessageTypes.PLAYER_FX, () => { this._wireDaily(); DailyRewards.setPlayerFx(payload.playerID, payload.index); }],
             [MessageTypes.PLAYER_PACK, () => { this._wireDaily(); DailyRewards.setPlayerPack(payload.playerID, payload.index); }],
             [MessageTypes.CLAN_STATE, () => this.handleClanState(payload)],

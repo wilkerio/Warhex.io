@@ -1,6 +1,7 @@
 import { BuildingTypes, BuildingVariantTypes, X1DuelModes, calculateRequiredXP, getAvailableBuildingUpgrades, getBuildingDetails, getColorForLevel, PLAYER_NAME_MAX_BYTES, Servers, UnitTypes } from "../../network/constants.js";
 import { Season } from "../SeasonPanel.js";
-import { T } from "../Tr.js";
+import { T, onLanguageChange } from "../Tr.js";
+import { toggleManualRecording, isManualRecording } from "../Clips.js";
 import Player from "../../entities/Player.js";
 import { mountCustomizer } from "../DailyPanel.js";
 import { showMatchExtras } from "../MatchExtras.js";
@@ -6830,7 +6831,25 @@ export default class UIManager {
         musicBtn.style.background = themeBtn.style.background;
         musicBtn.style.borderColor = themeBtn.style.borderColor;
         // Grouped by what they act on: base automation | base layouts | settings
-        const settingsGroup = [themeBtn, musicBtn, topDiscordBtn];
+        const recBtn = createActionButton(T("rec.start"), async () => {
+            this._pinAutoBuildMenuOpen = false;
+            if (typeof this._autoBuildShowMenu === "function") this._autoBuildShowMenu();
+            const result = await toggleManualRecording();
+            if (result === "unsupported") this.notifySystemInfo(T("rec.unsupported"));
+            else if (result === "started-canvas") this.notifySystemInfo(T("rec.canvasOnly"));
+        });
+        recBtn.id = "top-rec-btn";
+        recBtn.style.height = themeBtn.style.height;
+        recBtn.style.background = themeBtn.style.background;
+        recBtn.style.borderColor = themeBtn.style.borderColor;
+        const paintRec = () => {
+            const on = isManualRecording();
+            recBtn.textContent = on ? T("rec.stop") : T("rec.start");
+            recBtn.classList.toggle("recording", on);
+        };
+        window.addEventListener("warhex:rec-state", paintRec);
+        onLanguageChange(paintRec);
+        const settingsGroup = [themeBtn, musicBtn, recBtn, topDiscordBtn];
         const topMenuGroups = useCompactFfaTopMenu
             ? [settingsGroup]
             : [[autogensBtn, externatkBtn, defendBtn], [saveBaseBtn, loadBaseBtn], settingsGroup];

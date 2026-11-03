@@ -9362,3 +9362,6 @@ body.in-match #season-chip, body.in-match #daily-chip { display: none; }
 .clips-toggle { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 13px; cursor: pointer; }
 .clips-toggle input { width: 18px; height: 18px; }
 #clip-button[hidden] { display: none; }
+
+/* in-game Menu: record button */
+#top-rec-btn.recording { background: rgba(255, 70, 90, .28) !important; border-color: #ff5c6c !important; color: #fff; }
