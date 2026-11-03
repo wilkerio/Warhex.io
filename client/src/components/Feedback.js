@@ -17,7 +17,6 @@ export default class Feedback {
     getGain () {
         const music = this.core?.musicManager;
         if (music?.muted) return 0;
-        if (music?.muted) return 0; // platform (SDK) or player muted the game
         const master = Number(music?.masterVolume);
         const scale = Number.isFinite(master) ? Math.max(0, Math.min(1, master)) : 1;
         return 0.12 * Math.max(0.25, scale) * (scale === 0 ? 0 : 1);
