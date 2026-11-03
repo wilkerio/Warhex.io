@@ -57,7 +57,11 @@ export default class CrazyGamesBridge {
         if (!sdk?.init) return false;
 
         try {
-            await sdk.init();
+            // Outside the CrazyGames iframe the SDK never answers; do not let that block the game from starting.
+            await Promise.race([
+                sdk.init(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error("CrazyGames SDK init timeout")), 8000))
+            ]);
             this._initialized = true;
             console.log("CrazyGames SDK initialized.");
         } catch (error) {

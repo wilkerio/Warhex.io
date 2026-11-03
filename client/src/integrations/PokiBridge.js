@@ -44,7 +44,10 @@ export default class PokiBridge {
 
         try {
             // init() rejects when an ad blocker is active; the game must keep working in that case.
-            await sdk.init();
+            await Promise.race([
+                sdk.init(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error("Poki SDK init timeout")), 8000))
+            ]);
             this._initialized = true;
             console.log("Poki SDK initialized.");
         } catch (error) {
