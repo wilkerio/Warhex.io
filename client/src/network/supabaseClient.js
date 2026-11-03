@@ -1033,7 +1033,7 @@ export async function fetchSkins() {
 // so the soundtrack keeps working even if the storage bucket or the tracks table are unavailable.
 async function fetchSelfHostedMusicTracks(limit) {
     try {
-        const response = await fetch("/assets/music/playlist.json", { cache: "no-cache" });
+        const response = await fetch("assets/music/playlist.json", { cache: "no-cache" });
         if (!response.ok) return [];
         const list = await response.json();
         if (!Array.isArray(list)) return [];
@@ -1044,7 +1044,7 @@ async function fetchSelfHostedMusicTracks(limit) {
                 id: index + 1,
                 title: String(item.title || item.file),
                 filePath: item.file,
-                url: `/assets/music/${encodeURIComponent(item.file)}`,
+                url: `assets/music/${encodeURIComponent(item.file)}`,
                 volume: Math.max(0, Math.min(1, Number(item.volume ?? 0.3) || 0.3)),
                 sortOrder: index + 1
             }));

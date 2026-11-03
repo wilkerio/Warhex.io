@@ -10,3 +10,6 @@ discord-bot/donations_log.json
 
 # pasta de ferramentas locais (não versionar)
 warhexbonk/
+
+# pacote para portais (gerado por tools/portal/build_portal.py)
+portal-build/
