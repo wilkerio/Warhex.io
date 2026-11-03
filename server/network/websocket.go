@@ -243,6 +243,7 @@ func handleEvent(event game.Event) {
 			progressUserID := userData.ProgressUserID()
 			if progressUserID != "" {
 				go func() {
+					engageOnMatchEnd(player.Conn, progressUserID, playerScore, kills, playtime)
 					newUnlockedSkins, ok := UpdateUserStats(progressUserID, playerScore, kills, playtime)
 					if ok {
 						AddUnlockedSkinsLocally(player.Conn, newUnlockedSkins)
@@ -419,7 +420,10 @@ func removePlayerByConnection(conn *websocket.Conn) {
 		if userOk {
 			progressUserID := userData.ProgressUserID()
 			if progressUserID != "" {
-				go UpdateUserStats(progressUserID, playerScore, kills, playtime)
+				go func() {
+					engageOnMatchEnd(conn, progressUserID, playerScore, kills, playtime)
+					UpdateUserStats(progressUserID, playerScore, kills, playtime)
+				}()
 				RemovePlayingProgressAccount(progressUserID)
 			}
 			if userData.Discord.ID != "" {

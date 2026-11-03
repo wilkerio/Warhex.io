@@ -29,6 +29,7 @@ export function initDailyPanel () {
             <div class="daily-bar"><i></i></div>
             <div class="daily-bar-label"></div>
             <div class="daily-grid"></div>
+            <button type="button" class="daily-invite" data-invite>Convidar amigo</button>
         </div>`;
     document.body.append(chip, modal);
 
@@ -50,6 +51,7 @@ export function initDailyPanel () {
         const pct = Math.round((secs / GOAL_SECONDS) * 100);
         chip.innerHTML = `<b>${streak}</b> ${streak === 1 ? "dia" : "dias"} · ${done ? "meta cumprida" : `${Math.floor(secs / 60)}/30 min`}`;
         chip.classList.toggle("done", done);
+        chip.classList.toggle("warn", streak > 0 && !done);
         bar.style.width = `${pct}%`;
         barLabel.textContent = !DailyRewards.loggedIn
             ? "Entre com sua conta para contar a sequência. O tempo é contado pelo servidor."

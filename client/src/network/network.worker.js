@@ -173,6 +173,8 @@ function decodePayload (messageType, payload) {
         [MessageTypes.RESOURCE_UPDATE]: decodeResourceUpdate,
     [MessageTypes.PLAYER_BOSS_TAG]: decodeBossTag,
         [MessageTypes.DAILY_STATE]: decodeJson,
+        [MessageTypes.SEASON_STATE]: decodeJson,
+        [MessageTypes.ENGAGE_STATE]: decodeJson,
         [MessageTypes.PLAYER_PACK]: decodePlayerPack,
         [MessageTypes.CLAN_STATE]: decodeJson,
         [MessageTypes.CLAN_CHAT]: decodeJson,

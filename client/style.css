@@ -9121,3 +9121,78 @@ body > div[style*="z-index: 25050"] {
 #daily-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 95; display: flex; flex-direction: column; gap: 2px; padding: 12px 18px; border-radius: 14px; border: 1px solid rgba(255,210,90,.7); background: rgba(28,16,58,.95); color: #fff; text-align: center; max-width: calc(100vw - 32px); }
 #daily-toast b { color: #ffd25a; }
 @media (max-width: 520px) { #daily-chip { bottom: 70px; } }
+
+/* Season panel */
+#season-chip { position: fixed; left: 12px; bottom: 54px; z-index: 40; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,120,130,.6); background: rgba(40,12,30,.84); color: #ffecec; font: 600 13px/1 inherit; backdrop-filter: blur(8px); cursor: pointer; }
+#season-chip b { color: #ffd25a; }
+#season-chip[hidden], #season-modal[hidden] { display: none; }
+#season-chip:focus-visible, .season-close:focus-visible { outline: 2px solid #ff9aa4; outline-offset: 2px; }
+#season-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8,4,20,.74); }
+.season-card { position: relative; width: min(640px, 100%); max-height: 88vh; overflow: auto; padding: 20px; border-radius: 16px; border: 1px solid rgba(255,140,150,.35); background: linear-gradient(180deg, rgba(60,14,34,.96), rgba(24,14,52,.96)); color: #fff1f1; scrollbar-width: thin; scrollbar-color: #ff9aa4 rgba(255,255,255,.08); }
+.season-card h2 { margin: 0; font-size: 22px; }
+.season-card h3 { margin: 18px 0 6px; font-size: 15px; color: #ffd25a; }
+.season-sub { margin: 2px 0 12px; color: #ffc9ce; font-size: 14px; }
+.season-close { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; border-radius: 8px; border: 0; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; }
+.season-me { font-size: 14px; margin-bottom: 8px; }
+.season-me b { color: #ffd25a; }
+.season-bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+.season-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff5a68, #ffd25a); transition: width .4s; }
+.season-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+.season-tier { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); text-align: center; }
+.season-tier em { font-style: normal; font-weight: 600; font-size: 13px; }
+.season-tier small { font-size: 11px; color: #ffc9ce; }
+.season-tier.got { border-color: #7dff9d; background: rgba(125,255,157,.1); }
+.season-tier.got small { color: #7dff9d; }
+.season-skin { width: 64px; height: 64px; border-radius: 50%; background-size: cover; background-position: center; }
+.season-tier:not(.got) .season-skin { filter: grayscale(.85) brightness(.7); }
+.season-top { margin: 0; padding-left: 22px; font-size: 14px; }
+.season-top li { padding: 3px 0; }
+.season-top li span { display: inline-block; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.season-top li b { float: right; color: #ffd25a; }
+.season-top li.empty { list-style: none; margin-left: -22px; color: #ffc9ce; }
+.season-how { margin: 16px 0 0; font-size: 12px; color: #d9b6bb; }
+@media (max-width: 520px) { #season-chip { bottom: 112px; } }
+
+/* Mobile controls */
+#mobile-controls[hidden] { display: none; }
+#mobile-controls { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+.mc-stick { position: absolute; left: 18px; bottom: 26px; width: 128px; height: 128px; border-radius: 50%; background: rgba(20,10,44,.55); border: 2px solid rgba(96,234,255,.45); touch-action: none; pointer-events: auto; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+.mc-stick i { width: 52px; height: 52px; border-radius: 50%; background: rgba(96,234,255,.5); border: 2px solid rgba(255,255,255,.7); transition: transform .04s linear; }
+.mc-buttons { position: absolute; right: 12px; bottom: 26px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+.mc-buttons button { min-width: 84px; min-height: 46px; padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,10,44,.7); color: #fff; font: 600 12px/1.15 inherit; touch-action: manipulation; backdrop-filter: blur(4px); }
+.mc-buttons button:active { background: rgba(96,234,255,.35); }
+.mc-buttons .mc-move.on { background: rgba(255,210,90,.85); color: #231400; border-color: #ffd25a; }
+body.touch.in-match #daily-chip, body.touch.in-match #season-chip { display: none; }
+body.touch canvas { touch-action: none; }
+@media (max-width: 520px) and (orientation: portrait) { .mc-buttons { bottom: 170px; } }
+
+/* Invite */
+.daily-invite, .season-invite { margin-top: 14px; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font: 600 14px/1 inherit; cursor: pointer; }
+.daily-invite:hover, .season-invite:hover { background: rgba(255,255,255,.18); }
+#invite-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 96; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 14px; border: 1px solid rgba(96,234,255,.6); background: rgba(28,16,58,.95); color: #fff; text-align: center; }
+#invite-toast[hidden] { display: none; }
+#daily-chip.warn { border-color: #ffb347; animation: dailyWarn 1.6s ease-in-out infinite; }
+@keyframes dailyWarn { 50% { box-shadow: 0 0 0 4px rgba(255,179,71,.28); } }
+@media (prefers-reduced-motion: reduce) { #daily-chip.warn { animation: none; } }
+
+/* --- victory screen, goal pill, weekend event, challenges --- */
+.go-rank { font-size: 1.7rem; font-weight: 800; text-align: center; color: #ffc857; margin: 6px 0 2px; letter-spacing: .02em; }
+.go-rank.pop { animation: goRankPop .7s cubic-bezier(.2,1.4,.4,1); }
+@keyframes goRankPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.go-highlights { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 8px; }
+.go-highlights span { background: rgba(143,107,255,.18); border: 1px solid rgba(143,107,255,.4); border-radius: 999px; padding: 4px 10px; font-size: .85rem; color: #e9e4ff; }
+#game-over-season strong { display: block; font-size: 1.3rem; color: #57f287; }
+#go-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 100000; }
+#goal-pill { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: 80vw; padding: 4px 12px; border-radius: 999px; background: rgba(15,10,40,.72); border: 1px solid rgba(96,234,255,.45); color: #dff9ff; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; backdrop-filter: blur(6px); }
+#goal-pill[hidden] { display: none; }
+#season-chip .x2 { background: #ffc857; color: #1a1033; border-radius: 6px; padding: 0 5px; font-weight: 800; margin-left: 4px; }
+#season-chip.weekend { box-shadow: 0 0 0 1px #ffc857, 0 0 14px rgba(255,200,87,.55); }
+.season-weekend { background: linear-gradient(90deg, #ffc857, #ff9a5c); color: #1a1033; border-radius: 10px; padding: 8px 10px; font-weight: 700; margin: 8px 0; }
+.season-weekend[hidden] { display: none; }
+.season-card h3 { margin: 16px 0 6px; font-size: 1rem; }
+.season-challenges, .season-weekly { list-style: none; margin: 0; padding: 0; }
+.season-challenges li, .season-weekly li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.07); font-size: .9rem; }
+.season-challenges li.done span { text-decoration: line-through; opacity: .6; }
+.season-challenges li.done b { color: #57f287; }
+.season-week-me { margin: 0 0 4px; font-size: .85rem; color: #60eaff; }
+.season-invite-box { margin: 14px 0 8px; font-size: .85rem; opacity: .85; }

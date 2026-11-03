@@ -1,5 +1,8 @@
 import Core from "./components/Core.js";
 import { initDailyPanel } from "./components/DailyPanel.js";
+import { initSeasonPanel } from "./components/SeasonPanel.js";
+import { initMobileControls } from "./components/MobileControls.js";
+import { initInvite, initGoalPill } from "./components/MatchExtras.js";
 import CrazyGamesBridge from "./integrations/CrazyGamesBridge.js";
 import { initDiscordActivity } from "./integrations/DiscordActivity.js";
 import { consumeOAuthCallbackSession } from "./network/supabaseClient.js";
@@ -116,9 +119,13 @@ async function bootstrap() {
 setupUserscriptRuntimeSignals();
 
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initDailyPanel, { once: true });
+    document.addEventListener("DOMContentLoaded", () => { initDailyPanel(); initSeasonPanel(); initMobileControls(); initInvite(); initGoalPill(); }, { once: true });
 } else {
     initDailyPanel();
+    initSeasonPanel();
+    initMobileControls();
+    initInvite();
+    initGoalPill();
 }
 
 bootstrap().catch((error) => {

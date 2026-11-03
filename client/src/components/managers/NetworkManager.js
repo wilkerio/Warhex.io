@@ -15,6 +15,8 @@ import Rock from "../../entities/Rock.js";
 import WildPortal from "../../entities/objective/WildPortal.js";
 import SkinCache from "../SkinCache.js";
 import DailyRewards from "../DailyRewards.js";
+import { Season } from "../SeasonPanel.js";
+import { Engage } from "../Engage.js";
 import { clearLocalAuthState, consumeOAuthCallbackSession, ensureUserRow, fetchSkins, fetchUserRowById, invalidateGlobalLeaderboardCache, signUp, signIn, signOut, getCurrentUser, getUserUnlockedSkins, onAuthStateChange, supabase, restoreSessionFromStorage, updateUserProgressStats, updateUserProgressStatsKeepalive } from "../../network/supabaseClient.js";
 
 const JOIN_SECURITY_FLAG_UNAUTHORIZED_EXTENSION = 0x80;
@@ -560,6 +562,15 @@ export default class NetworkManager {
         if (isInMatch) {
             DailyRewards.resolveColor = (id) => this.core.gameManager.players.find((p) => p.id == id)?.color;
             DailyRewards.sendEquip = (slug) => this.sendMessage(Message.createDailyEquipMessage(slug));
+            Season.requestFresh = () => this.sendMessage(Message.createSeasonRequestMessage());
+            Engage.requestFresh = () => this.sendMessage(Message.createEngageRequestMessage());
+            if (DailyRewards.loggedIn && !this._inviteSent) {
+                const inviteCode = Engage.pendingInviteCode();
+                if (inviteCode) {
+                    this._inviteSent = true;
+                    this.sendMessage(Message.createInviteMessage(inviteCode));
+                }
+            }
         }
 
         if (isInMatch) {
@@ -1432,6 +1443,8 @@ export default class NetworkManager {
             [MessageTypes.RESOURCE_UPDATE, () => this.handleResourceUpdate(payload)],
             [MessageTypes.PLAYER_BOSS_TAG, () => this.handleBossTag(payload)],
             [MessageTypes.DAILY_STATE, () => DailyRewards.setServerState(payload)],
+            [MessageTypes.SEASON_STATE, () => Season.setState(payload)],
+            [MessageTypes.ENGAGE_STATE, () => Engage.setState(payload)],
             [MessageTypes.PLAYER_PACK, () => DailyRewards.setPlayerPack(payload.playerID, payload.index)],
             [MessageTypes.CLAN_STATE, () => this.handleClanState(payload)],
             [MessageTypes.CLAN_CHAT, () => this.handleClanChat(payload)],

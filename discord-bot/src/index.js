@@ -12,6 +12,7 @@ const { config } = require("./config");
 const { commandMap, novidade } = require("./commands");
 const { createDashboardServer } = require("./dashboard/server");
 const { getGuildSettings } = require("./dashboard/store");
+const { sendWelcomeDm } = require("./welcomeDm");
 const { generateAiWelcomeTemplate, generateAiDiscordReply, isAiWelcomeEnabled } = require("./openai");
 const PREFIX = "w!rank";
 const aiChatMemory = new Map();
@@ -334,7 +335,7 @@ client.__warhexBotHelpers = { sendWelcomeToConfiguredChannel, sendWelcomeDmToMem
 client.on(Events.GuildMemberAdd, async (member) => {
   try {
     await sendWelcomeToConfiguredChannel(member);
-    await sendWelcomeDmToMember(member);
+    await sendWelcomeDm(member);
   } catch (error) {
     console.error("Welcome on join failed:", error);
   }

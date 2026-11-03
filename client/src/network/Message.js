@@ -235,6 +235,18 @@ export default class Message {
         return new Message(MessageTypes.CLIENT_EGG, bytes);
     }
 
+    static createSeasonRequestMessage () {
+        return new Message(MessageTypes.CLIENT_SEASON, new Uint8Array(0));
+    }
+
+    static createEngageRequestMessage () {
+        return new Message(MessageTypes.CLIENT_ENGAGE, new Uint8Array(0));
+    }
+
+    static createInviteMessage (code) {
+        return new Message(MessageTypes.CLIENT_INVITE, new TextEncoder().encode(JSON.stringify({ c: String(code || "") })));
+    }
+
     static createDailyEquipMessage (slug) {
         const bytes = new TextEncoder().encode(JSON.stringify({ p: String(slug || "") }));
         return new Message(MessageTypes.CLIENT_DAILY_EQUIP, bytes);

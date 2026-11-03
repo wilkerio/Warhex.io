@@ -1,4 +1,6 @@
 import { BuildingTypes, BuildingVariantTypes, X1DuelModes, calculateRequiredXP, getAvailableBuildingUpgrades, getBuildingDetails, getColorForLevel, PLAYER_NAME_MAX_BYTES, Servers, UnitTypes } from "../../network/constants.js";
+import { Season } from "../SeasonPanel.js";
+import { showMatchExtras } from "../MatchExtras.js";
 import Network from "../../network/Network.js";
 import SkinCache from "../SkinCache.js";
 import * as supabaseClientApi from "../../network/supabaseClient.js";
@@ -5182,7 +5184,7 @@ export default class UIManager {
             "Monaco": "Mônaco", "Olho": "Olho", "Reino Unido": "Reino Unido", "Russia": "Grécia", "ussia": "Rússia",
             "Suecia": "Suécia", "Suica": "Suíça", "Turquia": "Turquia", "Ucrania": "Ucrânia", "Unicornio": "Unicórnio",
             "skin_01_cyberpunk": "Cyberpunk", "skin_10_samurai": "Samurai", "skin_13_mecha": "Mecha",
-            "skin_20_shadow": "Sombra", "skin_40_mummy": "Múmia", "Hearth": "Boas-vindas", "Nivel_01": "Nv. 1 · Recruta", "Nivel_02": "Nv. 2 · Cadete", "Nivel_03": "Nv. 3 · Soldado", "Nivel_04": "Nv. 4 · Cabo", "Nivel_05": "Nv. 5 · Sargento", "Nivel_06": "Nv. 6 · Tenente", "Nivel_07": "Nv. 7 · Capitão", "Nivel_08": "Nv. 8 · Major", "Nivel_09": "Nv. 9 · Coronel", "Nivel_10": "Nv. 10 · General", "Nivel_11": "Nv. 11 · Quartzo", "Nivel_12": "Nv. 12 · Ametista", "Nivel_13": "Nv. 13 · Topázio", "Nivel_14": "Nv. 14 · Jade", "Nivel_15": "Nv. 15 · Opala", "Nivel_16": "Nv. 16 · Safira", "Nivel_17": "Nv. 17 · Rubi", "Nivel_18": "Nv. 18 · Esmeralda", "Nivel_19": "Nv. 19 · Turmalina", "Nivel_20": "Nv. 20 · Diamante", "Nivel_21": "Nv. 21 · Brasa", "Nivel_22": "Nv. 22 · Maré", "Nivel_23": "Nv. 23 · Brisa", "Nivel_24": "Nv. 24 · Relâmpago", "Nivel_25": "Nv. 25 · Geada", "Nivel_26": "Nv. 26 · Duna", "Nivel_27": "Nv. 27 · Raiz", "Nivel_28": "Nv. 28 · Orquídea", "Nivel_29": "Nv. 29 · Cometa", "Nivel_30": "Nv. 30 · Supernova", "Nivel_31": "Nv. 31 · Fênix", "Nivel_32": "Nv. 32 · Dragão", "Nivel_33": "Nv. 33 · Titã", "Nivel_34": "Nv. 34 · Quimera", "Nivel_35": "Nv. 35 · Hidra", "Nivel_36": "Nv. 36 · Leviatã", "Nivel_37": "Nv. 37 · Valquíria", "Nivel_38": "Nv. 38 · Oráculo", "Nivel_39": "Nv. 39 · Imortal", "Nivel_40": "Nv. 40 · Mestre Hex", "Mexico": "México", "Colombia": "Colômbia", "Bolivia": "Bolívia", "Polonia": "Polônia", "Finlandia": "Finlândia", "Austria": "Áustria", "India": "Índia", "Indonesia": "Indonésia", "Nigeria": "Nigéria", "Australia": "Austrália", "Nova_Zelandia": "Nova Zelândia", "Romenia": "Romênia", "Bulgaria": "Bulgária", "Costa_Rica": "Costa Rica"
+            "skin_20_shadow": "Sombra", "skin_40_mummy": "Múmia", "Hearth": "Boas-vindas", "Natal_01": "Gorro de Natal", "Natal_02": "Floco de Neve", "Natal_03": "Presente", "Natal_04": "Papai Noel Hex", "Carnaval_01": "Confete", "Carnaval_02": "Máscara", "Carnaval_03": "Samba", "Carnaval_04": "Rei Momo Hex", "Pascoa_01": "Ovo Colorido", "Pascoa_02": "Coelhinho", "Pascoa_03": "Cenoura", "Pascoa_04": "Coelho Dourado Hex", "Junina_01": "Bandeirinhas", "Junina_02": "Fogueira", "Junina_03": "Milho", "Junina_04": "Chapéu de Palha Hex", "Halloween_01": "Abóbora", "Halloween_02": "Teia", "Halloween_03": "Fantasminha", "Halloween_04": "Bruxa Hex", "Nivel_01": "Nv. 1 · Recruta", "Nivel_02": "Nv. 2 · Cadete", "Nivel_03": "Nv. 3 · Soldado", "Nivel_04": "Nv. 4 · Cabo", "Nivel_05": "Nv. 5 · Sargento", "Nivel_06": "Nv. 6 · Tenente", "Nivel_07": "Nv. 7 · Capitão", "Nivel_08": "Nv. 8 · Major", "Nivel_09": "Nv. 9 · Coronel", "Nivel_10": "Nv. 10 · General", "Nivel_11": "Nv. 11 · Quartzo", "Nivel_12": "Nv. 12 · Ametista", "Nivel_13": "Nv. 13 · Topázio", "Nivel_14": "Nv. 14 · Jade", "Nivel_15": "Nv. 15 · Opala", "Nivel_16": "Nv. 16 · Safira", "Nivel_17": "Nv. 17 · Rubi", "Nivel_18": "Nv. 18 · Esmeralda", "Nivel_19": "Nv. 19 · Turmalina", "Nivel_20": "Nv. 20 · Diamante", "Nivel_21": "Nv. 21 · Brasa", "Nivel_22": "Nv. 22 · Maré", "Nivel_23": "Nv. 23 · Brisa", "Nivel_24": "Nv. 24 · Relâmpago", "Nivel_25": "Nv. 25 · Geada", "Nivel_26": "Nv. 26 · Duna", "Nivel_27": "Nv. 27 · Raiz", "Nivel_28": "Nv. 28 · Orquídea", "Nivel_29": "Nv. 29 · Cometa", "Nivel_30": "Nv. 30 · Supernova", "Nivel_31": "Nv. 31 · Fênix", "Nivel_32": "Nv. 32 · Dragão", "Nivel_33": "Nv. 33 · Titã", "Nivel_34": "Nv. 34 · Quimera", "Nivel_35": "Nv. 35 · Hidra", "Nivel_36": "Nv. 36 · Leviatã", "Nivel_37": "Nv. 37 · Valquíria", "Nivel_38": "Nv. 38 · Oráculo", "Nivel_39": "Nv. 39 · Imortal", "Nivel_40": "Nv. 40 · Mestre Hex", "Mexico": "México", "Colombia": "Colômbia", "Bolivia": "Bolívia", "Polonia": "Polônia", "Finlandia": "Finlândia", "Austria": "Áustria", "India": "Índia", "Indonesia": "Indonésia", "Nigeria": "Nigéria", "Australia": "Austrália", "Nova_Zelandia": "Nova Zelândia", "Romenia": "Romênia", "Bulgaria": "Bulgária", "Costa_Rica": "Costa Rica"
         };
         const key = String(name || "");
         if (map[key]) return map[key];
@@ -5222,6 +5224,7 @@ export default class UIManager {
 
     levelSkinUnlocked (skin) {
         const id = Number(skin?.id);
+        if (id >= 57 && id <= 76) return Season.owns(id);
         return id >= 17 && id <= 56 && this.getOwnLevel() >= id - 16;
     }
 
@@ -5305,6 +5308,7 @@ export default class UIManager {
         if (Number.isFinite(id) && id >= 172 && id < 200) return 'flags';
         if (SkinCache.localFlagNames.has(skin?.name) || skin?.name === 'Arabia saudita') return 'flags';
         if (Number.isFinite(id) && id >= 17 && id <= 56) return 'levels';
+        if (Number.isFinite(id) && id >= 57 && id <= 76) return 'special';
         if (skin?.pack || (Number.isFinite(id) && id >= 151 && id <= 171)) return 'special';
         return 'other';
     }
@@ -7946,6 +7950,7 @@ export default class UIManager {
                 xpEl.hidden = !line;
                 xpEl.textContent = line;
             }
+            showMatchExtras({ score: safeScore, kills, timeMs });
         } catch (error) {}
     }
 

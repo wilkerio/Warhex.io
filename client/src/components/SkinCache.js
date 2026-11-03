@@ -90,7 +90,28 @@ export default class SkinCache {
         { id: 53, name: "Nivel_37" },
         { id: 54, name: "Nivel_38" },
         { id: 55, name: "Nivel_39" },
-        { id: 56, name: "Nivel_40" }
+        { id: 56, name: "Nivel_40" },
+        // Season skins (Natal 2026), earned with season points: ids 57-60
+        { id: 57, name: "Natal_01" },
+        { id: 58, name: "Natal_02" },
+        { id: 59, name: "Natal_03" },
+        { id: 60, name: "Natal_04" },
+        { id: 61, name: "Carnaval_01" },
+        { id: 62, name: "Carnaval_02" },
+        { id: 63, name: "Carnaval_03" },
+        { id: 64, name: "Carnaval_04" },
+        { id: 65, name: "Pascoa_01" },
+        { id: 66, name: "Pascoa_02" },
+        { id: 67, name: "Pascoa_03" },
+        { id: 68, name: "Pascoa_04" },
+        { id: 69, name: "Junina_01" },
+        { id: 70, name: "Junina_02" },
+        { id: 71, name: "Junina_03" },
+        { id: 72, name: "Junina_04" },
+        { id: 73, name: "Halloween_01" },
+        { id: 74, name: "Halloween_02" },
+        { id: 75, name: "Halloween_03" },
+        { id: 76, name: "Halloween_04" }
     ];
 
     // Flag skins redrawn in code (waving cloth + gloss). Same names as the Supabase files, so ids and
@@ -179,7 +200,7 @@ export default class SkinCache {
 
     // Function to get the category based on ID
     static _getCategoryById (id) {
-        if ((id >= 17 && id <= 56) || (id >= 151 && id <= 199)) return 'legendary';
+        if ((id >= 17 && id <= 76) || (id >= 151 && id <= 199)) return 'legendary';
         for (const category in this.categoryRanges) {
             const { firstId, lastId } = this.categoryRanges[category];
             if (id >= firstId && id <= lastId) {

@@ -46,3 +46,23 @@ Atualizado em 2026-11-01. Nada desta sessão foi commitado: tudo está só no PC
 - Mensagens novas: 82 estado (JSON), 83 equipar (JSON), 84 pacote do jogador (todos veem). Pacote aplicado em unidades (Unit.bodyColor) e prédios (Building._body) pela cor do dono.
 - Painel/chip: client/src/components/DailyPanel.js. Skins por nível (ids 17-56), abas e busca já feitas antes; ainda sem commit.
 - Falta: testar no navegador, deploy do servidor Go, commit/push, post em Atualizações (/novidade).
+
+## 2026-11-02 — Temporadas (Natal 2026 é a primeira)
+- Servidor: server/network/season.go. Lista `seasons` (datas em Brasília); Natal 1/12/2026 a 7/1/2027. `SEASON_FORCE=natal-2026` no ambiente abre a temporada antes da data (teste).
+- Pontos por partida (no fim, só conta logada): 5 por abate + 1 por minuto + pontuação/20000, máx 400. Tabela `public.season_points` criada pelo servidor.
+- Prêmios (skins ids 57-60, arte Natal_01..04 em client/assets/skins/legendary): 100 Gorro, 300 Floco de Neve, 700 Presente, 1500 Papai Noel Hex (exclusiva). Ficam para sempre.
+- Mensagens 85 (estado, JSON) e 86 (pedir estado). Cliente: client/src/components/SeasonPanel.js (chip 🎄 + painel + top 10).
+- Nova temporada = adicionar item em `seasons` (Go), skins/ids livres e arte. Ideias: Carnaval, Páscoa, Festa Junina, Halloween.
+
+## 2026-11-02 — Celular, convite e resumo de partida
+- client/src/components/MobileControls.js: joystick da câmera (envia w/a/s/d), botão "Mandar tropas" (próximo toque vira clique direito), Todos/Comandante/Base/Recuar (usam as teclas configuradas), pinça para zoom. Só em telas de toque e só dentro da partida. Antes não havia nenhum controle de toque para jogar.
+- client/src/components/MatchExtras.js: link de convite (?convite=nome, usa compartilhar nativo no celular ou copia) nos botões `data-invite` (fim de partida, painéis diário e temporada); saudação ao abrir o link; linhas extras no fim da partida (pontos da temporada, meta diária).
+- Chip da sequência pisca quando a sequência está em risco (streak>0 e meta de hoje não cumprida).
+- Tudo sem teste em aparelho real.
+
+## 2026-11-03 — Engajamento: desafios, ranking semanal, fim de semana x2, convite, vitória, 4 temporadas
+- Servidor `server/network/engage.go`: 3 desafios por dia (abates/minutos/pontuação, alvos por data, +50 pts cada), ranking semanal (semana começa na segunda, BRT), sábado e domingo valem x2 (semanal + temporada), convite com código por conta (amigo joga 1ª partida de 5+ min: convidado +100, quem convidou +200, máx. 5 por semana). Tabelas criadas sozinhas: weekly_points, daily_challenge, invite_codes, invites (RLS ligado). Mensagens 87 (estado + `gain` do fim de partida), 88 (pedir), 89 (código de convite).
+- Pontos da partida são calculados no servidor e enviados ao fim da partida (`engageOnMatchEnd` no lugar de `seasonAddMatch`; agora `seasonAddPoints`).
+- Temporadas: Natal (1/12/26–7/1/27), Carnaval (29/1–15/2/27), Páscoa (14/3–5/4/27), Junina (5/6–6/7/27), Halloween (10/10–2/11/27). Skins 57–76 (4 por temporada, imagens `Carnaval_0N`, `Pascoa_0N`, `Junina_0N`, `Halloween_0N`). Tier agora leva o nome do arquivo (`f`) e a temporada o ícone.
+- Cliente: `Engage.js` (store), painel da temporada com desafios, ranking semanal e convite; tela de fim de partida com título (Recruta..Lenda Hex), confete, contagem de pontos, chips de destaques e botão Compartilhar (cartão PNG); pílula de meta na partida; `?convite=CODIGO` guardado até a 1ª partida.
+- NÃO testado em navegador/celular, nem com banco real. "Repetição" = cartão de melhores momentos, não vídeo.

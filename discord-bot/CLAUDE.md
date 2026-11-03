@@ -1,0 +1,65 @@
+# Discord bot — como publicar atualizações
+
+## Padrão do canal de atualizações (obrigatório)
+
+Toda atualização é **uma única mensagem** no formato **Components V2** (cartão com barra roxa).
+**Nunca** usar embeds nem várias mensagens soltas: já foi feito e o dono mandou refazer.
+
+Estrutura, em ordem:
+1. Imagem(ns) no topo (galeria, `attachment://`). Print do jogo ou arte da novidade.
+2. Texto 🇧🇷: título `# <emoji> Atualização: tema` e **uma linha por novidade**, começando com emoji e rótulo em **negrito**, depois o resumo.
+3. Divisória.
+4. Texto 🇺🇸: `### 🇺🇸 Update: theme` e um parágrafo corrido.
+5. Texto 🇪🇸: `### 🇪🇸 Actualización: tema` e um parágrafo corrido.
+6. Rodapé em itálico: `*Imagem de exemplo · Jogo .io de estratégia grátis, para quem gosta de base e defesa. Projeto independente, sem afiliação com bloble.io.*`
+7. Divisória.
+8. Botões de link: `🎮 Jogar · Play · Jugar` (https://warhex.io). Opcional: outro botão para um canal ou página citada na atualização (ex.: Easter eggs).
+
+Regras:
+- Sem ping por padrão (`allowedMentions: { parse: [] }`). Só marcar cargo/@everyone se o dono pedir.
+- Cor do cartão: `BRAND.purple` (0x8f6bff).
+- Texto total do cartão: máx. 4000 caracteres (o `buildCard` já valida).
+- Não citar a data de lançamento (15/11) em post novo; usar "em breve".
+- Todo texto público deve ajudar o SEO de "bloble.io" e deixar claro que o Warhex é independente, sem afiliação.
+- Escrever em português do Brasil (e traduzir para EN/ES na mesma mensagem).
+- Publicar só quando o dono pedir. Nunca colocar token no código, no chat ou em commit.
+
+## Como postar
+
+Use `src/templates.js` (`buildCard`) e `findUpdatesChannel` de `src/commands/novidade.js`. Exemplo:
+
+```js
+const { buildCard, BRAND } = require("./src/templates.js");
+const { findUpdatesChannel, GAME_URL } = require("./src/commands/novidade.js");
+const payload = buildCard({
+  accent: BRAND.purple,
+  files: [{ path: "banner.png", name: "banner.png" }],
+  parts: [
+    { image: "banner.png" },
+    { text: PT }, { sep: true },
+    { text: EN }, { text: ES },
+    { text: FOOT }, { sep: true },
+    { buttons: [{ label: "Jogar · Play · Jugar", emoji: "🎮", url: GAME_URL }] },
+  ],
+});
+await channel.send(payload);
+```
+
+- O token vem do `.env` (`DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`); o script usa `dotenv` e nunca imprime o valor.
+- Mensagem V2 não aceita `content` nem `embeds` junto.
+- Para corrigir um post: apagar a mensagem do próprio bot (`message.delete()`) e postar de novo. Só apagar mensagens do bot, e só o que o dono pediu.
+
+## Lendo o canal
+
+Mensagens V2 aparecem com `content` vazio e sem embeds ao ler pela API (`message.embeds`). Isso é normal: o texto fica em `message.components`. Para ver o padrão, olhe no próprio Discord ou leia os componentes.
+
+## Histórico
+
+- Atualizações 1 e 2 (antigas) e a de chefes/segredos são o modelo.
+- Atualização de Natal, celular e convites: refeita neste formato.
+
+## Boas-vindas no privado
+
+- `src/welcomeDm.js` manda o cartão de boas-vindas (banner `assets/welcome_banner.png`, texto PT/EN/ES, botões) no DM de quem entra no servidor, **uma vez por pessoa** (`data/welcome_dm_sent.json`, fora do git). DM fechado é ignorado sem erro.
+- Ligado ao evento `GuildMemberAdd` em `src/index.js`.
+- Precisa de `BOT_ENABLE_GUILD_MEMBERS_INTENT=true` no `.env` **e** do toggle "Server Members Intent" no Developer Portal do bot, depois reiniciar o bot.
