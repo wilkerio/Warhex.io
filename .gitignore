@@ -7,3 +7,6 @@ server/.env.local
 
 discord-bot/dm_state.json
 discord-bot/donations_log.json
+
+# pasta de ferramentas locais (não versionar)
+warhexbonk/
