@@ -3,3 +3,5 @@ yt_notify_state.json
 bump_state.json
 data/welcome_dm_sent.json
 level_roles_state.json
+streak_reminder_state.json
+event_posts_state.json

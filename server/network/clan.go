@@ -88,6 +88,16 @@ type clanStateView struct {
 	Pending uint32         `json:"pending,omitempty"`
 }
 
+// clanNameOfConn is the name of the clan a connection belongs to ("" = none).
+func clanNameOfConn(conn *websocket.Conn) string {
+	clanMu.Lock()
+	defer clanMu.Unlock()
+	if c := clanByConn[conn]; c != nil {
+		return c.name
+	}
+	return ""
+}
+
 func playerDisplayName(p *game.Player) string {
 	if p == nil {
 		return ""

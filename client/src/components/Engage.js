@@ -21,7 +21,8 @@ class EngageStore {
         const gain = s.gain && typeof s.gain === "object" ? s.gain : null;
         this.state = {
             week: s.week || "",
-            weekend: { on: Boolean(s.weekend?.on), mult: Number(s.weekend?.mult) || 2 },
+            weekend: { on: Boolean(s.weekend?.on), mult: Number(s.weekend?.mult) || 2, boss: Boolean(s.weekend?.boss) },
+            clans: Array.isArray(s.clans) ? s.clans : [],
             challenges: Array.isArray(s.challenges) ? s.challenges : [],
             bonus: Number(s.bonus) || 0,
             top: Array.isArray(s.top) ? s.top : [],

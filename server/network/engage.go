@@ -101,6 +101,10 @@ func engageEnsureSchema() {
 				PRIMARY KEY (day, progress_user_id))`,
 			`CREATE TABLE IF NOT EXISTS public.invite_codes (
 				code text PRIMARY KEY, progress_user_id text NOT NULL UNIQUE)`,
+			`CREATE TABLE IF NOT EXISTS public.clan_weekly (
+				week_id text NOT NULL, clan_name text NOT NULL, points integer NOT NULL DEFAULT 0,
+				updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (week_id, clan_name))`,
+			`ALTER TABLE public.clan_weekly ENABLE ROW LEVEL SECURITY`,
 			`CREATE TABLE IF NOT EXISTS public.invites (
 				invitee text PRIMARY KEY, inviter text NOT NULL, registered_at timestamptz NOT NULL DEFAULT now(),
 				rewarded boolean NOT NULL DEFAULT false, rewarded_at timestamptz)`,
@@ -230,8 +234,30 @@ func engageOnMatchEnd(conn *websocket.Conn, userID string, score, kills uint32, 
 	}
 
 	engageGive(userID, total)
+	// The clan the player fights for earns the same points in the weekly clan ranking
+	if clan := clanNameOfConn(conn); clan != "" {
+		engageAddClan(clan, total)
+		gain["clan"] = clan
+	}
 	gain["total"] = total
 	engageSendState(conn, userID, gain)
+}
+
+func engageAddClan(name string, pts int) {
+	db := bossProgressDB()
+	if db == nil || name == "" || pts <= 0 {
+		return
+	}
+	engageEnsureSchema()
+	ctx, cancel := context.WithTimeout(context.Background(), bossDBTimeout)
+	defer cancel()
+	_, err := db.ExecContext(ctx, `INSERT INTO public.clan_weekly (week_id, clan_name, points, updated_at)
+		VALUES ($1, $2, $3, now())
+		ON CONFLICT (week_id, clan_name) DO UPDATE SET points = public.clan_weekly.points + EXCLUDED.points, updated_at = now()`,
+		engageWeekKey(time.Now()), name, pts)
+	if err != nil {
+		log.Printf("engage: clan points failed: %v", err)
+	}
 }
 
 // engageRewardInvite pays the invited account (and its inviter, within the weekly cap). Returns the invitee reward.
@@ -293,7 +319,8 @@ func engageBuildState(userID string, gain map[string]interface{}) map[string]int
 	day := engageDayKey(now)
 	week := engageWeekKey(now)
 	state := map[string]interface{}{
-		"weekend": map[string]interface{}{"on": engageIsWeekend(now), "mult": weekendMultiplier},
+		"weekend": map[string]interface{}{"on": engageIsWeekend(now), "mult": weekendMultiplier, "boss": game.IsBossSunday()},
+		"clans":   []weeklyRow{},
 		"week":    week,
 		"top":     []weeklyRow{},
 	}
@@ -337,6 +364,17 @@ func engageBuildState(userID string, gain map[string]interface{}) map[string]int
 		rows.Close()
 	}
 	state["top"] = top
+	clanTop := []weeklyRow{}
+	if crows, err := db.QueryContext(ctx, `SELECT clan_name, points FROM public.clan_weekly WHERE week_id = $1 ORDER BY points DESC, updated_at ASC LIMIT 5`, week); err == nil {
+		for crows.Next() {
+			var r weeklyRow
+			if crows.Scan(&r.Name, &r.Points) == nil {
+				clanTop = append(clanTop, r)
+			}
+		}
+		crows.Close()
+	}
+	state["clans"] = clanTop
 	if userID != "" {
 		var mine int
 		_ = db.QueryRowContext(ctx, `SELECT points FROM public.weekly_points WHERE week_id = $1 AND progress_user_id = $2`, week, userID).Scan(&mine)

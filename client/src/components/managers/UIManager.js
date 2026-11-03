@@ -7917,6 +7917,7 @@ export default class UIManager {
             if (finished) {
                 bonus += STARTER_FINISH_XP;
                 this.feedback.toast(this.t("starter.allDone"), this.t("starter.reward", { n: STARTER_FINISH_XP }));
+                try { window.dispatchEvent(new Event("warhex:starter-finished")); } catch (error) {}
             }
             if (completed.length) this.feedback.play("mission");
             if (bonus > 0) {

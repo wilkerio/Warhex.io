@@ -80,3 +80,11 @@ Atualizado em 2026-11-01. Nada desta sessão foi commitado: tudo está só no PC
 - Easter eggs do dono e de servidor de teste não contam nem são anunciados.
 - Teste local: `WARHEX_DEV_AUTH=on` faz o servidor local aceitar a conta da página em localhost (só com a variável ligada e Origin localhost). NUNCA ligar em servidor público.
 - Discord: cartões de atualização 5 e 6 postados, boas-vindas no privado, cargos por nível (ligar `BOT_LEVEL_ROLES=on`).
+
+## 2026-11-03 (fim do dia) — Retenção: ranking de clãs, Domingo do Chefe, lembrete de sequência, clipes, primeiros passos
+- Ranking semanal de clãs: pontos dos membros (partidas jogadas dentro do clã) em `clan_weekly`; 3ª aba "Clãs" no placar (top 5).
+- Domingo do Chefe: domingo (Brasília) paga pontos de chefe em dobro (`game.IsBossSunday`, `BOSS_EVENT_FORCE=on` força); banner no painel; bot posta card no sábado 20h e domingo 10h.
+- Lembrete de sequência por DM (bot, `BOT_RETENTION=on`): só para quem entrou em `/avisos-dm`, 1 por dia, à noite.
+- Clipes: opt-in na Personalização ("Gravar clipes"), grava segmentos de 8 s do canvas e oferece "Salvar clipe" na tela final (`Clips.js`). Não existe em Safari/iOS sem MediaRecorder.
+- Primeiros passos: ao concluir os 3, confete e convite de amigo.
+- ATENÇÃO: o servidor LOCAL com `SUPABASE_DB_URL` grava no banco REAL (daily_streak, season_points...). Dados de teste da conta do dono ficam lá.

@@ -1,5 +1,6 @@
 import DailyRewards, { PACKS, FX, BUSH, GOAL_SECONDS } from "./DailyRewards.js";
 import { T, nameOf, onLanguageChange } from "./Tr.js";
+import { clipsSupported, clipsEnabled, setClipsEnabled } from "./Clips.js";
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -221,4 +222,20 @@ export function mountCustomizer (host) {
     DailyRewards.onChange(render);
     onLanguageChange(render);
     render();
+
+    // Opt-in video clips of the end of each match
+    if (clipsSupported()) {
+        const wrap = el("div", "unit-style-editor-section", "");
+        wrap.innerHTML = '<label class="clips-toggle"><input type="checkbox"><span></span></label><p class="daily-sub"></p>';
+        const box = wrap.querySelector("input");
+        box.checked = clipsEnabled();
+        box.addEventListener("change", () => setClipsEnabled(box.checked));
+        const paint = () => {
+            wrap.querySelector("span").textContent = T("clips.label");
+            wrap.querySelector("p").textContent = T("clips.hint");
+        };
+        onLanguageChange(paint);
+        paint();
+        host.append(wrap);
+    }
 }

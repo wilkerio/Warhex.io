@@ -139,6 +139,10 @@ export function initSeasonPanel () {
                 : T("season.starts", { n: daysLeft(s.start) });
         weekend.hidden = !e.weekend.on;
         weekend.textContent = T("weekend.banner", { m: e.weekend.mult });
+        if (e.weekend.boss) {
+            weekend.hidden = false;
+            weekend.textContent = (e.weekend.on ? `${weekend.textContent} ` : "") + T("weekend.boss");
+        }
 
         barWrap.hidden = tiersEl.hidden = me.hidden = topEl.hidden = topTitle.hidden = !hasSeason;
         if (hasSeason) {

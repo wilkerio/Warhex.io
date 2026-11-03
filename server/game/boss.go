@@ -538,6 +538,9 @@ func awardBossKill(killer *Player, victim *Player) {
 		}
 	}
 	killer.AwardBossPoints(reward)
+	if IsBossSunday() {
+		killer.AwardBossPoints(reward) // Sunday of the Boss: double boss points
+	}
 	killer.AwardRepairPoints(repairPoints)
 	killer.Resources.Power.Increment(powerBonus)
 	killer.SetBossSlayer()
@@ -551,6 +554,9 @@ func awardBossKill(killer *Player, victim *Player) {
 			continue
 		}
 		helper.AwardBossPoints(1)
+		if IsBossSunday() {
+			helper.AwardBossPoints(1)
+		}
 		TriggerResourceUpdateEvent(helper)
 		if OnBossPoints != nil {
 			go OnBossPoints(helper)

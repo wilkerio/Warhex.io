@@ -3,6 +3,7 @@ import { initDailyPanel } from "./components/DailyPanel.js";
 import { initSeasonPanel } from "./components/SeasonPanel.js";
 import { initMobileControls } from "./components/MobileControls.js";
 import { initMenuTabs } from "./components/MenuTabs.js";
+import { initClips } from "./components/Clips.js";
 import { initInvite, initGoalPill } from "./components/MatchExtras.js";
 import CrazyGamesBridge from "./integrations/CrazyGamesBridge.js";
 import { initDiscordActivity } from "./integrations/DiscordActivity.js";
@@ -120,7 +121,7 @@ async function bootstrap() {
 setupUserscriptRuntimeSignals();
 
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => { initDailyPanel(); initSeasonPanel(); initMobileControls(); initInvite(); initGoalPill(); initMenuTabs(); }, { once: true });
+    document.addEventListener("DOMContentLoaded", () => { initDailyPanel(); initSeasonPanel(); initMobileControls(); initInvite(); initGoalPill(); initMenuTabs(); initClips(); }, { once: true });
 } else {
     initDailyPanel();
     initSeasonPanel();
@@ -128,6 +129,7 @@ if (document.readyState === "loading") {
     initInvite();
     initGoalPill();
     initMenuTabs();
+    initClips();
 }
 
 bootstrap().catch((error) => {

@@ -9353,3 +9353,12 @@ body.in-match #season-chip, body.in-match #daily-chip { display: none; }
   .mc-buttons { bottom: 164px; }
   .mc-stick { bottom: 212px; }
 }
+
+/* clan ranking tab, clips toggle */
+#clan-rank { margin-top: 2px; color: #e9e1ff; font-weight: 700; font-size: 11px; }
+#clan-rank .boss-damage-boss { margin: 4px 0; color: #60eaff; font-size: 10px; }
+#clan-rank .boss-damage-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.lb-tab { font-size: 10px; padding: 5px 4px; }
+.clips-toggle { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 13px; cursor: pointer; }
+.clips-toggle input { width: 18px; height: 18px; }
+#clip-button[hidden] { display: none; }

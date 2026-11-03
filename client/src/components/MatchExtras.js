@@ -4,6 +4,7 @@ import DailyRewards from "./DailyRewards.js";
 import { Season } from "./SeasonPanel.js";
 import { Engage, challengeShort } from "./Engage.js";
 import { T, seasonName } from "./Tr.js";
+import { latestClip, saveLatestClip } from "./Clips.js";
 
 const INVITE_BASE = "https://warhex.io/";
 
@@ -122,6 +123,8 @@ function confetti (power) {
     requestAnimationFrame(frame);
 }
 
+export function celebrate (power = 2) { confetti(power); }
+
 function countUp (el, to, suffix = "") {
     const start = performance.now();
     const step = (now) => {
@@ -218,6 +221,18 @@ export function showMatchExtras (stats = {}) {
     const rankEl = document.getElementById("game-over-rank");
     const hlEl = document.getElementById("game-over-highlights");
     const shareBtn = document.getElementById("share-result-button");
+    const clipBtn = document.getElementById("clip-button");
+    if (clipBtn) {
+        clipBtn.hidden = true;
+        // the recorder finishes its last segment a moment after the match ends
+        setTimeout(() => {
+            if (latestClip()) {
+                clipBtn.hidden = false;
+                clipBtn.textContent = T("clips.save");
+                clipBtn.onclick = () => saveLatestClip();
+            }
+        }, 900);
+    }
     if (seasonEl) seasonEl.hidden = true;
     if (dailyEl) dailyEl.hidden = true;
 
@@ -300,6 +315,7 @@ export function initGoalPill () {
     pill.id = "goal-pill";
     pill.hidden = true;
     document.body.append(pill);
+    window.addEventListener("warhex:starter-finished", () => { confetti(2); toast(T("starter.invite")); });
     const core = () => window.__warhexCore;
     const text = () => {
         const open = (Engage.state.challenges || []).find((c) => !c.d);

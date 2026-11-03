@@ -69,3 +69,10 @@ Mensagens V2 aparecem com `content` vazio e sem embeds ao ler pela API (`message
 - Cargos Recruta (nível 1), Soldado (10), Comandante (20), General (30) e Lenda Hex (40+) para quem vinculou o Discord. O bot cria os cargos se não existirem e mantém cada membro no certo (checa a cada 5 min; nível vem de `users.progression.level`).
 - Avisa no chat geral (ou `LEVEL_ANNOUNCE_CHANNEL_ID`) quando alguém vira Comandante ou mais ("Uma Lenda Hex nasceu!") e quando falta 1 nível ("General a caminho..."). Sem ping. A primeira passada só registra, não anuncia.
 - Liga com `BOT_LEVEL_ROLES=on` no `.env` (`dry` só mostra no log). O bot precisa da permissão Gerenciar Cargos. Estado em `level_roles_state.json` (fora do git).
+
+## Retenção (`src/retention.js`)
+
+- `BOT_RETENTION=on` (ou `dry` só loga). Roda a cada 30 min.
+- **Lembrete de sequência:** à noite (20h–23h30 de Brasília) manda 1 DM por pessoa por dia para quem entrou em `/avisos-dm`, tem sequência viva (>= 2 dias) e ainda não cumpriu a meta do dia (lê `daily_streak` no Supabase). Fila lenta, DM fechado é ignorado.
+- **Domingo do Chefe:** card no canal de avisos no sábado às 20h ("amanhã") e no domingo às 10h ("hoje"), sem ping. Canal: `EVENTS_CHANNEL_ID` (padrão Avisos). No servidor do jogo, domingo (Brasília) paga pontos de chefe em dobro (`BOSS_EVENT_FORCE=on` força para teste).
+- Estado em `streak_reminder_state.json` e `event_posts_state.json` (fora do git).

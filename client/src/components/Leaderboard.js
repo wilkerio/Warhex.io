@@ -1,5 +1,6 @@
 //? Game Leaderboard 
 import { T } from "./Tr.js";
+import { Engage } from "./Engage.js";
 import Player from "../entities/Player.js";
 import { checkScoreMilestone } from "../EasterEggs.js";
 // Menu Leaderboard is handled in UIManager
@@ -169,12 +170,16 @@ export default class Leaderboard {
         if (!this._tabsEl) {
             this._tabsEl = document.createElement('div');
             this._tabsEl.className = 'lb-tabs';
-            [['score', 'lb.score'], ['boss', 'lb.boss']].forEach(([key, label]) => {
+            [['score', 'lb.score'], ['boss', 'lb.boss'], ['clans', 'lb.clans']].forEach(([key, label]) => {
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.dataset.tab = key;
                 b.dataset.label = label;
-                b.addEventListener('click', () => { this.tab = key; this.renderEntries(); });
+                b.addEventListener('click', () => {
+                    this.tab = key;
+                    if (key === 'clans' && typeof Engage.requestFresh === 'function') Engage.requestFresh();
+                    this.renderEntries();
+                });
                 this._tabsEl.appendChild(b);
             });
         }
@@ -238,6 +243,11 @@ export default class Leaderboard {
 
         // Damage dealt to the world bosses is part of the leaderboard (no separate box)
         if (this.tab === 'boss') this.core?.uiManager?.appendBossDamageSection?.(this.leaderboardElement);
+        if (this.tab === 'clans') this.appendClanRanking(this.leaderboardElement);
+        if (!this._engSub) {
+            this._engSub = true;
+            Engage.onChange(() => { if (this.tab === 'clans') this.renderEntries(); });
+        }
 
         if (collapseToggle) {
             this.leaderboardElement.appendChild(collapseToggle);
@@ -246,6 +256,35 @@ export default class Leaderboard {
         this.core?.uiManager?.ensureHudCollapseControls?.();
         this.core?.uiManager?.applyHudCollapsedStates?.();
         this.placeClanButton();
+    }
+
+    // Weekly ranking of clans: the points their members earned in matches played while in the clan
+    appendClanRanking (host) {
+        const box = document.createElement('div');
+        box.id = 'clan-rank';
+        const clans = Engage.state.clans || [];
+        const head = document.createElement('div');
+        head.className = 'boss-damage-boss';
+        head.textContent = T('lb.clansHead');
+        box.appendChild(head);
+        if (!clans.length) {
+            const none = document.createElement('div');
+            none.className = 'boss-damage-boss';
+            none.textContent = T('lb.clansNone');
+            box.appendChild(none);
+        }
+        clans.forEach((c, i) => {
+            const row = document.createElement('div');
+            row.className = 'boss-damage-row';
+            const name = document.createElement('span');
+            name.textContent = `${i + 1}. [${c.n}]`;
+            const pts = document.createElement('b');
+            pts.textContent = Number(c.p).toLocaleString();
+            row.appendChild(name);
+            row.appendChild(pts);
+            box.appendChild(row);
+        });
+        host.appendChild(box);
     }
 
     // The Clan button sits beside the leaderboard (to its left) at a fixed height. Only the leaderboard WIDTH is read,
