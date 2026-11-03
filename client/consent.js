@@ -11,7 +11,7 @@
     // ?agegate=1 forces the flow on localhost (and asks the age again) so it can be tested.
     var forced = /[?&]agegate=1/.test(location.search);
     if (forced) { try { localStorage.removeItem("warhex_age"); localStorage.removeItem("warhex_consent"); } catch (e) { /* storage blocked */ } }
-    if ((isLocal && !forced) || window.__WARHEX_CRAZYGAMES_ENV__) return;
+    if ((isLocal && !forced) || window.__WARHEX_CRAZYGAMES_ENV__ || window.__WARHEX_POKI_ENV__) return;
 
     var lang = (localStorage.getItem("warhex_language") || navigator.language || "en").slice(0, 2).toLowerCase();
     if (lang !== "pt" && lang !== "es") lang = "en";

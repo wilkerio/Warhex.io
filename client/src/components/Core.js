@@ -175,8 +175,16 @@ export default class Core {
         this._gameplayActive = nextActive;
         if (nextActive) {
             this.platform?.gameplayStart?.();
+            // Portals (CrazyGames "play with friends"): tell them which server this player is in, so friends can join.
+            let mode = "overdrive";
+            try {
+                const picked = localStorage.getItem("menuSelectedMode") || document.getElementById("play-button")?.dataset?.menuMode;
+                if (String(picked || "").toLowerCase() === "ffa") mode = "ffa";
+            } catch (error) { /* storage blocked */ }
+            this.platform?.onMatchStarted?.({ mode });
         } else {
             this.platform?.gameplayStop?.();
+            this.platform?.onMatchEnded?.();
         }
     }
 

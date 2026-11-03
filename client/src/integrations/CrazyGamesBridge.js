@@ -92,6 +92,80 @@ export default class CrazyGamesBridge {
         return window.CrazyGames?.SDK || null;
     }
 
+    get game() {
+        return window.CrazyGames?.SDK?.game || null;
+    }
+
+    // ── Loading events ──────────────────────────────────────────────────────────────────────────
+    loadingStart() {
+        try { if (this._initialized) this.game?.loadingStart?.(); } catch (error) { console.error("CrazyGames loadingStart failed:", error); }
+    }
+
+    loadingStop() {
+        try { if (this._initialized) this.game?.loadingStop?.(); } catch (error) { console.error("CrazyGames loadingStop failed:", error); }
+    }
+
+    // ── Multiplayer: rooms, invites, instant join ───────────────────────────────────────────────
+    // A "room" here is the public server of a mode (overdrive1 / ffa1): friends who accept an invite land on the
+    // same server. The servers hold 24 players, so CrazyGames lets us send instant-multiplayer users straight
+    // into public gameplay instead of a private room.
+
+    getInviteMode() {
+        const mode = String(this.game?.getInviteParam?.("mode") || "").toLowerCase();
+        return mode === "ffa" || mode === "overdrive" ? mode : null;
+    }
+
+    /** True when the game was opened from the CrazyGames "play with friends" UI or from an invite link. */
+    shouldAutoJoin() {
+        if (!this._initialized) return false;
+        return Boolean(this.game?.isInstantMultiplayer) || this.getInviteMode() !== null;
+    }
+
+    /** Pre-select the invited mode so the menu and the load balancer use it. */
+    applyInviteMode() {
+        const mode = this.getInviteMode();
+        if (!mode) return;
+        try { localStorage.setItem("menuSelectedMode", mode); } catch (error) { /* storage blocked */ }
+        window.__WARHEX_TOP_MENU_MODE__ = mode;
+    }
+
+    onMatchStarted(info = {}) {
+        if (!this._initialized) return;
+        const mode = info.mode === "ffa" ? "ffa" : "overdrive";
+        try {
+            this.game?.updateRoom?.({ roomId: `${mode}1`, isJoinable: true, inviteParams: { mode } });
+        } catch (error) {
+            console.error("CrazyGames updateRoom failed:", error);
+        }
+    }
+
+    onMatchEnded() {
+        if (!this._initialized) return;
+        try { this.game?.leftRoom?.(); } catch (error) { console.error("CrazyGames leftRoom failed:", error); }
+    }
+
+    /** Link to the CrazyGames page of the game that opens this mode directly. */
+    inviteLink(mode) {
+        try { return this.game?.inviteLink?.({ mode: mode === "ffa" ? "ffa" : "overdrive" }) || null; } catch (error) { return null; }
+    }
+
+    /** Called when a friend joins while the game is already open. */
+    addJoinRoomListener(listener) {
+        try { this.game?.addJoinRoomListener?.(() => listener(this.getInviteMode())); } catch (error) { console.error("CrazyGames join listener failed:", error); }
+    }
+
+    // ── Platform settings (mute / chat) ─────────────────────────────────────────────────────────
+    watchSettings(listener) {
+        if (!this._initialized) return;
+        try {
+            const game = this.game;
+            if (game?.settings) listener(game.settings);
+            game?.addSettingsChangeListener?.(listener);
+        } catch (error) {
+            console.error("CrazyGames settings listener failed:", error);
+        }
+    }
+
     gameplayStart() {
         if (!this._initialized || this._gameplayActive) return;
         try {

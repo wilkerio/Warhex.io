@@ -9,6 +9,13 @@ import { latestClip, saveLatestClip } from "./Clips.js";
 const INVITE_BASE = "https://warhex.io/";
 
 export function inviteLink () {
+    // Inside a game portal an invite must point to the portal's own page of the game (outgoing links are not allowed
+    // there). CrazyGames builds that link from the mode; Poki has none, so the button does nothing in Poki.
+    if (document.documentElement.classList.contains("portal-mode")) {
+        let mode = "overdrive";
+        try { if (String(localStorage.getItem("menuSelectedMode") || "").toLowerCase() === "ffa") mode = "ffa"; } catch (e) { /* storage blocked */ }
+        return window.__WARHEX_PLATFORM__?.inviteLink?.(mode) || "";
+    }
     return Engage.state.invite?.code ? Engage.inviteLink() : INVITE_BASE;
 }
 
@@ -27,6 +34,7 @@ function toast (text) {
 
 export async function shareInvite () {
     const url = inviteLink();
+    if (!url) return;
     const text = T("invite.text");
     try {
         if (navigator.share) {

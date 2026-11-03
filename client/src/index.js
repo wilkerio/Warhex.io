@@ -115,9 +115,27 @@ async function bootstrap() {
     window.__WARHEX_CRAZYGAMES_ENV__ = platformBridge.isCrazyGamesEnvironment();
 
     await platformBridge.init();
+    platformBridge.loadingStart?.();
+    platformBridge.applyInviteMode?.();
     const core = new Core(getLoadBalancerAddress(), 6, platformBridge);
     window.__WARHEX_CORE__ = core;
     window.__warhexCore = core;
+
+    // Portal settings: the platform can ask for muted audio or no chat; this takes priority over in-game settings.
+    platformBridge.watchSettings?.((settings) => {
+        core.musicManager?.setMuted?.(Boolean(settings?.muteAudio));
+        const chat = document.getElementById("chat-container");
+        if (chat) chat.style.display = settings?.disableChat ? "none" : "";
+    });
+
+    // Instant multiplayer / invite link: go straight into the match (the menu already has a nickname filled in).
+    const playNow = () => {
+        if (core._gameplayActive) return;
+        document.getElementById("play-button")?.click();
+    };
+    platformBridge.addJoinRoomListener?.(() => { platformBridge.applyInviteMode?.(); playNow(); });
+    platformBridge.loadingStop?.();
+    if (platformBridge.shouldAutoJoin?.()) setTimeout(playNow, 800);
 }
 
 setupUserscriptRuntimeSignals();
