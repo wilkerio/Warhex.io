@@ -9365,3 +9365,6 @@ body.in-match #season-chip, body.in-match #daily-chip { display: none; }
 
 /* in-game Menu: record button */
 #top-rec-btn.recording { background: rgba(255, 70, 90, .28) !important; border-color: #ff5c6c !important; color: #fff; }
+
+/* crawlable link to the guide pages, looks like the other footer entries */
+a.legal-link-button { display: inline-flex; align-items: center; text-decoration: none; }

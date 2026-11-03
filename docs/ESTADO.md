@@ -88,3 +88,9 @@ Atualizado em 2026-11-01. Nada desta sessão foi commitado: tudo está só no PC
 - Clipes: opt-in na Personalização ("Gravar clipes"), grava segmentos de 8 s do canvas e oferece "Salvar clipe" na tela final (`Clips.js`). Não existe em Safari/iOS sem MediaRecorder.
 - Primeiros passos: ao concluir os 3, confete e convite de amigo.
 - ATENÇÃO: o servidor LOCAL com `SUPABASE_DB_URL` grava no banco REAL (daily_streak, season_points...). Dados de teste da conta do dono ficam lá.
+
+## 2026-11-03 (noite) — 8 páginas de guia para SEO (PT-BR)
+- Páginas estáticas em `client/<slug>/index.html` + `client/seo.css`: o-que-e-warhex, como-jogar, chefes-do-mundo, clas-e-traicao, skins-e-temporadas, sequencia-diaria, alternativa-ao-bloble-io, perguntas-frequentes. Cada uma tem title/description, canonical, hreflang pt-BR, Open Graph, JSON-LD (Article + BreadcrumbList; FAQPage no FAQ), links internos e rodapé com aviso "independente, sem afiliação com bloble.io".
+- Gerador: o script `build_seo.py` ficou no scratchpad da sessão (não está no repo); se for refazer, edite os HTML direto.
+- Sitemap atualizado; link "Guias · Guides" no rodapé do jogo (`#guides-link`) para o Google achar as páginas a partir da home.
+- Falta: publicar o site, enviar o sitemap no Google Search Console e no Bing Webmaster Tools.
