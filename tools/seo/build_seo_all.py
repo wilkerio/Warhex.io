@@ -189,7 +189,9 @@ def render(lang, pid):
   </section>
   <div class="wrap">
     <article class="content">
+      <div class="wx-ad" data-ad="guideTop"></div>
 {body}
+      <div class="wx-ad" data-ad="guideEnd"></div>
       <aside class="next">
         <h2>{E(ui['next_h'])}</h2>
         <p>{E(ui['next_p'])}</p>
@@ -215,6 +217,7 @@ def render(lang, pid):
     <p class="fine">{E(ui['fine'])}</p>
   </div>
 </footer>
+<script src="/ads.js" defer></script>
 </body>
 </html>
 """

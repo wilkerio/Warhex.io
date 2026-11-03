@@ -69,6 +69,8 @@
     document.head.appendChild(css);
 
     function loadAnalytics() {
+        // Tell ads.js (and anything else) that an adult accepted; fired on every page load with consent too.
+        try { document.dispatchEvent(new Event("warhex-consent")); } catch (e) { /* old browser */ }
         if (window.__wxGaLoaded) return;
         window.__wxGaLoaded = true;
         window.dataLayer = window.dataLayer || [];

@@ -138,7 +138,26 @@ func isOriginAllowed(origin string) bool {
 		return true
 	}
 
-	return strings.HasPrefix(origin, "http://localhost:") || strings.HasPrefix(origin, "http://127.0.0.1:")
+	return strings.HasPrefix(origin, "http://localhost:") || strings.HasPrefix(origin, "http://127.0.0.1:") || isPortalOrigin(origin)
+}
+
+// Game portals (Poki, CrazyGames) serve the build from their own domains inside an iframe.
+// Only https origins on those domains are accepted.
+func isPortalOrigin(origin string) bool {
+	const scheme = "https://"
+	if !strings.HasPrefix(origin, scheme) {
+		return false
+	}
+	host := strings.ToLower(strings.TrimPrefix(origin, scheme))
+	if i := strings.IndexAny(host, ":/"); i >= 0 {
+		host = host[:i]
+	}
+	for _, domain := range []string{"poki.com", "poki-gdn.com", "crazygames.com"} {
+		if host == domain || strings.HasSuffix(host, "."+domain) {
+			return true
+		}
+	}
+	return false
 }
 
 func playerCountHandler(w http.ResponseWriter, r *http.Request) {

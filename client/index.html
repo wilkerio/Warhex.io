@@ -12,7 +12,7 @@
     <link rel="canonical" href="https://warhex.io/">
     <meta name="theme-color" content="#090416">
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://pagead2.googlesyndication.com https://cdn.jsdelivr.net https://ep2.adtrafficquality.google https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' ws: wss: https: http://127.0.0.1:* http://localhost:*; frame-src 'self' https://*.doubleclick.net https://*.googlesyndication.com https://*.google.com; media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; form-action 'self';">
+        content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://pagead2.googlesyndication.com https://cdn.jsdelivr.net https://ep2.adtrafficquality.google https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://sdk.crazygames.com https://*.crazygames.com https://game-cdn.poki.com https://*.poki.com https://*.poki-gdn.com https://imasdk.googleapis.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com; img-src 'self' data: blob: https:; connect-src 'self' ws: wss: https: http://127.0.0.1:* http://localhost:*; frame-src 'self' https://*.doubleclick.net https://*.googlesyndication.com https://*.google.com https://*.crazygames.com https://*.poki.com https://*.poki-gdn.com; media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; form-action 'self';">
     <script>
         (function () {
             const MARKERS = [
@@ -190,12 +190,35 @@
             const isEmbedded = window.self !== window.top;
             const isCrazyGamesEnvironment = forcedByQuery || isCrazyHost || (isEmbedded && isCrazyReferrer);
 
+            // Poki serves the build from *.poki-gdn.com inside an iframe on poki.com.
+            const forcedPoki = params.get("platform") === "poki";
+            const isPokiHost = host === "poki.com" || host.endsWith(".poki.com") || host.endsWith(".poki-gdn.com");
+            const isPokiReferrer = refHost === "poki.com" || refHost.endsWith(".poki.com");
+            const isPokiEnvironment = forcedPoki || isPokiHost || (isEmbedded && isPokiReferrer);
+
             window.__WARHEX_CRAZYGAMES_ENV__ = isCrazyGamesEnvironment;
-            window.__WARHEX_DISABLE_EXTERNAL_ADS__ = isCrazyGamesEnvironment || isLocalHost;
+            window.__WARHEX_POKI_ENV__ = isPokiEnvironment;
+            window.__WARHEX_DISABLE_EXTERNAL_ADS__ = isCrazyGamesEnvironment || isPokiEnvironment || isLocalHost;
+
+            // Inside a portal the page lives on another domain: point the client at our API explicitly and
+            // hide every outgoing link (portals only allow their own SDK ads and no external links).
+            if ((isCrazyGamesEnvironment || isPokiEnvironment) && !isLocalHost) {
+                window.__WARHEX_LOAD_BALANCER_URL__ = "https://api.warhex.io";
+                document.documentElement.classList.add("portal-mode");
+                const css = document.createElement("style");
+                css.textContent = [
+                    ".portal-mode a[href^='http']", ".portal-mode a[target='_blank']",
+                    ".portal-mode #discord-button", ".portal-mode #discord-open-button", ".portal-mode #discord-shop-links",
+                    ".portal-mode #support-menu-button", ".portal-mode #support-open-button", ".portal-mode #support-dialog",
+                    ".portal-mode #game-over-support", ".portal-mode #go-support-donate"
+                ].join(",") + "{display:none !important}";
+                document.head.appendChild(css);
+            }
         })();
     </script>
     <!-- Google Analytics now loads from consent.js, only after an adult visitor accepts -->
     <script src="/consent.js" defer></script>
+    <script src="/ads.js" defer></script>
     <script type="application/ld+json">
         {
             "@context": "https://schema.org",
@@ -643,6 +666,7 @@
                     <button type="button" id="go-support-close" class="go-support-close" aria-label="Close">x</button>
                 </div>
             </div>
+            <div class="wx-ad" data-ad="gameOver"></div>
             <div class="actions">
                 <button class="wh-btn wh-btn-primary" id="play-again-button" type="button">Play again</button>
                 <button class="wh-btn wh-btn-ghost" id="share-result-button" type="button">Compartilhar</button>

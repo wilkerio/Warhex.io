@@ -1029,6 +1029,30 @@ export async function fetchSkins() {
     return skinsCache.inFlight;
 }
 
+// Playlist hosted next to the site (/assets/music/playlist.json). When present it takes priority over Supabase,
+// so the soundtrack keeps working even if the storage bucket or the tracks table are unavailable.
+async function fetchSelfHostedMusicTracks(limit) {
+    try {
+        const response = await fetch("/assets/music/playlist.json", { cache: "no-cache" });
+        if (!response.ok) return [];
+        const list = await response.json();
+        if (!Array.isArray(list)) return [];
+        return list
+            .filter((item) => item && typeof item.file === "string" && item.file.trim())
+            .slice(0, limit)
+            .map((item, index) => ({
+                id: index + 1,
+                title: String(item.title || item.file),
+                filePath: item.file,
+                url: `/assets/music/${encodeURIComponent(item.file)}`,
+                volume: Math.max(0, Math.min(1, Number(item.volume ?? 0.3) || 0.3)),
+                sortOrder: index + 1
+            }));
+    } catch {
+        return [];
+    }
+}
+
 export async function fetchGameMusicTracks(limit = 40) {
     const now = Date.now();
     const safeLimit = Math.max(1, Math.min(200, Number(limit) || 40));
@@ -1042,6 +1066,17 @@ export async function fetchGameMusicTracks(limit = 40) {
 
     musicCache.inFlight = (async () => {
         try {
+            const selfHosted = await fetchSelfHostedMusicTracks(safeLimit);
+            if (selfHosted.length > 0) {
+                musicCache = {
+                    data: selfHosted,
+                    fetchedAt: Date.now(),
+                    inFlight: null
+                };
+                console.log("Music tracks loaded from site playlist:", selfHosted.length);
+                return { success: true, data: selfHosted };
+            }
+
             let tracks = [];
             const normalizeMusicDbPath = (value) => {
                 let path = String(value || "").trim();

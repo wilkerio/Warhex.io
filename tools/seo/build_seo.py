@@ -537,7 +537,9 @@ def render(p):
   </section>
   <div class="wrap">
     <article class="content">
+      <div class="wx-ad" data-ad="guideTop"></div>
 {body}
+      <div class="wx-ad" data-ad="guideEnd"></div>
       <aside class="next">
         <h2>Pronto para jogar?</h2>
         <p>Abra o jogo no navegador, sem baixar nada. A primeira partida leva menos de um minuto para começar.</p>
@@ -566,6 +568,7 @@ def render(p):
     <p class="fine">Warhex.io é um jogo independente, sem afiliação com o bloble.io ou com qualquer outro jogo citado. Contato: contact@warhex.io</p>
   </div>
 </footer>
+<script src="/ads.js" defer></script>
 </body>
 </html>
 """

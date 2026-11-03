@@ -3,7 +3,6 @@ Allow: /
 Disallow: /src/
 Disallow: /node_modules/
 Disallow: /blobfuscator/
-Disallow: /dist/
 Disallow: /package.json
 Disallow: /package-lock.json
 Disallow: /auth/

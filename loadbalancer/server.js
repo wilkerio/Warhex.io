@@ -76,13 +76,19 @@ const allowedOrigins = new Set(
         .filter(Boolean)
 );
 
+const PORTAL_DOMAINS = ['poki.com', 'poki-gdn.com', 'crazygames.com'];
+
 const isAllowedOrigin = (origin) => {
     const normalizedOrigin = normalizeOrigin(origin);
     if (!normalizedOrigin) return false;
     if (allowedOrigins.has(normalizedOrigin)) return true;
 
     const hostname = getHostnameFromOrigin(normalizedOrigin);
-    return hostname === 'warhex.io' || hostname === 'www.warhex.io' || hostname === 'api.warhex.io';
+    if (hostname === 'warhex.io' || hostname === 'www.warhex.io' || hostname === 'api.warhex.io') return true;
+
+    // Game portals serve the build from their own domains (https only).
+    if (!normalizedOrigin.startsWith('https://')) return false;
+    return PORTAL_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
 };
 
 const app = express();
