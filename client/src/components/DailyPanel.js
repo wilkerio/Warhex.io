@@ -1,4 +1,5 @@
 import DailyRewards, { PACKS, FX, BUSH, GOAL_SECONDS } from "./DailyRewards.js";
+import { T, nameOf, onLanguageChange } from "./Tr.js";
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -15,28 +16,27 @@ export function initDailyPanel () {
     const chip = el("button", "", "");
     chip.id = "daily-chip";
     chip.type = "button";
-    chip.setAttribute("aria-label", "Missão diária");
 
     const modal = el("div", "");
     modal.id = "daily-modal";
     modal.hidden = true;
     modal.innerHTML = `
-        <div class="daily-card" role="dialog" aria-label="Missão diária">
-            <button class="daily-close" type="button" aria-label="Fechar">x</button>
-            <h2>Missão diária</h2>
-            <p class="daily-sub">Jogue 30 minutos por dia para manter a sequência e liberar pacotes de skins para unidades e construções.</p>
+        <div class="daily-card" role="dialog">
+            <button class="daily-close" type="button" aria-label="Close">x</button>
+            <h2 class="daily-h"></h2>
+            <p class="daily-sub daily-intro"></p>
             <div class="daily-streak"></div>
             <div class="daily-bar"><i></i></div>
             <div class="daily-bar-label"></div>
             <div class="daily-upcoming"></div>
             <div class="daily-grid"></div>
-            <h3>Efeitos de tiro</h3>
-            <p class="daily-sub">Todos veem o efeito das suas balas.</p>
+            <h3 class="daily-fx-h"></h3>
+            <p class="daily-sub daily-fx-sub"></p>
             <div class="daily-perks daily-fx"></div>
-            <h3>Cores das moitas</h3>
-            <p class="daily-sub">A cor muda as moitas só na sua tela.</p>
+            <h3 class="daily-bush-h"></h3>
+            <p class="daily-sub daily-bush-sub"></p>
             <div class="daily-perks daily-bush"></div>
-            <button type="button" class="daily-invite" data-invite>Convidar amigo</button>
+            <button type="button" class="daily-invite" data-invite></button>
         </div>`;
     document.body.append(chip, modal);
 
@@ -45,13 +45,14 @@ export function initDailyPanel () {
     toast.hidden = true;
     document.body.append(toast);
 
-    const grid = modal.querySelector(".daily-grid");
-    const streakEl = modal.querySelector(".daily-streak");
-    const upcomingEl = modal.querySelector(".daily-upcoming");
-    const fxEl = modal.querySelector(".daily-fx");
-    const bushEl = modal.querySelector(".daily-bush");
-    const bar = modal.querySelector(".daily-bar i");
-    const barLabel = modal.querySelector(".daily-bar-label");
+    const q = (sel) => modal.querySelector(sel);
+    const grid = q(".daily-grid");
+    const streakEl = q(".daily-streak");
+    const upcomingEl = q(".daily-upcoming");
+    const fxEl = q(".daily-fx");
+    const bushEl = q(".daily-bush");
+    const bar = q(".daily-bar i");
+    const barLabel = q(".daily-bar-label");
     let toastTimer = 0;
 
     function render () {
@@ -59,34 +60,44 @@ export function initDailyPanel () {
         const secs = DailyRewards.secsToday;
         const done = DailyRewards.doneToday;
         const pct = Math.round((secs / GOAL_SECONDS) * 100);
-        chip.innerHTML = `<b>${streak}</b> ${streak === 1 ? "dia" : "dias"} · ${done ? "meta cumprida" : `${Math.floor(secs / 60)}/30 min`}`;
+        chip.innerHTML = `🔥 <b>${streak}</b> ${streak === 1 ? T("daily.chipDay") : T("daily.chipDays")} · ${done ? T("daily.chipDone") : `${Math.floor(secs / 60)}/30 min`}`;
         chip.classList.toggle("done", done);
         chip.classList.toggle("warn", streak > 0 && !done);
+        chip.setAttribute("aria-label", T("daily.title"));
         bar.style.width = `${pct}%`;
+
+        q(".daily-h").textContent = T("daily.title");
+        q(".daily-intro").textContent = T("daily.sub");
+        q(".daily-fx-h").textContent = T("daily.fxTitle");
+        q(".daily-fx-sub").textContent = T("daily.fxSub");
+        q(".daily-bush-h").textContent = T("daily.bushTitle");
+        q(".daily-bush-sub").textContent = T("daily.bushSub");
+        q(".daily-invite").textContent = T("invite.button");
+
         barLabel.textContent = !DailyRewards.loggedIn
-            ? "Entre com sua conta para contar a sequência. O tempo é contado pelo servidor."
+            ? T("daily.loginHint")
             : done
-                ? "Meta de hoje cumprida. Volte amanhã para continuar a sequência."
-                : `Hoje: ${mmss(secs)} de 30:00 (conta só jogando de verdade, parado não conta)`;
+                ? T("daily.doneHint")
+                : T("daily.todayHint", { t: mmss(secs) });
         const next = DailyRewards.nextPack();
-        streakEl.innerHTML = `<span class="daily-flame"><b>${streak}</b> ${streak === 1 ? "dia seguido" : "dias seguidos"}</span>` +
-            `<span class="daily-next">${next ? `Próximo pacote: <b>${next.name}</b> no dia ${next.day}` : "Todos os pacotes liberados"}</span>`;
+        streakEl.innerHTML = `<span class="daily-flame"><b>${streak}</b> ${streak === 1 ? T("daily.streakDay") : T("daily.streakDays")}</span>` +
+            `<span class="daily-next">${next ? T("daily.nextPack", { name: `<b>${nameOf(next.slug, next.name)}</b>`, day: next.day }) : T("daily.allPacks")}</span>`;
 
         const rewards = [
-            ...PACKS.map((x) => ({ day: x.day, text: `Pacote ${x.name}` })),
-            ...FX.map((x) => ({ day: x.day, text: `Efeito de tiro ${x.name}` })),
-            ...BUSH.map((x) => ({ day: x.day, text: `Moitas ${x.name}` }))
+            ...PACKS.map((x) => ({ day: x.day, text: T("daily.rewardPack", { name: nameOf(x.slug, x.name) }) })),
+            ...FX.map((x) => ({ day: x.day, text: T("daily.rewardFx", { name: nameOf(x.id, x.name) }) })),
+            ...BUSH.map((x) => ({ day: x.day, text: T("daily.rewardBush", { name: nameOf(x.id, x.name) }) }))
         ].filter((r) => r.day > streak).sort((a, b) => a.day - b.day);
         const nextDay = rewards.length ? rewards[0].day : 0;
         upcomingEl.innerHTML = rewards.length
-            ? `<b>Próximos prêmios</b>` + rewards.filter((r) => r.day === nextDay || r.day <= nextDay + 3).slice(0, 5)
-                .map((r) => `<span><i>Dia ${r.day}</i> ${r.text}</span>`).join("")
-            : "<b>Todos os prêmios liberados</b>";
+            ? `<b>${T("daily.upcoming")}</b>` + rewards.filter((r) => r.day <= nextDay + 3).slice(0, 5)
+                .map((r) => `<span><i>${T("daily.day", { n: r.day })}</i> ${r.text}</span>`).join("")
+            : `<b>${T("daily.allRewards")}</b>`;
 
         const perkButtons = (host, kind, list) => {
             host.innerHTML = "";
             const current = kind === "fx" ? DailyRewards.state.fx : DailyRewards.state.bush;
-            const none = el("button", `daily-perk${current ? "" : " equipped"}`, `<em>Padrão</em><small>${current ? "Equipar" : "Equipado"}</small>`);
+            const none = el("button", `daily-perk${current ? "" : " equipped"}`, `<em>${T("daily.default")}</em><small>${current ? T("daily.equip") : T("daily.equipped")}</small>`);
             none.type = "button";
             none.addEventListener("click", () => DailyRewards.equipPerk(kind, ""));
             host.append(none);
@@ -97,7 +108,7 @@ export function initDailyPanel () {
                     ? (x.colors[0] === "rainbow" ? "linear-gradient(90deg,#f33,#fc3,#3f6,#3cf,#a3f)" : `linear-gradient(90deg, transparent, ${x.colors[x.colors.length - 1]}, ${x.colors[0]})`)
                     : `linear-gradient(135deg, ${x.pal[2]}, ${x.pal[3]})`;
                 const b = el("button", `daily-perk${owned ? "" : " locked"}${eq ? " equipped" : ""}`,
-                    `<span class="daily-swatch" style="background:${swatch}"></span><em>${x.name}</em><small>${owned ? (eq ? "Equipado" : "Equipar") : `Dia ${x.day}`}</small>`);
+                    `<span class="daily-swatch" style="background:${swatch}"></span><em>${nameOf(x.id, x.name)}</em><small>${owned ? (eq ? T("daily.equipped") : T("daily.equip")) : T("daily.day", { n: x.day })}</small>`);
                 b.type = "button";
                 b.disabled = !owned;
                 b.addEventListener("click", () => DailyRewards.equipPerk(kind, x.id));
@@ -108,7 +119,7 @@ export function initDailyPanel () {
         perkButtons(bushEl, "bush", BUSH);
 
         grid.innerHTML = "";
-        const none = el("button", `daily-pack${DailyRewards.equipped ? "" : " equipped"}`, `<span class="daily-tile daily-tile-none"></span><em>Padrão</em><small>Sem pacote</small>`);
+        const none = el("button", `daily-pack${DailyRewards.equipped ? "" : " equipped"}`, `<span class="daily-tile daily-tile-none"></span><em>${T("daily.default")}</em><small>${T("daily.noPack")}</small>`);
         none.type = "button";
         none.addEventListener("click", () => DailyRewards.equip(""));
         grid.append(none);
@@ -117,7 +128,7 @@ export function initDailyPanel () {
             const eq = DailyRewards.equipped === p.slug;
             const b = el("button", `daily-pack${owned ? "" : " locked"}${eq ? " equipped" : ""}`,
                 `<span class="daily-tile" style="background-image:url(./assets/packs/${p.slug}.webp)"></span>` +
-                `<em>${p.name}</em><small>${owned ? (eq ? "Equipado" : "Equipar") : `Dia ${p.day}`}</small>`);
+                `<em>${nameOf(p.slug, p.name)}</em><small>${owned ? (eq ? T("daily.equipped") : T("daily.equip")) : T("daily.day", { n: p.day })}</small>`);
             b.type = "button";
             b.disabled = !owned;
             b.addEventListener("click", () => DailyRewards.equip(p.slug));
@@ -126,10 +137,9 @@ export function initDailyPanel () {
     }
 
     function showToast (fresh, perks = []) {
-        const names = fresh.map((p) => p.name).concat(perks.map((p) => (p.kind === "fx" ? `efeito ${p.name}` : `moitas ${p.name}`))).join(", ");
-        toast.innerHTML = names
-            ? `<b>Meta diária cumprida</b><span>Sequência: ${DailyRewards.streak} dias. Novo: ${names}</span>`
-            : `<b>Meta diária cumprida</b><span>Sequência: ${DailyRewards.streak} dias</span>`;
+        const names = fresh.map((p) => nameOf(p.slug, p.name))
+            .concat(perks.map((p) => T(p.kind === "fx" ? "daily.toastFx" : "daily.toastBush", { name: nameOf(p.id, p.name) }))).join(", ");
+        toast.innerHTML = `<b>${T("daily.toastDone")}</b><span>${T("daily.toastStreak", { n: DailyRewards.streak })}${names ? `. ${T("daily.toastNew", { names })}` : ""}</span>`;
         toast.hidden = false;
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => { toast.hidden = true; }, 7000);
@@ -139,10 +149,76 @@ export function initDailyPanel () {
         render();
         if (info?.completed) showToast(info.fresh || [], info.freshPerks || []);
     });
+    onLanguageChange(render);
 
     chip.addEventListener("click", () => { render(); modal.hidden = false; });
     modal.addEventListener("click", (e) => { if (e.target === modal) modal.hidden = true; });
-    modal.querySelector(".daily-close").addEventListener("click", () => { modal.hidden = true; });
+    q(".daily-close").addEventListener("click", () => { modal.hidden = true; });
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") modal.hidden = true; });
+    render();
+}
+
+// The customization block (packs, bullet effects, bush colours) mounted inside another screen
+export function mountCustomizer (host) {
+    if (!host) return;
+    const section = (title, sub, cls) => {
+        const wrap = el("div", "unit-style-editor-section", "");
+        wrap.innerHTML = `<div class="unit-style-editor-title"></div>${sub ? '<p class="daily-sub"></p>' : ""}<div class="${cls}"></div>`;
+        host.append(wrap);
+        return { title: wrap.querySelector(".unit-style-editor-title"), sub: wrap.querySelector(".daily-sub"), grid: wrap.querySelector("div:last-child") };
+    };
+    const packs = section("", false, "daily-grid");
+    const fx = section("", true, "daily-perks");
+    const bush = section("", true, "daily-perks");
+
+    const perkButtons = (host2, kind, list) => {
+        host2.innerHTML = "";
+        const current = kind === "fx" ? DailyRewards.state.fx : DailyRewards.state.bush;
+        const none = el("button", `daily-perk${current ? "" : " equipped"}`, `<em>${T("daily.default")}</em><small>${current ? T("daily.equip") : T("daily.equipped")}</small>`);
+        none.type = "button";
+        none.addEventListener("click", () => DailyRewards.equipPerk(kind, ""));
+        host2.append(none);
+        list.forEach((x) => {
+            const owned = DailyRewards.perkOwned(kind, x);
+            const eq = current === x.id;
+            const swatch = kind === "fx"
+                ? (x.colors[0] === "rainbow" ? "linear-gradient(90deg,#f33,#fc3,#3f6,#3cf,#a3f)" : `linear-gradient(90deg, transparent, ${x.colors[x.colors.length - 1]}, ${x.colors[0]})`)
+                : `linear-gradient(135deg, ${x.pal[2]}, ${x.pal[3]})`;
+            const b = el("button", `daily-perk${owned ? "" : " locked"}${eq ? " equipped" : ""}`,
+                `<span class="daily-swatch" style="background:${swatch}"></span><em>${nameOf(x.id, x.name)}</em><small>${owned ? (eq ? T("daily.equipped") : T("daily.equip")) : T("daily.day", { n: x.day })}</small>`);
+            b.type = "button";
+            b.disabled = !owned;
+            b.addEventListener("click", () => DailyRewards.equipPerk(kind, x.id));
+            host2.append(b);
+        });
+    };
+
+    const render = () => {
+        packs.title.textContent = T("custom.packs");
+        fx.title.textContent = T("daily.fxTitle");
+        fx.sub.textContent = T("daily.fxSub");
+        bush.title.textContent = T("daily.bushTitle");
+        bush.sub.textContent = T("daily.bushSub");
+        packs.grid.innerHTML = "";
+        const none = el("button", `daily-pack${DailyRewards.equipped ? "" : " equipped"}`, `<span class="daily-tile daily-tile-none"></span><em>${T("daily.default")}</em><small>${T("daily.noPack")}</small>`);
+        none.type = "button";
+        none.addEventListener("click", () => DailyRewards.equip(""));
+        packs.grid.append(none);
+        PACKS.forEach((p) => {
+            const owned = DailyRewards.owned.includes(p.slug);
+            const eq = DailyRewards.equipped === p.slug;
+            const b = el("button", `daily-pack${owned ? "" : " locked"}${eq ? " equipped" : ""}`,
+                `<span class="daily-tile" style="background-image:url(./assets/packs/${p.slug}.webp)"></span>` +
+                `<em>${nameOf(p.slug, p.name)}</em><small>${owned ? (eq ? T("daily.equipped") : T("daily.equip")) : T("daily.day", { n: p.day })}</small>`);
+            b.type = "button";
+            b.disabled = !owned;
+            b.addEventListener("click", () => DailyRewards.equip(p.slug));
+            packs.grid.append(b);
+        });
+        perkButtons(fx.grid, "fx", FX);
+        perkButtons(bush.grid, "bush", BUSH);
+    };
+    DailyRewards.onChange(render);
+    onLanguageChange(render);
     render();
 }

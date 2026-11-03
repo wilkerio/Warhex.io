@@ -2,6 +2,8 @@
 // next tap into a right click (send troops), quick selection buttons and pinch to zoom.
 // Everything goes through the same key/mouse paths the game already has, so keybinds still apply.
 
+import { T, onLanguageChange } from "./Tr.js";
+
 const isTouchDevice = () => {
     try {
         return window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
@@ -18,15 +20,19 @@ export function initMobileControls () {
     root.id = "mobile-controls";
     root.hidden = true;
     root.innerHTML = `
-        <div class="mc-stick" aria-label="Mover câmera"><i></i></div>
+        <div class="mc-stick" aria-label="Move camera"><i></i></div>
         <div class="mc-buttons">
-            <button type="button" data-act="move" class="mc-move">Mandar<br>tropas</button>
-            <button type="button" data-act="selectAllUnits" data-key="e">Todos</button>
-            <button type="button" data-act="selectCommander" data-key="c">Comandante</button>
-            <button type="button" data-act="centerBaseView" data-key="j">Base</button>
-            <button type="button" data-act="returnToBase" data-key="r">Recuar</button>
+            <button type="button" data-act="move" class="mc-move">${T("mc.move")}</button>
+            <button type="button" data-act="selectAllUnits" data-key="e">${T("mc.all")}</button>
+            <button type="button" data-act="selectCommander" data-key="c">${T("mc.commander")}</button>
+            <button type="button" data-act="centerBaseView" data-key="j">${T("mc.base")}</button>
+            <button type="button" data-act="returnToBase" data-key="r">${T("mc.retreat")}</button>
         </div>`;
     document.body.append(root);
+    onLanguageChange(() => {
+        const labels = { move: "mc.move", selectAllUnits: "mc.all", selectCommander: "mc.commander", centerBaseView: "mc.base", returnToBase: "mc.retreat" };
+        root.querySelectorAll(".mc-buttons button").forEach((b) => { if (labels[b.dataset.act]) b.innerHTML = T(labels[b.dataset.act]); });
+    });
 
     const core = () => window.__warhexCore;
     const stick = root.querySelector(".mc-stick");
@@ -131,7 +137,18 @@ export function initMobileControls () {
         const inMatch = Boolean(core()?.gameManager?.player);
         root.hidden = !inMatch;
         document.body.classList.toggle("in-match", inMatch);
-        if (!inMatch) { setDir(new Set()); setMoveMode(false); }
-        else hookCanvas();
+        const lb = document.querySelector("#leaderboard-container .leaderboard");
+        if (!inMatch) {
+            setDir(new Set());
+            setMoveMode(false);
+            if (lb) delete lb.dataset.mcCollapsed;
+        } else {
+            hookCanvas();
+            // The leaderboard starts collapsed on phones so it does not cover the boss bars (tap its "-" to open)
+            if (lb && !lb.dataset.mcCollapsed) {
+                lb.dataset.mcCollapsed = "1";
+                lb.classList.add("hud-panel-collapsed");
+            }
+        }
     }, 500);
 }

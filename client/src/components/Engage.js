@@ -1,6 +1,8 @@
 // Daily challenges, weekly ranking, weekend event and friend invites.
 // The server computes everything (see server/network/engage.go); this only stores and shows it.
 
+import { T } from "./Tr.js";
+
 const INVITE_KEY = "warhex_invite_code";
 const CODE_RE = /^[A-Z2-9]{8}$/;
 
@@ -69,14 +71,12 @@ export const Engage = new EngageStore();
 
 export function challengeLabel (c) {
     const g = Number(c.g) || 0;
-    const fmt = (n) => Number(n).toLocaleString("pt-BR");
-    if (c.t === "kills") return `Faça ${g} abates`;
-    if (c.t === "time") return `Jogue ${g} minutos`;
-    return `Chegue a ${fmt(g)} pontos numa partida`;
+    const n = c.t === "score" ? g.toLocaleString() : g;
+    return T(`challenge.${c.t === "kills" ? "kills" : c.t === "time" ? "time" : "score"}`, { n });
 }
 
 export function challengeShort (c) {
-    if (c.t === "kills") return `Abates ${c.p}/${c.g}`;
-    if (c.t === "time") return `Minutos ${c.p}/${c.g}`;
-    return `Pontos ${Number(c.p).toLocaleString("pt-BR")}/${Number(c.g).toLocaleString("pt-BR")}`;
+    const key = c.t === "kills" ? "killsShort" : c.t === "time" ? "timeShort" : "scoreShort";
+    const f = (v) => (c.t === "score" ? Number(v).toLocaleString() : v);
+    return T(`challenge.${key}`, { p: f(c.p), g: f(c.g) });
 }

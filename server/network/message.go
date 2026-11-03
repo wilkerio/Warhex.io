@@ -104,6 +104,7 @@ const (
 	MessageTypeClientEngage                byte = 88 // no payload: ask for fresh engagement state
 	MessageTypeClientPerkEquip             byte = 90 // JSON {k, id}: equip a bullet effect (fx) or bush colour (bush)
 	MessageTypePlayerFx                    byte = 91 // PlayerID: 1 byte, Effect index: 1 byte (0 = none)
+	MessageTypeNotice                      byte = 92 // JSON {t}: a short text for the player (server -> client)
 	MessageTypeClientInvite                byte = 89 // JSON {c}: invite code from the link the account opened
 	MessageTypeServerVersion               byte = 98
 	MessageTypeRebootAlertMessage          byte = 99

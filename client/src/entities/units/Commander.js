@@ -1,3 +1,4 @@
+import DailyRewards from "../../components/DailyRewards.js";
 import Shapes from "../../components/Shapes.js";
 import { UnitDetails, UnitTypes, UnitVariantTypes, darkenColor, getUnitBulletDetails, getUnitDetails } from "../../network/constants.js";
 import Unit from "../Unit.js";
@@ -129,7 +130,8 @@ export default class Commander extends Unit {
         this.points.forEach(point => context.lineTo(point.x, point.y));
         context.closePath();
 
-        context.fillStyle = this.color;
+        // With a pack equipped the commander body wears it too (otherwise the owner colour)
+        context.fillStyle = DailyRewards.patternFor(this.color, this.size) || this.color;
         context.fill();
 
         context.strokeStyle = this.edgeColor;

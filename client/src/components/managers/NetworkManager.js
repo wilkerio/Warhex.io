@@ -547,6 +547,18 @@ export default class NetworkManager {
         }
     }
 
+    // Links the pack / effect store to this connection (colour lookup of any player, own included, and the senders)
+    _wireDaily () {
+        DailyRewards.resolveColor = (id) => {
+            const gm = this.core?.gameManager;
+            if (gm?.player && gm.player.id == id) return gm.player.color;
+            return gm?.players?.find((p) => p.id == id)?.color;
+        };
+        DailyRewards.getOwnId = () => this.core?.gameManager?.player?.id ?? null;
+        DailyRewards.sendEquip = (slug) => this.sendMessage(Message.createDailyEquipMessage(slug));
+        DailyRewards.sendPerk = (kind, id) => this.sendMessage(Message.createPerkEquipMessage(kind, id));
+    }
+
     _captureLiveSessionStats () {
         if (!this.userData) return;
 
@@ -560,9 +572,7 @@ export default class NetworkManager {
         const isInMatch = Boolean(this.core?.gameManager?.player);
         DailyRewards.loggedIn = Boolean(this.loggedIn && this.userId);
         if (isInMatch) {
-            DailyRewards.resolveColor = (id) => this.core.gameManager.players.find((p) => p.id == id)?.color;
-            DailyRewards.sendEquip = (slug) => this.sendMessage(Message.createDailyEquipMessage(slug));
-            DailyRewards.sendPerk = (kind, id) => this.sendMessage(Message.createPerkEquipMessage(kind, id));
+            this._wireDaily();
             Season.requestFresh = () => this.sendMessage(Message.createSeasonRequestMessage());
             Engage.requestFresh = () => this.sendMessage(Message.createEngageRequestMessage());
             if (DailyRewards.loggedIn && !this._inviteSent) {
@@ -1443,11 +1453,12 @@ export default class NetworkManager {
             }],
             [MessageTypes.RESOURCE_UPDATE, () => this.handleResourceUpdate(payload)],
             [MessageTypes.PLAYER_BOSS_TAG, () => this.handleBossTag(payload)],
-            [MessageTypes.DAILY_STATE, () => DailyRewards.setServerState(payload)],
+            [MessageTypes.DAILY_STATE, () => { this._wireDaily(); DailyRewards.setServerState(payload); }],
             [MessageTypes.SEASON_STATE, () => Season.setState(payload)],
             [MessageTypes.ENGAGE_STATE, () => Engage.setState(payload)],
-            [MessageTypes.PLAYER_FX, () => DailyRewards.setPlayerFx(payload.playerID, payload.index)],
-            [MessageTypes.PLAYER_PACK, () => DailyRewards.setPlayerPack(payload.playerID, payload.index)],
+            [MessageTypes.NOTICE, () => { if (payload && payload.t) this.core.uiManager?.notifySystemInfo?.(String(payload.t)); }],
+            [MessageTypes.PLAYER_FX, () => { this._wireDaily(); DailyRewards.setPlayerFx(payload.playerID, payload.index); }],
+            [MessageTypes.PLAYER_PACK, () => { this._wireDaily(); DailyRewards.setPlayerPack(payload.playerID, payload.index); }],
             [MessageTypes.CLAN_STATE, () => this.handleClanState(payload)],
             [MessageTypes.CLAN_CHAT, () => this.handleClanChat(payload)],
             [MessageTypes.CLAN_TAG, () => this.handleClanTag(payload)],

@@ -30,6 +30,7 @@ type clanMember struct {
 	conn   *websocket.Conn
 	player *game.Player
 	name   string
+	spy    bool // slipped in with Aura; the clan does not know
 }
 
 type clan struct {
@@ -57,6 +58,7 @@ type clanAction struct {
 	ID     uint32 `json:"id"`
 	Member uint32 `json:"m"`
 	Text   string `json:"t"`
+	Target uint32 `json:"p"` // a player id (unmask)
 }
 
 type clanMemberView struct {
@@ -69,6 +71,7 @@ type clanMineView struct {
 	ID       uint32           `json:"id"`
 	Name     string           `json:"name"`
 	IsOwner  bool             `json:"owner"`
+	Spy      bool             `json:"spy,omitempty"` // you are a hidden spy here
 	Members  []clanMemberView `json:"members"`
 	Requests []clanMemberView `json:"requests,omitempty"`
 }
@@ -126,6 +129,9 @@ func handleClientClan(conn *websocket.Conn, payload []byte) {
 		return
 	case "chat":
 		clanChat(conn, player, act.Text)
+		return
+	case "disguise", "infiltrate", "unmask", "betray":
+		clanIntrigue(conn, player, act)
 		return
 	}
 
@@ -314,6 +320,11 @@ func clanOnPlayerJoined(player *game.Player) {
 		player.ClanID.Store(c.id)
 	}
 	tags := make([][]byte, 0, 16)
+	for id, o := range tagOverrides {
+		if activeOverrideLocked(id) != nil && o.player != player {
+			tags = append(tags, encodeClanTag(id, o.tag))
+		}
+	}
 	for _, cl := range clans {
 		for _, m := range cl.members {
 			if m.player != nil && m.player != player {
@@ -412,7 +423,9 @@ func broadcastClanTag(player *game.Player) {
 	}
 	clanMu.Lock()
 	tag := ""
-	if c := clans[player.ClanID.Load()]; c != nil {
+	if o := activeOverrideLocked(player.ID); o != nil {
+		tag = o.tag // fake tag or traitor mark
+	} else if c := clans[player.ClanID.Load()]; c != nil {
 		tag = c.name
 	}
 	clanMu.Unlock()
@@ -427,6 +440,9 @@ func buildClanStateLocked(conn *websocket.Conn) []byte {
 	}
 	if c := clanByConn[conn]; c != nil {
 		mine := &clanMineView{ID: c.id, Name: c.name, IsOwner: c.owner.conn == conn}
+			if self := memberByConn[conn]; self != nil {
+				mine.Spy = self.spy
+			}
 		for _, m := range c.members {
 			mine.Members = append(mine.Members, clanMemberView{Key: m.key, Name: m.name, Owner: m == c.owner})
 		}

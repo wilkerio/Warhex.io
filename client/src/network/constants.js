@@ -84,6 +84,7 @@ export const MessageTypes = {
     ENGAGE_STATE: 87,
     CLIENT_ENGAGE: 88,
     CLIENT_INVITE: 89,
+    NOTICE: 92,
     CLIENT_PERK_EQUIP: 90,
     PLAYER_FX: 91,
     CLIENT_CLAN: 72,

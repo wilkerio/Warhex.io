@@ -1,3 +1,5 @@
+import DailyRewards from "./DailyRewards.js";
+
 export default class Toolbar {
     constructor (core, items, onSelectBuilding) {
         this.core = core;
@@ -23,6 +25,30 @@ export default class Toolbar {
             const toolbarItem = this.createToolbarItem(itemClass, scale, index);
             this.container.appendChild(toolbarItem);
         });
+
+        // The slot icons are drawn once: redraw them when a pack is equipped (and again as its image loads)
+        if (!this._packSub) {
+            this._packSub = true;
+            DailyRewards.onChange(() => this.scheduleIconRefresh());
+        }
+        this.scheduleIconRefresh();
+    }
+
+    scheduleIconRefresh () {
+        (this._iconTimers || []).forEach(clearTimeout);
+        this._iconTimers = [150, 900, 2500].map((ms) => setTimeout(() => this.refreshIcons(), ms));
+    }
+
+    refreshIcons () {
+        try {
+            this.items.forEach((itemClass, index) => {
+                const toolbarItem = this.container.querySelector(`.toolbar-item-${index}`);
+                const old = toolbarItem && toolbarItem.querySelector("canvas");
+                if (!old) return;
+                const item = new itemClass(this.color);
+                toolbarItem.replaceChild(this.createIconCanvas(item, this._getToolbarIconScale(item)), old);
+            });
+        } catch (error) { /* icons keep their old look */ }
     }
 
     changeColor (newColor) {

@@ -8869,7 +8869,7 @@ body > div[style*="z-index: 25050"] {
 
 
 /* Boss damage ranking */
-#boss-damage { position: fixed; right: 12px; top: 210px; z-index: 18; min-width: 150px; max-width: 210px; padding: 8px 10px; border-radius: 12px; background: rgba(13, 6, 32, 0.82); border: 1px solid rgba(255, 200, 87, 0.45); color: #e9e1ff; font: 700 11px 'Ubuntu', sans-serif; pointer-events: none; }
+#boss-damage { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 200, 87, 0.35); color: #e9e1ff; font-weight: 700; font-size: 11px; font-family: 'Ubuntu', sans-serif; pointer-events: none; }
 #boss-damage .boss-damage-title { color: #ffc857; letter-spacing: 0.1em; text-transform: uppercase; font-size: 10px; margin-bottom: 4px; }
 #boss-damage .boss-damage-boss { margin-top: 5px; color: #60eaff; font-size: 10px; }
 #boss-damage .boss-damage-row { display: flex; justify-content: space-between; gap: 8px; }
@@ -9093,7 +9093,7 @@ body > div[style*="z-index: 25050"] {
 }
 
 /* Daily streak: chip, panel, toast */
-#daily-chip { position: fixed; left: 12px; bottom: 12px; z-index: 40; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(96,234,255,.45); background: rgba(20,10,44,.82); color: #e8f4ff; font: 600 13px/1 inherit; backdrop-filter: blur(8px); cursor: pointer; }
+#daily-chip { position: fixed; left: 12px; bottom: 12px; z-index: 40; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(96,234,255,.45); background: rgba(20,10,44,.82); color: #e8f4ff; font-weight: 600; font-size: 13px; line-height: 1; font-family: inherit; backdrop-filter: blur(8px); cursor: pointer; }
 #daily-chip b { color: #ffd25a; font-size: 15px; }
 #daily-chip.done { border-color: rgba(120,255,170,.6); }
 #daily-chip:focus-visible, .daily-pack:focus-visible, .daily-close:focus-visible { outline: 2px solid #60eaff; outline-offset: 2px; }
@@ -9123,7 +9123,7 @@ body > div[style*="z-index: 25050"] {
 @media (max-width: 520px) { #daily-chip { bottom: 70px; } }
 
 /* Season panel */
-#season-chip { position: fixed; left: 12px; bottom: 54px; z-index: 40; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,120,130,.6); background: rgba(40,12,30,.84); color: #ffecec; font: 600 13px/1 inherit; backdrop-filter: blur(8px); cursor: pointer; }
+#season-chip { position: fixed; left: 12px; bottom: 54px; z-index: 40; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,120,130,.6); background: rgba(40,12,30,.84); color: #ffecec; font-weight: 600; font-size: 13px; line-height: 1; font-family: inherit; backdrop-filter: blur(8px); cursor: pointer; }
 #season-chip b { color: #ffd25a; }
 #season-chip[hidden], #season-modal[hidden] { display: none; }
 #season-chip:focus-visible, .season-close:focus-visible { outline: 2px solid #ff9aa4; outline-offset: 2px; }
@@ -9159,7 +9159,7 @@ body > div[style*="z-index: 25050"] {
 .mc-stick { position: absolute; left: 18px; bottom: 26px; width: 128px; height: 128px; border-radius: 50%; background: rgba(20,10,44,.55); border: 2px solid rgba(96,234,255,.45); touch-action: none; pointer-events: auto; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
 .mc-stick i { width: 52px; height: 52px; border-radius: 50%; background: rgba(96,234,255,.5); border: 2px solid rgba(255,255,255,.7); transition: transform .04s linear; }
 .mc-buttons { position: absolute; right: 12px; bottom: 26px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-.mc-buttons button { min-width: 84px; min-height: 46px; padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,10,44,.7); color: #fff; font: 600 12px/1.15 inherit; touch-action: manipulation; backdrop-filter: blur(4px); }
+.mc-buttons button { min-width: 84px; min-height: 46px; padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,10,44,.7); color: #fff; font-weight: 600; font-size: 12px; line-height: 1.15; font-family: inherit; touch-action: manipulation; backdrop-filter: blur(4px); }
 .mc-buttons button:active { background: rgba(96,234,255,.35); }
 .mc-buttons .mc-move.on { background: rgba(255,210,90,.85); color: #231400; border-color: #ffd25a; }
 body.touch.in-match #daily-chip, body.touch.in-match #season-chip { display: none; }
@@ -9167,7 +9167,7 @@ body.touch canvas { touch-action: none; }
 @media (max-width: 520px) and (orientation: portrait) { .mc-buttons { bottom: 170px; } }
 
 /* Invite */
-.daily-invite, .season-invite { margin-top: 14px; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font: 600 14px/1 inherit; cursor: pointer; }
+.daily-invite, .season-invite { margin-top: 14px; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; font-weight: 600; font-size: 14px; line-height: 1; font-family: inherit; cursor: pointer; }
 .daily-invite:hover, .season-invite:hover { background: rgba(255,255,255,.18); }
 #invite-toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 96; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 14px; border: 1px solid rgba(96,234,255,.6); background: rgba(28,16,58,.95); color: #fff; text-align: center; }
 #invite-toast[hidden] { display: none; }
@@ -9211,3 +9211,145 @@ body.touch canvas { touch-action: none; }
 .daily-perk.locked { opacity: .45; cursor: default; }
 .daily-perk:focus-visible { outline: 2px solid #60eaff; outline-offset: 2px; }
 .daily-swatch { width: 100%; height: 18px; border-radius: 9px; background: rgba(255,255,255,.1); }
+
+/* main menu split in two screens */
+#menu-tabs { display: flex; gap: 6px; padding: 4px; margin: 0 0 10px; border-radius: 12px; background: rgba(255,255,255,.06); }
+#menu-tabs button { flex: 1; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: #b9bfe0; font-weight: 700; font-size: 14px; line-height: 1; font-family: inherit; cursor: pointer; }
+#menu-tabs button.on { background: linear-gradient(90deg, #8f6bff, #60eaff); color: #120a2e; }
+#menu-tabs button:focus-visible { outline: 2px solid #60eaff; outline-offset: 2px; }
+#account-container[data-tab="play"] #discord-shop-links,
+#account-container[data-tab="play"] .daily-missions,
+#account-container[data-tab="play"] .progress-container,
+#account-container[data-tab="play"] #account-handle,
+#account-container[data-tab="play"] #stats-container,
+#account-container[data-tab="play"] .account-buttons { display: none !important; }
+#account-container[data-tab="account"] .player-input-container { display: none !important; }
+
+/* tidy corner dock for the daily / season shortcuts (top-left, away from the partner card) */
+#season-chip, #daily-chip { left: 16px; right: auto; bottom: auto; width: 214px; box-sizing: border-box; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 12px; padding: 9px 12px; font-size: 13px; }
+#season-chip { top: 12px; }
+#daily-chip { top: 54px; }
+body.in-match #season-chip, body.in-match #daily-chip { display: none; }
+@media (max-width: 900px) {
+  #season-chip, #daily-chip { top: auto; width: auto; max-width: 46vw; }
+  #daily-chip { bottom: 64px; }
+  #season-chip { bottom: 108px; }
+}
+#account-container { padding-bottom: 0; }
+#account-container[data-tab="play"] .support-menu-button { margin-top: 6px; }
+#menu-container .menu-card { margin-bottom: 54px; }
+
+/* single public mode for now: Overdrive only */
+.mode-selector-container { display: none !important; }
+
+/* Account tab: profile first, then progress, stats, missions and actions */
+#account-container[data-tab="account"] { display: flex; flex-direction: column; gap: 12px; }
+#account-container[data-tab="account"] #menu-tabs { order: 0; margin-bottom: 2px; }
+#account-container[data-tab="account"] #account-handle { order: 1; margin: 4px 0 0; text-align: center; font-size: 1.5rem; letter-spacing: .01em; }
+#account-container[data-tab="account"] .progress-container { order: 2; margin: 0; }
+#account-container[data-tab="account"] #stats-container:not([style*="display: none"]) { order: 3; display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+#account-container[data-tab="account"] #stats-container > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); text-align: left; }
+#account-container[data-tab="account"] #stats-container > div p:first-child { margin: 0; font-size: .72rem; opacity: .7; text-transform: uppercase; letter-spacing: .06em; }
+#account-container[data-tab="account"] #stats-container > div p:last-child { margin: 0; font-size: 1.1rem; font-weight: 800; }
+#account-container[data-tab="account"] .daily-missions { order: 4; width: 100%; }
+#account-container[data-tab="account"] .daily-missions-btn { width: 100%; justify-content: space-between; padding: 10px 14px; border-radius: 12px; }
+#account-container[data-tab="account"] #discord-shop-links { order: 5; }
+#account-container[data-tab="account"] .account-buttons { order: 6; display: flex; gap: 8px; width: 100%; margin-top: 4px; }
+
+
+/* phones: shortcuts in one top row, legal links only on the Account screen, menu scrolls if the window is short */
+@media (max-width: 700px) {
+  #season-chip, #daily-chip { top: 6px; bottom: auto; width: auto; max-width: 48vw; padding: 6px 10px; font-size: 12px; border-radius: 999px; }
+  #season-chip { left: 6px; right: auto; }
+  #daily-chip { left: auto; right: 6px; }
+  body[data-menu-tab="play"] #legal-links-corner { display: none; }
+  #menu-container { overflow-y: auto; padding-bottom: 12px; box-sizing: border-box; }
+  #menu-container .menu-card { margin-bottom: 14px; }
+}
+
+@media (max-width: 520px) and (orientation: portrait) {
+  .mc-stick { bottom: 150px; width: 104px; height: 104px; }
+  .mc-stick i { width: 42px; height: 42px; }
+  .mc-buttons { bottom: 170px; gap: 6px; }
+  .mc-buttons button { min-width: 74px; min-height: 38px; font-size: 11px; padding: 4px 8px; }
+}
+
+/* Discord welcome card: below dialogs (level-up, panels) and clear of the corner shortcuts */
+.discord-join-prompt { z-index: 35 !important; top: 104px !important; }
+@media (max-width: 700px) { .discord-join-prompt { top: 48px !important; } }
+
+/* phones in a match: keep the corner clear (stick bottom-left, buttons right, starter goals collapsed to a small strip above the stick) */
+@media (max-width: 520px) and (orientation: portrait) {
+  body.touch #starter-goals { bottom: 276px; left: 10px; width: auto; max-width: 150px; padding: 5px 8px; opacity: .9; }
+  body.touch #starter-goals .starter-row { display: none; }
+  body.touch #starter-goals .starter-head { margin-bottom: 0; gap: 8px; }
+  .mc-stick { left: 10px; bottom: 160px; }
+  .mc-buttons { right: 8px; bottom: 160px; }
+}
+
+/* phones in a match: bottom split in two bands. Items bar at the very bottom (full width, scrolls sideways), Aura panel right above it */
+@media (max-width: 520px) and (orientation: portrait) {
+  #toolbar-container { left: 0; right: 0; width: 100%; transform: none; box-sizing: border-box; zoom: 0.66; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; bottom: 4px; padding: 4px 8px 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #toolbar-container::-webkit-scrollbar { display: none; }
+  #resource-container { left: 6px; right: 6px; width: auto; bottom: 72px; zoom: 0.82; }
+  .mc-stick { bottom: 190px; }
+  .mc-buttons { bottom: 190px; }
+  body.touch #starter-goals { bottom: 306px; }
+}
+
+/* phones in a match, final bottom layout (beats the older !important rules above) */
+@media (max-width: 520px) and (orientation: portrait) {
+  #resource-container { left: 6px !important; right: 6px !important; width: auto !important; bottom: 72px !important; }
+  #chat { bottom: 162px !important; right: 6px !important; }
+  #toolbar-container { bottom: 4px !important; }
+  .mc-stick { bottom: 204px; }
+  .mc-buttons { bottom: 204px; }
+  body.touch #starter-goals { bottom: 320px; }
+}
+
+/* phones in a match: less on screen. Aura compact, items bar at the bottom, actions in ONE row above them, stick above that */
+@media (max-width: 520px) and (orientation: portrait) {
+  body.touch #starter-goals { display: none !important; }
+  #resource-container #power .repair-readout, #resource-container #power .boss-readout, #resource-container #power .boss-note { display: none !important; }
+  #resource-container { bottom: 70px !important; zoom: 0.85; }
+  .mc-buttons { flex-direction: row; left: 6px; right: 6px; bottom: 128px; gap: 4px; justify-content: space-between; }
+  .mc-buttons button { flex: 1; min-width: 0; min-height: 34px; padding: 3px 2px; font-size: 10px; line-height: 1.1; border-radius: 10px; }
+  .mc-stick { bottom: 176px; left: 8px; width: 96px; height: 96px; }
+  .mc-stick i { width: 38px; height: 38px; }
+  #chat { bottom: 176px !important; right: 6px !important; }
+  .leaderboard { transform: scale(0.85); transform-origin: top right; }
+}
+
+/* phones: no keyboard chat, so the chat box and its "Press Enter" hint go away during the match */
+@media (max-width: 520px) and (orientation: portrait) {
+  body.touch.in-match #chat-container, body.touch.in-match #chat { display: none !important; }
+  .leaderboard { transform: none; }
+}
+
+/* shortcut from the unit models screen to packs, bullet effects and bush colours */
+.unit-style-open-daily { margin: 0 0 12px; padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(96,234,255,.5); background: rgba(96,234,255,.1); color: #e8f4ff; font-weight: 700; font-size: 14px; font-family: inherit; cursor: pointer; }
+.unit-style-open-daily:hover { background: rgba(96,234,255,.2); }
+#daily-modal, #season-modal { z-index: 100001; }
+
+/* leaderboard tabs: score ranking / boss damage */
+.lb-tabs { display: flex; gap: 4px; margin: 2px 0 6px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.lb-tab { flex: 1; padding: 5px 6px; border: 0; border-radius: 8px; background: transparent; color: #b9bfe0; font-weight: 700; font-size: 11px; font-family: inherit; cursor: pointer; pointer-events: auto; }
+.lb-tab.on { background: linear-gradient(90deg, #8f6bff, #60eaff); color: #120a2e; }
+#boss-damage { border-top: 0; margin-top: 0; padding-top: 0; }
+
+/* keep the leaderboard from changing height between its two tabs */
+#leaderboard-container .leaderboard { min-height: 210px; }
+#leaderboard-container .leaderboard.hud-panel-collapsed { min-height: 0 !important; }
+
+/* Clan button: beside the leaderboard, fixed height (width comes from --lb-width) */
+:root { --lbw: min(340px, calc(100vw - 130px)); }
+#leaderboard-container .leaderboard { width: var(--lbw) !important; max-width: none !important; box-sizing: border-box; }
+#leaderboard-container .leaderboard .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Clan button: first item of the Aura stack (bottom-left); the panel opens above it */
+#resource-container #clan-button { position: static !important; align-self: flex-start; margin: 0 0 2px; }
+#clan-panel { z-index: 9999; }
+@media (max-width: 520px) and (orientation: portrait) {
+  .mc-buttons { bottom: 164px; }
+  .mc-stick { bottom: 212px; }
+}

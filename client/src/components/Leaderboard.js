@@ -1,4 +1,5 @@
 //? Game Leaderboard 
+import { T } from "./Tr.js";
 import Player from "../entities/Player.js";
 import { checkScoreMilestone } from "../EasterEggs.js";
 // Menu Leaderboard is handled in UIManager
@@ -147,6 +148,7 @@ export default class Leaderboard {
         if (collapseToggle) collapseToggle.remove();
 
         this.leaderboardElement.innerHTML = '';
+        this.leaderboardElement.style.setProperty('width', 'var(--lbw)', 'important');
 
         this.eventListeners.forEach(({
             element,
@@ -160,10 +162,33 @@ export default class Leaderboard {
         title.textContent = this.core?.uiManager?.t?.("game.leaderboard") || "Leaderboard";
         this.leaderboardElement.appendChild(title);
 
+        // Two views of the same box: the score ranking and the damage dealt to the world bosses
+        if (!this.tab) this.tab = 'score';
+        // The tab bar is built once and reused: the list is redrawn all the time, and a new button under the
+        // pointer on every redraw would swallow the click
+        if (!this._tabsEl) {
+            this._tabsEl = document.createElement('div');
+            this._tabsEl.className = 'lb-tabs';
+            [['score', 'lb.score'], ['boss', 'lb.boss']].forEach(([key, label]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.tab = key;
+                b.dataset.label = label;
+                b.addEventListener('click', () => { this.tab = key; this.renderEntries(); });
+                this._tabsEl.appendChild(b);
+            });
+        }
+        this._tabsEl.querySelectorAll('button').forEach((b) => {
+            b.className = `lb-tab${this.tab === b.dataset.tab ? ' on' : ''}`;
+            b.textContent = T(b.dataset.label);
+        });
+        this.leaderboardElement.appendChild(this._tabsEl);
+
         const currentPlayerId = this.core.gameManager.getCurrentPlayerId();
 
         this.players.forEach((player, index) => {
             if (index === 9) return;
+            if (this.tab !== 'score') return;
 
             const playerContainer = document.createElement('p');
             if (player.id === currentPlayerId) {
@@ -211,11 +236,24 @@ export default class Leaderboard {
             this.leaderboardElement.appendChild(playerContainer);
         });
 
+        // Damage dealt to the world bosses is part of the leaderboard (no separate box)
+        if (this.tab === 'boss') this.core?.uiManager?.appendBossDamageSection?.(this.leaderboardElement);
+
         if (collapseToggle) {
             this.leaderboardElement.appendChild(collapseToggle);
         }
 
         this.core?.uiManager?.ensureHudCollapseControls?.();
         this.core?.uiManager?.applyHudCollapsedStates?.();
+        this.placeClanButton();
+    }
+
+    // The Clan button sits beside the leaderboard (to its left) at a fixed height. Only the leaderboard WIDTH is read,
+    // never its height, so nothing can make the button move up and down.
+    placeClanButton () {
+        const w = Math.round(this.leaderboardElement.offsetWidth || 0);
+        if (!w || w === this._clanBtnW) return;
+        this._clanBtnW = w;
+        document.documentElement.style.setProperty('--lb-width', `${w}px`);
     }
 }

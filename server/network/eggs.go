@@ -84,6 +84,10 @@ func reportEasterEgg(id string, finder string) {
 	if finder == "" {
 		finder = "?"
 	}
+	// The game owner (name tagged OWNER_) and local test servers never count as a discovery nor get announced
+	if strings.HasPrefix(strings.ToUpper(finder), "OWNER_") || os.Getenv("WARHEX_DEV_AUTH") == "on" {
+		return
+	}
 
 	eggMu.Lock()
 	loadEggsLocked()

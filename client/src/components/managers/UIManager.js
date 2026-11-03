@@ -1,5 +1,8 @@
 import { BuildingTypes, BuildingVariantTypes, X1DuelModes, calculateRequiredXP, getAvailableBuildingUpgrades, getBuildingDetails, getColorForLevel, PLAYER_NAME_MAX_BYTES, Servers, UnitTypes } from "../../network/constants.js";
 import { Season } from "../SeasonPanel.js";
+import { T } from "../Tr.js";
+import Player from "../../entities/Player.js";
+import { mountCustomizer } from "../DailyPanel.js";
 import { showMatchExtras } from "../MatchExtras.js";
 import Network from "../../network/Network.js";
 import SkinCache from "../SkinCache.js";
@@ -32,6 +35,9 @@ const fetchPublicBaseLayoutByIdSafe = async (layoutId) => {
         - Maybe seperate some functionality of the UIManager in smaller Parts
           see MiniMap.js / Leaderboard.js (originally part of UIManager)
 */
+
+// Skins removed from the picker (file names in the skins bucket)
+const REMOVED_SKINS = new Set(["bola 8", "emoji", "futebol", "hamburguer", "olho", "skin_01_cyberpunk", "skin_10_samurai", "skin_13_mecha", "skin_20_shadow", "skin_40_mummy", "unicornio"]);
 
 export default class UIManager {
     constructor (core) {
@@ -1611,10 +1617,10 @@ export default class UIManager {
         overlay.innerHTML = `
             <div class="unit-style-editor-card">
                 <div class="unit-style-editor-header">
-                    <h3>Unit Models</h3>
+                    <h3>${T("custom.title")}</h3>
                     <button type="button" class="unit-style-editor-close">x</button>
                 </div>
-                <p class="unit-style-editor-help">${this.t("hud.unitHelp")}</p>
+                <p class="unit-style-editor-help">${T("custom.help")}</p>
                 <div class="unit-style-editor-section">
                     <div class="unit-style-editor-title">Shapes</div>
                     <div class="unit-style-editor-shapes">
@@ -1638,18 +1644,7 @@ export default class UIManager {
                         </label>
                     </div>
                 </div>
-                <div class="unit-style-editor-section">
-                    <div class="unit-style-editor-title">Soldier Models (5)</div>
-                    <div class="unit-style-editor-model-grid" data-model-grid="soldier"></div>
-                </div>
-                <div class="unit-style-editor-section">
-                    <div class="unit-style-editor-title">Tank Models (5)</div>
-                    <div class="unit-style-editor-model-grid" data-model-grid="tank"></div>
-                </div>
-                <div class="unit-style-editor-section">
-                    <div class="unit-style-editor-title">Siege Models (5)</div>
-                    <div class="unit-style-editor-model-grid" data-model-grid="siege"></div>
-                </div>
+                <div class="unit-style-customizer"></div>
                 <div class="unit-style-editor-footer">
                     <button type="button" class="unit-style-editor-reset">${this.t("hud.reset")}</button>
                     <button type="button" class="unit-style-editor-done">${this.t("hud.close")}</button>
@@ -1661,6 +1656,7 @@ export default class UIManager {
             if (e.target === overlay) this.showUnitStyleEditor(false);
         });
         overlay.querySelector(".unit-style-editor-close")?.addEventListener("click", () => this.showUnitStyleEditor(false));
+        mountCustomizer(overlay.querySelector(".unit-style-customizer"));
         overlay.querySelector(".unit-style-editor-done")?.addEventListener("click", () => this.showUnitStyleEditor(false));
         overlay.querySelector(".unit-style-editor-reset")?.addEventListener("click", () => {
             this.hudConfig.unitShapes = { ...this.getDefaultHudConfig().unitShapes };
@@ -2956,6 +2952,7 @@ export default class UIManager {
             const name = typeof skin.name === 'string' ? skin.name.trim() : '';
             const url = typeof skin.url === 'string' ? skin.url.trim() : '';
             if (!name || name.toLowerCase() === 'default') return false;
+            if (REMOVED_SKINS.has(name.toLowerCase())) return false; // taken out of the game on purpose
             const source = typeof skin.source === 'string' ? skin.source.trim().toLowerCase() : '';
             const bucket = typeof skin.bucket === 'string' ? skin.bucket.trim().toLowerCase() : '';
             if ((source === 'supabase-storage' || source === 'supabase-catalog') && bucket === 'skins' && /^https?:\/\//i.test(url)) {
@@ -3382,7 +3379,7 @@ export default class UIManager {
 
             // Check if the skin is unlocked or level-locked
             const isEquipped = skinData.id === userData.skins.equipped;
-            const isUnlocked = skinData.entitled || (skinData.requiredLevel && skinData.requiredLevel <= userData.progression.level);
+            const isUnlocked = this.isOwnerView() || skinData.entitled || (skinData.requiredLevel && skinData.requiredLevel <= userData.progression.level);
 
             let button = div.querySelector("button");
             let levelLocked = div.querySelector(".skin-level-locked");
@@ -3467,7 +3464,7 @@ export default class UIManager {
 
         // Apoiador / Assinante pack: only the skins this account owns
         SkinCache.legendary
-            .filter((sk) => sk.id >= 172 || this.levelSkinUnlocked(sk) || (sk.id >= 161 && Array.isArray(userData.skins?.unlocked) && userData.skins.unlocked.includes(sk.id)))
+            .filter((sk) => sk.id >= 172 || this.isOwnerView() || this.levelSkinUnlocked(sk) || (sk.id >= 161 && Array.isArray(userData.skins?.unlocked) && userData.skins.unlocked.includes(sk.id)))
             .forEach((sk) => addSkin({ id: sk.id, name: sk.name, folder: "legendary", entitled: true }));
 
         //! TODO: Remove when all veteran skins are implemented
@@ -5199,7 +5196,7 @@ export default class UIManager {
             if (!Array.isArray(unlocked) || !Array.isArray(this.availableSkins)) return false;
             let added = false;
             let insertAt = Math.min(1, this.availableSkins.length);
-            SkinCache.legendary.filter((sk) => sk.id >= 172 || this.levelSkinUnlocked(sk) || (sk.id >= 161 && unlocked.includes(sk.id))).forEach((sk) => {
+            SkinCache.legendary.filter((sk) => sk.id >= 172 || this.isOwnerView() || this.levelSkinUnlocked(sk) || (sk.id >= 161 && unlocked.includes(sk.id))).forEach((sk) => {
                 SkinCache.supabaseNameToId.set(sk.name, sk.id);
                 if (this.availableSkins.some((a) => a.name === sk.name)) return;
                 this.availableSkins.splice(insertAt++, 0, { name: sk.name, id: sk.id, numericId: sk.id, url: `./assets/skins/legendary/${sk.name}.webp`, pack: true });
@@ -5222,8 +5219,14 @@ export default class UIManager {
         }
     }
 
+    // The game owner sees every skin unlocked (the server does not check skins, they are cosmetic)
+    isOwnerView () {
+        try { return Boolean(this.core?.networkManager?.isOwnerAccount?.()); } catch { return false; }
+    }
+
     levelSkinUnlocked (skin) {
         const id = Number(skin?.id);
+        if (this.isOwnerView() && id >= 17 && id <= 76) return true;
         if (id >= 57 && id <= 76) return Season.owns(id);
         return id >= 17 && id <= 56 && this.getOwnLevel() >= id - 16;
     }
@@ -7163,25 +7166,23 @@ export default class UIManager {
         this.renderClanPanel();
     }
 
-    // Keeps the clan button right under the leaderboard (top right) and the panel under the button.
+    // The Clan button lives at the top of the Aura stack (bottom-left), so it never fights the top toolbar or the
+    // leaderboard. The panel opens right above it. Only the button's own position is read.
     positionClanUi () {
         try {
-            const board = document.querySelector("#leaderboard-container .leaderboard");
             const btn = this.clanBtn;
             const panel = this.clanPanel;
-            if (!btn || !board) return;
-            const r = board.getBoundingClientRect();
+            if (!btn) return;
+            const stack = document.getElementById("resource-container");
+            if (stack && btn.parentElement !== stack) stack.insertBefore(btn, stack.firstChild);
+            if (!panel || !this.clanPanelOpen) return;
+            const r = btn.getBoundingClientRect();
             if (!r.width) return;
-            const right = Math.max(0, Math.round(window.innerWidth - r.right)) + 8;
-            btn.style.left = "auto";
-            btn.style.right = right + "px";
-            btn.style.top = Math.round(r.bottom + 6) + "px";
-            if (panel) {
-                panel.style.left = "auto";
-                panel.style.right = right + "px";
-                panel.style.top = Math.round(r.bottom + 38) + "px";
-                panel.style.maxHeight = Math.max(140, window.innerHeight - r.bottom - 38 - 90) + "px";
-            }
+            panel.style.left = Math.max(8, Math.round(r.left)) + "px";
+            panel.style.right = "auto";
+            panel.style.top = "auto";
+            panel.style.bottom = Math.round(window.innerHeight - r.top + 8) + "px";
+            panel.style.maxHeight = Math.max(140, Math.round(r.top - 70)) + "px";
         } catch (error) {}
     }
 
@@ -7248,9 +7249,17 @@ export default class UIManager {
                 row.appendChild(el("span", "clan-count", `${c.n}/10`));
                 if (st.pending === c.id) row.appendChild(btn(this.t("clan.cancel"), "", () => net.sendClan({ a: "cancel" })));
                 else row.appendChild(btn(c.n >= 10 ? this.t("clan.full") : this.t("clan.req"), "", () => net.sendClan({ a: "join", id: c.id }), c.n >= 10 || !!st.pending));
+                // Intrigue: wear this clan's tag for a while, or slip in as a hidden spy (both cost Aura)
+                const dis = btn(T("clan.disguise", { c: 800 }), "", () => net.sendClan({ a: "disguise", id: c.id }));
+                dis.title = T("clan.disguiseTip");
+                row.appendChild(dis);
+                const inf = btn(T("clan.infiltrate", { c: 2500 }), "bad", () => net.sendClan({ a: "infiltrate", id: c.id }), c.n >= 10);
+                inf.title = T("clan.infiltrateTip");
+                row.appendChild(inf);
                 list.appendChild(row);
             });
             panel.appendChild(list);
+            this.appendClanAdminCheck(panel, el, btn, net);
             const form = el("div", "clan-create");
             const input = el("input", "clan-create-input");
             input.type = "text";
@@ -7283,6 +7292,7 @@ export default class UIManager {
                 panel.appendChild(row);
             });
         }
+        this.appendClanAdminCheck(panel, el, btn, net);
         panel.appendChild(el("div", "clan-sub", this.t("clan.members")));
         const members = el("div", "clan-list");
         me.members.forEach((m) => {
@@ -7290,9 +7300,36 @@ export default class UIManager {
             row.appendChild(el("span", "clan-name", (m.owner ? "★ " : "") + m.name));
             if (m.owner) row.appendChild(el("span", "clan-count", this.t("clan.owner")));
             else if (me.owner) row.appendChild(btn(this.t("clan.kick"), "bad", () => net.sendClan({ a: "kick", m: m.m })));
+            if (!m.owner) {
+                if (me.spy) {
+                    const tr = btn(T("clan.betray", { c: 1500 }), "bad", () => net.sendClan({ a: "betray", m: m.m }));
+                    tr.title = T("clan.betrayTip");
+                    row.appendChild(tr);
+                } else if (m.name !== String(this.core.gameManager?.player?.name || "")) {
+                    const ck = btn(T("clan.check", { c: 150 }), "", () => net.sendClan({ a: "unmask", m: m.m }));
+                    ck.title = T("clan.checkTip");
+                    row.appendChild(ck);
+                }
+            }
             members.appendChild(row);
         });
         panel.appendChild(members);
+        if (me.spy) panel.appendChild(el("div", "clan-sub", "🕵 " + T("clan.spyYou")));
+        // Players wearing our clan's tag who are not on our list: fake tags
+        const names = new Set(me.members.map((x) => x.name));
+        const suspects = (this.core.gameManager?.players || []).filter((p) => p && p.id !== this.core.gameManager?.player?.id
+            && Player.clanTags.get(p.id) === me.name && !names.has(p.name));
+        if (suspects.length) {
+            panel.appendChild(el("div", "clan-sub", T("clan.suspects")));
+            suspects.forEach((p) => {
+                const row = el("div", "clan-row");
+                row.appendChild(el("span", "clan-name", p.name || "?"));
+                const ck = btn(T("clan.check", { c: 150 }), "bad", () => net.sendClan({ a: "unmask", p: p.id }));
+                ck.title = T("clan.checkTip");
+                row.appendChild(ck);
+                panel.appendChild(row);
+            });
+        }
         const chat = el("div", "clan-create");
         const ci = el("input", "clan-chat-input");
         ci.type = "text";
@@ -7312,6 +7349,25 @@ export default class UIManager {
         panel.appendChild(chat);
         panel.appendChild(btn(this.t("clan.leave"), "bad clan-leave", () => net.sendClan({ a: "leave" })));
         if (hadChatFocus) ci.focus();
+    }
+
+    // The game owner can check any player that wears a clan tag (fake tags and hidden spies), free of charge
+    appendClanAdminCheck (panel, el, btn, net) {
+        if (!this.isOwnerView()) return;
+        const players = (this.core.gameManager?.players || []).filter((p) => p && Player.clanTags.get(p.id));
+        panel.appendChild(el("div", "clan-sub", "\uD83D\uDEE1 " + T("clan.adminCheck")));
+        if (!players.length) {
+            panel.appendChild(el("div", "clan-empty", T("clan.adminNone")));
+            return;
+        }
+        players.forEach((p) => {
+            const row = el("div", "clan-row");
+            row.appendChild(el("span", "clan-name", `[${Player.clanTags.get(p.id)}] ${p.name || "?"}`));
+            const ck = btn(T("clan.checkFree"), "bad", () => net.sendClan({ a: "unmask", p: p.id }));
+            ck.title = T("clan.checkTip");
+            row.appendChild(ck);
+            panel.appendChild(row);
+        });
     }
 
     focusChatInput () {
@@ -9935,6 +9991,7 @@ export default class UIManager {
         this.hideDiscordJoinPrompt();
 
         const panel = document.createElement("div");
+        panel.className = "discord-join-prompt";
         panel.style.position = "fixed";
         panel.style.top = "12px";
         panel.style.left = "12px";
@@ -10121,18 +10178,22 @@ export default class UIManager {
         this.renderBossDamage();
     }
 
+    // Boss damage now lives inside the leaderboard: redraw it and let it fade out after a few seconds
     renderBossDamage () {
-        const now = Date.now();
-        const entries = Object.entries(this._bossDamage || {}).filter(([, v]) => now - v.at < 8000);
-        let box = document.getElementById("boss-damage");
+        if (this.core?.leaderboard?.tab === "boss") this.core.leaderboard.renderEntries();
+    }
+
+    appendBossDamageSection (host) {
+        const entries = Object.entries(this._bossDamage || {});
+        const old = document.getElementById("boss-damage");
+        if (old) old.remove();
+        if (!host) return;
+        const box = document.createElement("div");
+        box.id = "boss-damage";
+        host.appendChild(box);
         if (!entries.length) {
-            if (box) box.remove();
+            box.innerHTML = `<div class="boss-damage-boss">${T("lb.bossNone")}</div>`;
             return;
-        }
-        if (!box) {
-            box = document.createElement("div");
-            box.id = "boss-damage";
-            document.body.appendChild(box);
         }
         const fmt = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
         const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -10140,8 +10201,6 @@ export default class UIManager {
         box.innerHTML = `<div class="boss-damage-title">${this.t("boss.dmgTitle")}</div>` + entries.map(([boss, v]) =>
             `<div class="boss-damage-boss">${boss}</div>` + v.top.map((e, i) =>
                 `<div class="boss-damage-row${e.n === me ? " me" : ""}"><span>${i + 1}. ${esc(e.n)}</span><b>${fmt(e.d)}</b></div>`).join("")).join("");
-        clearTimeout(this._bossDamageTimer);
-        this._bossDamageTimer = setTimeout(() => this.renderBossDamage(), 8200);
     }
 
     // Small panel listing the three world bosses: on the map or respawning.

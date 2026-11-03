@@ -50,7 +50,7 @@ export default class Unit extends Renderable {
         return out;
     }
 
-    get bodyColor () { return DailyRewards.patternFor(this.color) || this._tone("#0D0620", 0.4); }
+    get bodyColor () { return DailyRewards.patternFor(this.color, this.size) || this._tone("#0D0620", 0.4); }
     get rimColor () { return this._tone("#ffffff", 0.42); }
     get edgeColor () { return this._tone("#0D0620", 0.5); }
 
@@ -86,21 +86,27 @@ export default class Unit extends Renderable {
 
     // Core drawn on top of the body; triangle cores point where the unit faces (+x)
     renderUnitCore (context, shape) {
+        // With a pack equipped the owner-coloured core shrinks and turns see-through so the pack shows
+        const packed = Boolean(DailyRewards.patternFor(this.color, this.size));
+        const k = packed ? 0.72 : 1;
+        context.save();
+        if (packed) context.globalAlpha = 0.6;
         context.fillStyle = this.color;
         context.beginPath();
         if (shape === "round") {
-            context.arc(0, 0, this.size * 0.42, 0, Math.PI * 2);
+            context.arc(0, 0, this.size * 0.42 * k, 0, Math.PI * 2);
         } else {
             for (let i = 0; i < 3; i++) {
                 const angle = (Math.PI * 2 / 3) * i;
-                const x = this.size * 0.5 * Math.cos(angle);
-                const y = this.size * 0.5 * Math.sin(angle);
+                const x = this.size * 0.5 * k * Math.cos(angle);
+                const y = this.size * 0.5 * k * Math.sin(angle);
                 if (i === 0) context.moveTo(x, y);
                 else context.lineTo(x, y);
             }
             context.closePath();
         }
         context.fill();
+        context.restore();
     }
 
     // Getters and Setters

@@ -175,6 +175,7 @@ function decodePayload (messageType, payload) {
         [MessageTypes.DAILY_STATE]: decodeJson,
         [MessageTypes.SEASON_STATE]: decodeJson,
         [MessageTypes.ENGAGE_STATE]: decodeJson,
+        [MessageTypes.NOTICE]: decodeJson,
         [MessageTypes.PLAYER_PACK]: decodePlayerPack,
         [MessageTypes.PLAYER_FX]: decodePlayerPack,
         [MessageTypes.CLAN_STATE]: decodeJson,

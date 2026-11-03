@@ -2,6 +2,7 @@ package network
 
 import (
 	"encoding/json"
+	"log"
 	"server/game"
 	"time"
 
@@ -107,6 +108,7 @@ func handleClientPerkEquip(conn *websocket.Conn, payload []byte) {
 	if json.Unmarshal(payload, &req) != nil || (req.K != "fx" && req.K != "bush") {
 		return
 	}
+	log.Printf("daily perk: %s=%q owner=%v", req.K, req.ID, game.IsOwnerUserID(player.AuthUserID))
 	list := dailyFx
 	if req.K == "bush" {
 		list = dailyBush
@@ -120,7 +122,7 @@ func handleClientPerkEquip(conn *websocket.Conn, payload []byte) {
 	}
 	if req.ID != "" {
 		day := dailyPerkDay(list, req.ID)
-		if day == 0 || st.Best < day {
+		if day == 0 || (st.Best < day && !game.IsOwnerUserID(player.AuthUserID)) {
 			dailyMu.Unlock()
 			return
 		}

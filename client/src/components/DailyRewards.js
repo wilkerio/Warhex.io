@@ -3,6 +3,8 @@
 // player's units and buildings, and everybody in the match sees them.
 
 export const GOAL_SECONDS = 30 * 60;
+const PREF_KEY = "warhex_daily_pref";
+const CACHE_KEY = "warhex_daily_cache";
 
 // Same order as dailyPacks in server/network/daily_streak.go (the index goes over the wire).
 export const PACKS = [
@@ -56,16 +58,22 @@ export const BUSH = [
 class DailyRewardsManager {
     constructor () {
         this.state = { streak: 0, best: 0, done: false, secs: 0, goal: GOAL_SECONDS, packs: [], equipped: "", fx: "", bush: "" };
+        this.pref = this._loadJson(PREF_KEY) || {}; // what the player picked, sent to the server inside a match
+        const cached = this._loadJson(CACHE_KEY);
+        if (cached) this.state = { ...this.state, ...cached, done: false, secs: 0 };
+        ["equipped", "fx", "bush"].forEach((k) => { if (typeof this.pref[k] === "string") this.state[k] = this.pref[k]; });
         this.listeners = new Set();
         this.loggedIn = false;
         this.resolveColor = null; // (playerId) => colour, set by the NetworkManager
         this.sendEquip = null; // (slug) => void
         this.sendPerk = null; // (kind, id) => void
+        this.getOwnId = null; // () => id of the local player
         this.fxByPlayer = new Map(); // player id -> effect id
         this._fxMap = new Map();
         this._fxMapAt = 0;
         this.packByPlayer = new Map(); // player id -> pack slug
         this._colorMap = new Map();
+        this._lastColor = new Map(); // player id -> last known colour
         this._colorMapAt = 0;
         this._images = {};
         this._patterns = {};
@@ -75,10 +83,36 @@ class DailyRewardsManager {
     get secsToday () { return Math.min(this.state.secs, this.state.goal || GOAL_SECONDS); }
     get goal () { return this.state.goal || GOAL_SECONDS; }
     get doneToday () { return Boolean(this.state.done); }
-    get owned () { return this.state.packs || []; }
+    get owned () { return this.isOwner() ? PACKS.map((p) => p.slug) : (this.state.packs || []); }
+
+    // The game owner has every pack, effect and bush colour (the server accepts it for the owner account)
+    isOwner () {
+        try { return Boolean(window.__warhexCore?.networkManager?.isOwnerAccount?.()); } catch { return false; }
+    }
     get equipped () { return this.state.equipped || ""; }
 
     nextPack () { return PACKS.find((p) => p.day > this.streak) || null; }
+
+    _loadJson (key) {
+        try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
+    }
+
+    _saveJson (key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+
+    // Inside a match: send the picks that differ from what the server has
+    _syncPrefs () {
+        const s = this.state;
+        const known = (list, id) => !id || list.some((x) => (x.id || x.slug) === id);
+        if (typeof this.sendEquip === "function" && typeof this._server?.equipped === "string" && typeof this.pref.equipped === "string"
+            && this.pref.equipped !== this._server.equipped && (!this.pref.equipped || this.owned.includes(this.pref.equipped))) this.sendEquip(this.pref.equipped);
+        if (typeof this.sendPerk === "function") {
+            if (typeof this.pref.fx === "string" && this.pref.fx !== this._server?.fx && known(FX, this.pref.fx)) this.sendPerk("fx", this.pref.fx);
+            if (typeof this.pref.bush === "string" && this.pref.bush !== this._server?.bush && known(BUSH, this.pref.bush)) this.sendPerk("bush", this.pref.bush);
+        }
+        return s;
+    }
 
     // Authoritative state from the server (own account only).
     setServerState (view) {
@@ -95,6 +129,11 @@ class DailyRewardsManager {
             fx: FX.some((f) => f.id === view.fx) ? view.fx : "",
             bush: BUSH.some((b) => b.id === view.bush) ? view.bush : "",
         };
+        this._server = { equipped: this.state.equipped, fx: this.state.fx, bush: this.state.bush };
+        this._saveJson(CACHE_KEY, { streak: this.state.streak, best: this.state.best, packs: this.state.packs, equipped: this.state.equipped, fx: this.state.fx, bush: this.state.bush });
+        // the player's own picks win over what the server had (when the account owns them)
+        ["equipped", "fx", "bush"].forEach((k) => { if (typeof this.pref[k] === "string") this.state[k] = this.pref[k]; });
+        this._syncPrefs();
         const fresh = Array.isArray(view.fresh) ? PACKS.filter((p) => view.fresh.includes(p.slug)) : [];
         const freshPerks = Array.isArray(view.freshPerks) ? view.freshPerks.map((k) => {
             const [kind, id] = String(k).split(":");
@@ -108,6 +147,7 @@ class DailyRewardsManager {
         if (index > 0 && PACKS[index - 1]) this.packByPlayer.set(playerId, PACKS[index - 1].slug);
         else this.packByPlayer.delete(playerId);
         this._colorMapAt = 0;
+        this._emit({ packChanged: true });
     }
 
     clearPlayers () {
@@ -115,16 +155,32 @@ class DailyRewardsManager {
         this.fxByPlayer.clear();
         this._fxMapAt = 0;
         this._colorMapAt = 0;
+        this._lastColor.clear();
     }
 
-    perkOwned (kind, perk) { return this.state.best >= perk.day; }
+    perkOwned (kind, perk) { return this.isOwner() || this.state.best >= perk.day; }
 
     equipPerk (kind, id) {
         const list = kind === "fx" ? FX : BUSH;
         const perk = list.find((p) => p.id === id);
         if (id && (!perk || !this.perkOwned(kind, perk))) return false;
+        this.state[kind] = id || "";
+        this.pref[kind] = id || "";
+        this._saveJson(PREF_KEY, this.pref);
         if (typeof this.sendPerk === "function") this.sendPerk(kind, id || "");
+        this._emit();
         return true;
+    }
+
+    // The own pack and effect come from the local state, so they never depend on the server's broadcast arriving in time
+    _injectOwn () {
+        const id = typeof this.getOwnId === "function" ? this.getOwnId() : null;
+        if (id === null || id === undefined) return;
+        if (this.state.equipped) this.packByPlayer.set(id, this.state.equipped);
+        else this.packByPlayer.delete(id);
+        const fx = FX.find((f) => f.id === this.state.fx);
+        if (fx) this.fxByPlayer.set(id, fx);
+        else this.fxByPlayer.delete(id);
     }
 
     // Effect worn by another (or this) player; index is 1-based, 0 = none.
@@ -136,16 +192,19 @@ class DailyRewardsManager {
 
     // Bullet effect of the player that owns `color`, else null.
     fxFor (color) {
-        if (!this.fxByPlayer.size || !this.resolveColor) return null;
+        if (!this.resolveColor) return null;
         const now = performance.now();
         if (now - this._fxMapAt > 1000) {
             this._fxMapAt = now;
-            this._fxMap.clear();
+            this._injectOwn();
+            const next = new Map();
             this.fxByPlayer.forEach((fx, id) => {
-                const c = this.resolveColor(id);
-                if (c) this._fxMap.set(c, fx);
+                const c = this.resolveColor(id) || this._lastColor.get(id);
+                if (c) { this._lastColor.set(id, c); next.set(c, fx); }
             });
+            this._fxMap = next;
         }
+        if (!this._fxMap.size) return null;
         return this._fxMap.get(color) || null;
     }
 
@@ -159,7 +218,11 @@ class DailyRewardsManager {
 
     equip (slug) {
         if (slug && !this.owned.includes(slug)) return false;
+        this.state.equipped = slug || "";
+        this.pref.equipped = slug || "";
+        this._saveJson(PREF_KEY, this.pref);
         if (typeof this.sendEquip === "function") this.sendEquip(slug || "");
+        this._emit();
         return true;
     }
 
@@ -185,21 +248,33 @@ class DailyRewardsManager {
     }
 
     // Texture for units/buildings of the player that owns `color`, else null.
-    patternFor (color) {
-        if (!this.packByPlayer.size || !this.resolveColor) return null;
+    patternFor (color, size = 0) {
+        if (!this.resolveColor) return null;
         const now = performance.now();
         if (now - this._colorMapAt > 1000) {
             this._colorMapAt = now;
-            this._colorMap.clear();
+            this._injectOwn();
+            // Keep the last known colour of a player when the lookup misses for a moment (otherwise the texture blinks off)
+            const next = new Map();
             this.packByPlayer.forEach((slug, id) => {
-                const c = this.resolveColor(id);
-                if (c) this._colorMap.set(c, slug);
+                const c = this.resolveColor(id) || this._lastColor.get(id);
+                if (c) { this._lastColor.set(id, c); next.set(c, slug); }
             });
+            this._colorMap = next;
         }
+        if (!this._colorMap.size) return null;
         const slug = this._colorMap.get(color);
-        return slug ? this._getPattern(slug) : null;
+        const pat = slug ? this._getPattern(slug) : null;
+        // Fit one tile to the body and centre it on the entity (the pattern lives in the entity's local space)
+        if (pat && size > 0 && typeof pat.setTransform === "function" && typeof DOMMatrix !== "undefined") {
+            const tw = Math.max(36, size * 2.6);
+            const k = tw / 160;
+            try { pat.setTransform(new DOMMatrix([k, 0, 0, k, -tw / 2, -tw / 2])); } catch {}
+        }
+        return pat;
     }
 }
 
 const DailyRewards = new DailyRewardsManager();
+if (typeof window !== "undefined") window.__warhexDaily = DailyRewards; // handy for debugging in the console
 export default DailyRewards;

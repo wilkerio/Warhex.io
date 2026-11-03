@@ -315,6 +315,15 @@ export default class Network {
             }
             return;
         }
+        // Local testing: a local server has no auth API, so tell it which account this page is logged in with
+        try {
+            if (address && this.isDev && /^(localhost|127[.]0[.]0[.]1)$/.test(window.location.hostname)) {
+                const uid = window.__warhexCore?.networkManager?.userId;
+                if (uid && !String(address).includes('devUser=')) {
+                    address = `${address}${String(address).includes('?') ? '&' : '?'}devUser=${encodeURIComponent(uid)}`;
+                }
+            }
+        } catch (e) { /* ignore */ }
 
         const wsUrl = this.toWebSocketUrl(address);
 

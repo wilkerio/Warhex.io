@@ -315,6 +315,23 @@ func buildUserAgentHash(r *http.Request) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+// devAuthAccountID returns the account id a localhost page passed in ?devUser=, only when WARHEX_DEV_AUTH=on
+// and the browser's Origin is a localhost page (a visitor coming through a public tunnel has another Origin).
+func devAuthAccountID(r *http.Request) string {
+	if os.Getenv("WARHEX_DEV_AUTH") != "on" || r == nil {
+		return ""
+	}
+	origin := strings.ToLower(strings.TrimSpace(r.Header.Get("Origin")))
+	if !strings.HasPrefix(origin, "http://localhost:") && !strings.HasPrefix(origin, "http://127.0.0.1:") {
+		return ""
+	}
+	id := strings.TrimSpace(r.URL.Query().Get("devUser"))
+	if len(id) < 8 || len(id) > 64 {
+		return ""
+	}
+	return id
+}
+
 func wsEndpoint(w http.ResponseWriter, r *http.Request) {
 	deviceID := ensureDeviceIDCookie(w, r)
 	userAgentHash := buildUserAgentHash(r)
@@ -322,6 +339,14 @@ func wsEndpoint(w http.ResponseWriter, r *http.Request) {
 	userData.ClientIP = getClientIP(r)
 	userData.DeviceID = deviceID
 	userData.UserAgentHash = userAgentHash
+
+	// Local testing only: with WARHEX_DEV_AUTH=on a page served from localhost tells the server which account
+	// it is logged in with (a dev machine has no auth API). Never set this variable on a public server.
+	if devID := devAuthAccountID(r); devID != "" {
+		userData.ID = devID
+		network.WsEndpoint(w, r, userData)
+		return
+	}
 
 	refreshTokenCookie, err := r.Cookie("refreshToken")
 	if err != nil {

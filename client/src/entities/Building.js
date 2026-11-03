@@ -92,11 +92,16 @@ export default class Building extends Renderable {
 
     // Bright accent in the owner's own colour (replaces the fixed cyan, so every item of a base matches).
     _accent (dim = 1) { return this._tone("#ffffff", dim >= 1 ? 0.32 : 0.2); }
-    _accentLight () { return this._tone("#ffffff", 0.62); }
+    // With a pack equipped the big light fill turns see-through, so the pack shows and the owner colour stays on the rim and centre
+    _accentLight () {
+        const c = this._tone("#ffffff", 0.62);
+        if (!DailyRewards.patternFor(this.color, this.size)) return c;
+        return String(c).replace(/^rgb\((.*)\)$/, "rgba($1, 0.3)");
+    }
 
     _body (amount = 0.4) {
         // Daily-reward pack texture on the local player's own buildings
-        const pack = DailyRewards.patternFor(this.color);
+        const pack = DailyRewards.patternFor(this.color, this.size);
         if (pack) return pack;
         return this._tone("#0D0620", Math.min(0.88, amount + 0.22));
     }

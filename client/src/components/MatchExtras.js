@@ -3,6 +3,7 @@
 import DailyRewards from "./DailyRewards.js";
 import { Season } from "./SeasonPanel.js";
 import { Engage, challengeShort } from "./Engage.js";
+import { T, seasonName } from "./Tr.js";
 
 const INVITE_BASE = "https://warhex.io/";
 
@@ -25,7 +26,7 @@ function toast (text) {
 
 export async function shareInvite () {
     const url = inviteLink();
-    const text = "Vem jogar Warhex.io comigo, jogo .io de estratégia grátis! Quando você jogar sua primeira partida, nós dois ganhamos pontos.";
+    const text = T("invite.text");
     try {
         if (navigator.share) {
             await navigator.share({ title: "Warhex.io", text, url });
@@ -36,9 +37,9 @@ export async function shareInvite () {
     }
     try {
         await navigator.clipboard.writeText(url);
-        toast("Link de convite copiado. Mande para seu amigo.");
+        toast(T("invite.copied"));
     } catch {
-        window.prompt("Copie o link de convite:", url);
+        window.prompt(T("invite.copy"), url);
     }
 }
 
@@ -46,7 +47,7 @@ export async function shareInvite () {
 function greetInvited () {
     try {
         const from = new URLSearchParams(window.location.search).get("convite");
-        if (from) toast("Um amigo convidou você para jogar. Entre com sua conta e jogue a primeira partida: vocês dois ganham pontos!");
+        if (from) toast(T("invite.greet"));
     } catch {}
 }
 
@@ -61,11 +62,11 @@ export function initInvite () {
 // ---- end of match: celebration, highlights, share card ----
 
 const TITLES = [
-    { min: 0, name: "Recruta", icon: "🪖" },
-    { min: 1500, name: "Soldado", icon: "🛡️" },
-    { min: 6000, name: "Comandante", icon: "⚔️" },
-    { min: 18000, name: "General", icon: "🎖️" },
-    { min: 45000, name: "Lenda Hex", icon: "👑" }
+    { min: 0, key: "go.t0", icon: "🪖" },
+    { min: 1500, key: "go.t1", icon: "🛡️" },
+    { min: 6000, key: "go.t2", icon: "⚔️" },
+    { min: 18000, key: "go.t3", icon: "🎖️" },
+    { min: 45000, key: "go.t4", icon: "👑" }
 ];
 
 function titleFor (score) {
@@ -125,7 +126,7 @@ function countUp (el, to, suffix = "") {
     const start = performance.now();
     const step = (now) => {
         const k = Math.min(1, (now - start) / 900);
-        el.textContent = `${Math.round(to * k).toLocaleString("pt-BR")}${suffix}`;
+        el.textContent = `${Math.round(to * k).toLocaleString()}${suffix}`;
         if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -165,11 +166,11 @@ async function shareResultCard (stats, gain) {
     ctx.fillText("Warhex.io", W / 2, 170);
     ctx.fillStyle = "#60eaff";
     ctx.font = "600 38px system-ui, sans-serif";
-    ctx.fillText("jogo .io de estratégia grátis", W / 2, 228);
+    ctx.fillText(T("go.shareFree"), W / 2, 228);
     ctx.fillStyle = "#ffc857";
     ctx.font = "800 120px system-ui, sans-serif";
-    ctx.fillText(`${title.icon} ${title.name}`, W / 2, 440);
-    const rows = [["⚔️ Abates", String(stats.kills)], ["⭐ Pontuação", Number(stats.score).toLocaleString("pt-BR")], ["⏱ Tempo", fmtTime(stats.timeMs)]];
+    ctx.fillText(`${title.icon} ${T(title.key)}`, W / 2, 440);
+    const rows = [[`⚔️ ${T("go.shareKills")}`, String(stats.kills)], [`⭐ ${T("go.shareScore")}`, Number(stats.score).toLocaleString()], [`⏱ ${T("go.shareTime")}`, fmtTime(stats.timeMs)]];
     ctx.font = "700 64px system-ui, sans-serif";
     rows.forEach(([label, value], i) => {
         const y = 580 + i * 100;
@@ -184,19 +185,19 @@ async function shareResultCard (stats, gain) {
         ctx.textAlign = "center";
         ctx.fillStyle = "#57f287";
         ctx.font = "800 56px system-ui, sans-serif";
-        ctx.fillText(`+${gain.total} pontos`, W / 2, 900);
+        ctx.fillText(`+${gain.total} ${T("go.plusPoints")}`, W / 2, 900);
     }
     ctx.textAlign = "center";
     ctx.fillStyle = "#c9c2f0";
     ctx.font = "600 44px system-ui, sans-serif";
-    ctx.fillText("Jogue em warhex.io", W / 2, 1000);
+    ctx.fillText(T("go.shareJoin"), W / 2, 1000);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) return;
     const file = new File([blob], "warhex-resultado.png", { type: "image/png" });
     try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], title: "Warhex.io", text: `Fiz ${Number(stats.score).toLocaleString("pt-BR")} pontos no Warhex.io! ${inviteLink()}` });
+            await navigator.share({ files: [file], title: "Warhex.io", text: T("go.shareText", { n: Number(stats.score).toLocaleString(), url: inviteLink() }) });
             return;
         }
     } catch (e) {
@@ -207,7 +208,7 @@ async function shareResultCard (stats, gain) {
     a.download = "warhex-resultado.png";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast("Imagem salva. Poste nas redes e chame os amigos!");
+    toast(T("go.shareSaved"));
 }
 
 // Called when the match ends
@@ -228,13 +229,13 @@ export function showMatchExtras (stats = {}) {
 
     if (rankEl) {
         rankEl.hidden = false;
-        rankEl.textContent = `${title.icon} ${title.name}`;
+        rankEl.textContent = `${title.icon} ${T(title.key)}`;
         rankEl.classList.remove("pop");
         void rankEl.offsetWidth;
         rankEl.classList.add("pop");
     }
     if (hlEl) {
-        const chips = [`⚔️ ${kills} abate${kills === 1 ? "" : "s"}`, `⭐ ${score.toLocaleString("pt-BR")} pontos`, `⏱ ${fmtTime(timeMs)}`];
+        const chips = [`⚔️ ${T(kills === 1 ? "go.kill" : "go.kills", { n: kills })}`, `⭐ ${T("go.points", { n: score.toLocaleString() })}`, `⏱ ${fmtTime(timeMs)}`];
         hlEl.hidden = false;
         hlEl.innerHTML = chips.map((c) => `<span>${c}</span>`).join("");
     }
@@ -244,15 +245,15 @@ export function showMatchExtras (stats = {}) {
         if (!dailyEl) return;
         if (!DailyRewards.loggedIn) {
             dailyEl.hidden = false;
-            dailyEl.textContent = "Entre com sua conta para manter a sequência diária, ganhar pontos de temporada e cumprir desafios.";
+            dailyEl.textContent = T("go.login");
             return;
         }
         const left = Math.max(0, Math.ceil((DailyRewards.goal - DailyRewards.secsToday) / 60));
         const open = (Engage.state.challenges || []).filter((c) => !c.d);
         const parts = [DailyRewards.doneToday
-            ? `Sequência: ${DailyRewards.streak} dias. Meta de hoje cumprida.`
-            : `Sequência: ${DailyRewards.streak} dias · faltam ${left} min para a meta de hoje.`];
-        if (open.length) parts.push(`Desafio: ${challengeShort(open[0])}`);
+            ? T("go.streakDone", { n: DailyRewards.streak })
+            : T("go.streakLeft", { n: DailyRewards.streak, m: left })];
+        if (open.length) parts.push(T("go.challenge1", { t: challengeShort(open[0]) }));
         dailyEl.hidden = false;
         dailyEl.textContent = parts.join(" · ");
     };
@@ -265,10 +266,10 @@ export function showMatchExtras (stats = {}) {
         const first = document.createElement("strong");
         seasonEl.append(first);
         const total = Number(gain.total) || 0;
-        countUp(first, total, ` pontos${gain.mult > 1 ? ` (fim de semana x${gain.mult})` : ""}`);
+        countUp(first, total, ` ${T("go.plusPoints")}${gain.mult > 1 ? ` (${T("go.weekend", { m: gain.mult })})` : ""}`);
         const extra = [];
-        if (gain.challenges) extra.push(`🎯 ${gain.challenges} desafio${gain.challenges > 1 ? "s" : ""} concluído${gain.challenges > 1 ? "s" : ""} (+${gain.bonus})`);
-        if (gain.invite) extra.push(`🤝 bônus de convite: +${gain.invite}`);
+        if (gain.challenges) extra.push(T("go.challenge", { n: gain.challenges, b: gain.bonus }));
+        if (gain.invite) extra.push(T("go.inviteBonus", { n: gain.invite }));
         extra.forEach((l) => {
             const div = document.createElement("div");
             div.textContent = l;
@@ -283,7 +284,12 @@ export function showMatchExtras (stats = {}) {
     const offGain = Engage.onGain((gain) => { lastGain = gain; renderGain(gain); });
     const offEngage = Engage.onChange(renderDaily);
     setTimeout(() => { offGain(); offEngage(); }, 15000);
-    if (shareBtn) shareBtn.onclick = () => shareResultCard(summary, lastGain);
+    if (shareBtn) {
+        shareBtn.textContent = T("go.share");
+        shareBtn.onclick = () => shareResultCard(summary, lastGain);
+    }
+    const invBtn = document.getElementById("invite-button");
+    if (invBtn) invBtn.textContent = T("invite.button");
     DailyRewards.onChange(renderDaily);
 }
 
@@ -301,12 +307,13 @@ export function initGoalPill () {
         const s = Season.state;
         if (s.active) {
             const next = s.tiers.find((t) => s.points < t.p);
-            if (next) return `${s.icon || "🎄"} faltam ${next.p - s.points} pts para ${next.n}`;
+            if (next) return `${s.icon || "🎄"} ${T("goal.tier", { n: next.p - s.points, name: seasonName(next.f, next.n) })}`;
         }
         return "";
     };
     setInterval(() => {
         const inMatch = Boolean(core()?.gameManager?.player);
+        document.body.classList.toggle("in-match", inMatch);
         const t = inMatch ? text() : "";
         pill.hidden = !t;
         if (t && pill.textContent !== t) pill.textContent = t;

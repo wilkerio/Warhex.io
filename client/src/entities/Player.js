@@ -610,7 +610,7 @@ export default class Player extends Renderable {
                 context.textBaseline = "middle";
                 const lvW = context.measureText(lvLabel).width + lvSize * 1.4;
                 const lvH = lvSize * 1.6;
-                const lvY = nameY + fontSize * 0.95;
+                const lvY = nameY + fontSize * 0.5 + lvH / 2 + 3; // sits right under the name, whatever the zoom
                 context.fillStyle = "rgba(13, 6, 32, 0.85)";
                 context.strokeStyle = this.color || "#ffffff";
                 context.lineWidth = 2;
@@ -637,6 +637,7 @@ export default class Player extends Renderable {
             }
 
             // Other players: small level pill under the name (level comes from the server)
+            let pillBottom = 0; // bottom edge of the level pill, other tags stack under it
             const otherLevel = !this.isClient && !bossLevel ? Player.levelTags.get(this.id) : 0;
             if (otherLevel) {
                 const lvSize = Math.max(fontSize * 0.5, 11);
@@ -647,7 +648,7 @@ export default class Player extends Renderable {
                 context.textBaseline = "middle";
                 const lvW = context.measureText(lvLabel).width + lvSize * 1.4;
                 const lvH = lvSize * 1.6;
-                const lvY = nameY + fontSize * 0.95;
+                const lvY = nameY + fontSize * 0.5 + lvH / 2 + 3; // sits right under the name, whatever the zoom
                 context.fillStyle = "rgba(13, 6, 32, 0.85)";
                 context.strokeStyle = "rgba(143, 107, 255, 0.9)";
                 context.lineWidth = 1.5;
@@ -657,6 +658,7 @@ export default class Player extends Renderable {
                 context.stroke();
                 context.fillStyle = "#ffffff";
                 context.fillText(lvLabel, screenX, lvY + 0.5);
+                pillBottom = lvY + lvH / 2;
                 context.restore();
             }
 
@@ -671,7 +673,7 @@ export default class Player extends Renderable {
                 context.textBaseline = "middle";
                 const lvW = context.measureText(lvLabel).width + lvSize * 1.6;
                 const lvH = lvSize * 1.7;
-                const lvY = nameY + fontSize * 0.95;
+                const lvY = nameY + fontSize * 0.5 + lvH / 2 + 3; // sits right under the name, whatever the zoom
                 context.fillStyle = "rgba(13, 6, 32, 0.85)";
                 context.strokeStyle = this.color || "#60EAFF";
                 context.lineWidth = 1.5;
@@ -693,6 +695,7 @@ export default class Player extends Renderable {
                 context.restore();
                 context.fillStyle = "#ffffff";
                 context.fillText(lvLabel, screenX, lvY + 0.5);
+                pillBottom = lvY + lvH / 2;
                 context.restore();
             }
 
@@ -706,7 +709,7 @@ export default class Player extends Renderable {
                 context.font = `700 ${tagSize}px 'Ubuntu', sans-serif`;
                 context.textAlign = "center";
                 context.textBaseline = "middle";
-                const tagY = nameY + fontSize * (bossLevel ? 3.0 : ((myLevel || otherLevel) ? 1.95 : 0.85));
+                const tagY = (bossLevel ? nameY + fontSize * 3.0 : (pillBottom ? pillBottom + tagSize * 0.95 : nameY + fontSize * 0.85));
                 const tagW = context.measureText(label).width + tagSize * 1.2;
                 const tagH = tagSize * 1.5;
                 context.fillStyle = "rgba(13, 6, 32, 0.82)";

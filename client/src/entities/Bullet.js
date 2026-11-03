@@ -177,19 +177,19 @@ export default class Bullet extends Renderable {
             : fx.colors[i % fx.colors.length]);
         const dx = -this.directionX;
         const dy = -this.directionY;
-        const step = this.size * 1.1;
+        const step = Math.max(this.size * 1.1, 7);
         const base = context.globalAlpha;
         for (let i = 1; i <= 5; i += 1) {
             context.globalAlpha = base * (0.55 - i * 0.09);
             context.fillStyle = colorAt(i);
             context.beginPath();
-            context.arc(dx * step * i, dy * step * i, Math.max(1.5, this.size * (1 - i * 0.14)), 0, Math.PI * 2);
+            context.arc(dx * step * i, dy * step * i, Math.max(2.5, this.size * (1 - i * 0.14)), 0, Math.PI * 2);
             context.fill();
         }
         context.globalAlpha = base * 0.35;
         context.fillStyle = colorAt(0);
         context.beginPath();
-        context.arc(0, 0, this.size * 1.7, 0, Math.PI * 2);
+        context.arc(0, 0, Math.max(this.size * 1.7, 9), 0, Math.PI * 2);
         context.fill();
         context.globalAlpha = base;
     }

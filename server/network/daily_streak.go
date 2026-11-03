@@ -379,10 +379,13 @@ func handleClientDailyEquip(conn *websocket.Conn, payload []byte) {
 	today := dailyDayKey(time.Now())
 	dailyMu.Lock()
 	st := dailyStates[player.AuthUserID]
-	if st == nil || (req.P != "" && !dailyOwns(st, req.P)) {
+	owner := game.IsOwnerUserID(player.AuthUserID)
+	if st == nil || (req.P != "" && !dailyOwns(st, req.P) && !(owner && dailyPackIndex(req.P) != 0)) {
 		dailyMu.Unlock()
+		log.Printf("daily equip: refused pack=%q owner=%v state=%v", req.P, owner, st != nil)
 		return
 	}
+	log.Printf("daily equip: pack=%q owner=%v", req.P, owner)
 	st.Equipped = req.P
 	cp := *st
 	st.lastSave = time.Now()

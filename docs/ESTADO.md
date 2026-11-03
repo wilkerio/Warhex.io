@@ -71,3 +71,12 @@ Atualizado em 2026-11-01. Nada desta sessão foi commitado: tudo está só no PC
 - Cada dia de sequência pode liberar algo diferente: pacotes (já existiam) + efeitos de tiro (dias 1, 4, 6, 8, 12, 16, 20, 30) + cores de moita (dias 2, 3, 5, 9, 11, 13, 15, 25). Liberado = melhor sequência da conta >= dia (nada extra no banco, só o que está equipado: `fx` e `bush` dentro do estado de `daily_streak`).
 - Servidor: `server/network/daily_perks.go`. Msgs 90 (equipar {k,id}) e 91 (efeito de cada jogador, todos veem). Aviso de novos prêmios no toast da meta diária (`freshPerks`).
 - Cliente: `FX`/`BUSH` em DailyRewards.js (ordem dos efeitos = servidor), rastro e brilho em Bullet.js, paleta em Bush.js (só na tela do dono, recria o sprite ao trocar), painel da sequência com "Próximos prêmios", efeitos e cores. NÃO testado em navegador.
+
+## 2026-11-03 (noite) — Personalização, abas do placar, clãs com traição, menu e celular
+- Personalização unificada (substitui "Unit Models"): pacote de skin, efeito de tiro e cor de moita; o dono tem tudo liberado; a escolha vale no menu e é enviada ao servidor dentro da partida. O pacote aparece em unidades, construções, comandante e ícones da barra; a cor do jogador vem do `resolveColor` (ligado em `NetworkManager._wireDaily`, também para visitante).
+- Menu em duas abas (Jogar / Conta), só Overdrive, painéis novos nos 3 idiomas (`Tr.js`), celular reorganizado (fileira de botões, itens na base, chat escondido na partida).
+- Placar com abas Leaderboard / Boss damage; botão Clan vive no topo da pilha do Aura; 11 skins antigas removidas do seletor.
+- Clãs: disfarce (800), infiltrar (2500), trair (1500, destrói o comandante), verificar (150, +400 de recompensa). Dono verifica de graça qualquer jogador. Servidor: `clan_betray.go`, `game/betrayal.go`, msg 92 (aviso).
+- Easter eggs do dono e de servidor de teste não contam nem são anunciados.
+- Teste local: `WARHEX_DEV_AUTH=on` faz o servidor local aceitar a conta da página em localhost (só com a variável ligada e Origin localhost). NUNCA ligar em servidor público.
+- Discord: cartões de atualização 5 e 6 postados, boas-vindas no privado, cargos por nível (ligar `BOT_LEVEL_ROLES=on`).
