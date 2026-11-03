@@ -1,4 +1,5 @@
 const { startRankRoleSync } = require("./rankRoles");
+const { startLevelRoles } = require("./levelRoles");
 const { startYouTubeNotify } = require("./youtubeNotify");
 const notifyRoles = require("./notifyRoles");
 const { startBumpReminder } = require("./bumpReminder");
@@ -46,6 +47,7 @@ client.once(Events.ClientReady, (readyClient) => {
   }
   createDashboardServer(readyClient);
   startRankRoleSync(readyClient, process.env.BOT_RANK_ROLES);
+  startLevelRoles(readyClient, process.env.BOT_LEVEL_ROLES);
   startYouTubeNotify(readyClient);
   startBumpReminder(readyClient);
   startProfileRotator(readyClient);

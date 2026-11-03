@@ -63,3 +63,9 @@ Mensagens V2 aparecem com `content` vazio e sem embeds ao ler pela API (`message
 - `src/welcomeDm.js` manda o cartão de boas-vindas (banner `assets/welcome_banner.png`, texto PT/EN/ES, botões) no DM de quem entra no servidor, **uma vez por pessoa** (`data/welcome_dm_sent.json`, fora do git). DM fechado é ignorado sem erro.
 - Ligado ao evento `GuildMemberAdd` em `src/index.js`.
 - Precisa de `BOT_ENABLE_GUILD_MEMBERS_INTENT=true` no `.env` **e** do toggle "Server Members Intent" no Developer Portal do bot, depois reiniciar o bot.
+
+## Cargos por nível (`src/levelRoles.js`)
+
+- Cargos Recruta (nível 1), Soldado (10), Comandante (20), General (30) e Lenda Hex (40+) para quem vinculou o Discord. O bot cria os cargos se não existirem e mantém cada membro no certo (checa a cada 5 min; nível vem de `users.progression.level`).
+- Avisa no chat geral (ou `LEVEL_ANNOUNCE_CHANNEL_ID`) quando alguém vira Comandante ou mais ("Uma Lenda Hex nasceu!") e quando falta 1 nível ("General a caminho..."). Sem ping. A primeira passada só registra, não anuncia.
+- Liga com `BOT_LEVEL_ROLES=on` no `.env` (`dry` só mostra no log). O bot precisa da permissão Gerenciar Cargos. Estado em `level_roles_state.json` (fora do git).
