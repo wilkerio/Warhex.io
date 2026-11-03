@@ -9,9 +9,9 @@
     var ENABLED = false;
     var CLIENT = "ca-pub-6027531833118718";
     var SLOTS = {
-        guideTop: "",   // guide pages: below the hero, before the text
-        guideEnd: "",   // guide pages: after the text, before "Pronto para jogar?"
-        gameOver: ""    // game-over screen (outside the canvas)
+        guideTop: "6748037135",   // guide pages: below the hero, before the text
+        guideEnd: "6748037135",   // guide pages: after the text, before "Pronto para jogar?"
+        gameOver: "6748037135"    // game-over screen (outside the canvas)
     };
 
     // Empty placeholders stay invisible; a spot only takes space once an ad is actually requested there.
