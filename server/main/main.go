@@ -152,7 +152,7 @@ func isPortalOrigin(origin string) bool {
 	if i := strings.IndexAny(host, ":/"); i >= 0 {
 		host = host[:i]
 	}
-	for _, domain := range []string{"poki.com", "poki-gdn.com", "crazygames.com"} {
+	for _, domain := range []string{"poki.com", "poki-gdn.com", "crazygames.com", "gamedistribution.com"} {
 		if host == domain || strings.HasSuffix(host, "."+domain) {
 			return true
 		}

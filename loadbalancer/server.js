@@ -76,7 +76,7 @@ const allowedOrigins = new Set(
         .filter(Boolean)
 );
 
-const PORTAL_DOMAINS = ['poki.com', 'poki-gdn.com', 'crazygames.com'];
+const PORTAL_DOMAINS = ['poki.com', 'poki-gdn.com', 'crazygames.com', 'gamedistribution.com'];
 
 const isAllowedOrigin = (origin) => {
     const normalizedOrigin = normalizeOrigin(origin);
