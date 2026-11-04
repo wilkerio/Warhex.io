@@ -7,6 +7,7 @@ import { initClips } from "./components/Clips.js";
 import { initInvite, initGoalPill } from "./components/MatchExtras.js";
 import CrazyGamesBridge from "./integrations/CrazyGamesBridge.js";
 import PokiBridge from "./integrations/PokiBridge.js";
+import GameDistributionBridge from "./integrations/GameDistributionBridge.js";
 import { initDiscordActivity } from "./integrations/DiscordActivity.js";
 import { consumeOAuthCallbackSession } from "./network/supabaseClient.js";
 
@@ -110,7 +111,8 @@ async function bootstrap() {
     }
 
     // Portal builds: Poki or CrazyGames. Anywhere else the CrazyGames bridge stays inert (same as before).
-    const platformBridge = PokiBridge.detect() ? new PokiBridge() : new CrazyGamesBridge();
+    const platformBridge = GameDistributionBridge.detect() ? new GameDistributionBridge()
+        : PokiBridge.detect() ? new PokiBridge() : new CrazyGamesBridge();
     window.__WARHEX_PLATFORM__ = platformBridge;
     window.__WARHEX_CRAZYGAMES_ENV__ = platformBridge.isCrazyGamesEnvironment();
 
