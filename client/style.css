@@ -3007,8 +3007,9 @@ body.hud-customize-mode .hud-customizable .hud-resize-handle {
   margin-left: auto;
   font-size: 20px;
   color: #ffffff;
-  flex: 0 0 42px;
+  flex: 0 0 auto;
   min-width: 42px;
+  white-space: nowrap;
   text-align: right;
   font-weight: 700;
 }
