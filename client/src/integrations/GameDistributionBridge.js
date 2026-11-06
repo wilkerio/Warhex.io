@@ -76,8 +76,13 @@ export default class GameDistributionBridge {
         if (this._adBreakInstalled) return;
         this._adBreakInstalled = true;
         document.addEventListener("click", async (event) => {
-            const button = event.target?.closest?.("#play-again-button");
+            const button = event.target?.closest?.("#play-again-button, #play-button");
             if (!button || button.dataset.gdAdDone) return;
+            // The first "Play" of a page load also gets an ad (pre-roll); later ones only on "Play again".
+            if (button.id === "play-button") {
+                if (this._prerollShown) return;
+                this._prerollShown = true;
+            }
             event.stopImmediatePropagation();
             event.preventDefault();
             await this.commercialBreak();

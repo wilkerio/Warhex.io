@@ -8,6 +8,7 @@ import { initInvite, initGoalPill } from "./components/MatchExtras.js";
 import CrazyGamesBridge from "./integrations/CrazyGamesBridge.js";
 import PokiBridge from "./integrations/PokiBridge.js";
 import GameDistributionBridge from "./integrations/GameDistributionBridge.js";
+import { initUpdateWatcher } from "./components/UpdateWatcher.js";
 import { initDiscordActivity } from "./integrations/DiscordActivity.js";
 import { consumeOAuthCallbackSession } from "./network/supabaseClient.js";
 
@@ -141,6 +142,7 @@ async function bootstrap() {
 }
 
 setupUserscriptRuntimeSignals();
+initUpdateWatcher();
 
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => { initDailyPanel(); initSeasonPanel(); initMobileControls(); initInvite(); initGoalPill(); initMenuTabs(); initClips(); }, { once: true });

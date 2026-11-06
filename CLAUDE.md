@@ -42,6 +42,8 @@ Site: https://warhex.io · Discord: https://discord.gg/CsVHA7R7Vx · Estado deta
 - DNS na Hostinger (zona via API). Resíduos conhecidos: registro `futuro.warhex.io` e `/root/nginx-backup-*` (podem apagar).
 
 ### Deploy do cliente (receita)
+Atalho: `bash scripts/deploy-client.sh` (build + envio + atualiza `version.json`). Quem está jogando vê "Atualizando em 5…4…3…2…1" e a página recarrega sozinha (`client/src/components/UpdateWatcher.js` consulta `/version.json` a cada 45 s; só no site oficial). Bots: `BOT_COUNT=5`, `BOT_HUMAN_LIMIT=3` em `/opt/warhex/game.env` (saem com 3 humanos).
+Passo a passo manual:
 1. `cd client && npx webpack` (gera `dist/index.js`).
 2. Trocar a versão em `index.html` (`dist/index.js?v=...`, `style.css?v=...`) quando mudar JS/CSS.
 3. `scp` de `dist/index.js`, `index.html`, `style.css` para `/opt/warhex/app/client/` (e `chown warhex:`).
