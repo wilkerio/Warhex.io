@@ -77,7 +77,7 @@ Lib `bonktools`; `src/index.ts` escolhe a sala por `MODO` (`ia`, `ia2`, `pick`, 
 2. Search Console + Bing: sitemap e indexação.
 3. Divulgação: Reddit (r/WebGames, r/IndieGaming, r/iogames), diretórios .io, vídeo curto (TikTok/Reels/Shorts) — vídeo e Short novos ainda por montar.
 4. Erro de cadastro (Supabase): precisa da mensagem exata; Site URL/Redirect URLs devem incluir `https://warhex.io`.
-5. `SUPABASE_DB_URL` no servidor Go (só com OK do dono; nunca copiar tokens).
+5. ~~DB no servidor Go~~ feito em 06/11/2026: `BOT_DB_URL` (Session pooler do Supabase) em `/opt/warhex/game.env`; bots e progresso de chefes persistem. Para trocar a senha: `bash scripts/set-bot-db.sh`. Backup do env antigo em `/root/game.env.backup-20261106`.
 6. Doações (Pix/PayPal), regras de skin por faixa, persistir clãs em banco, Top.gg.
 7. Conferir se o Play do Game Jolt abre o jogo; remover resíduos do VPS (`futuro.warhex.io`, backups do nginx).
 
