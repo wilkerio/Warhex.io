@@ -3506,6 +3506,7 @@ export default class UIManager {
 
             const formatScore = (score) => {
                 const value = Math.max(0, Number(score || 0));
+                if (value >= 1000000) return `${(value / 1000000).toFixed(2).replace(/\.?0+$/, "")}M`;
                 return value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : String(value);
             };
 

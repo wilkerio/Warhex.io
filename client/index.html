@@ -272,7 +272,7 @@
         (function () {
             const params = new URLSearchParams(window.location.search || "");
             const forceSrc = params.get("src") === "1" || window.WARHEX_CONFIG?.preferSrcBundle === true;
-            const distBundle = "dist/index.js?v=2026-03-19-security-hardening-v1";
+            const distBundle = "dist/index.js?v=2026-11-06-sync-fix";
 
             const loadDistBundle = () => {
                 const distScript = document.createElement("script");

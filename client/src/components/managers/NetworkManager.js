@@ -62,8 +62,8 @@ const MULTITAB_GUARD_STORAGE_KEY = "warhex_active_tab_guard_v1";
 const MULTITAB_GUARD_HEARTBEAT_MS = 2200;
 const MULTITAB_GUARD_MAX_AGE_MS = 7000;
 const ENABLE_LOCAL_MULTITAB_GUARD = false;
-const UPGRADE_VERIFY_DELAY_MS = 420;
-const UPGRADE_VERIFY_MAX_RETRIES = 2;
+const UPGRADE_VERIFY_DELAY_MS = 1200;
+const UPGRADE_VERIFY_MAX_RETRIES = 3;
 const UPGRADE_VERIFY_RESYNC_COOLDOWN_MS = 11000;
 const X1_COUNTDOWN_STATUS_SENT = 0;
 const X1_COUNTDOWN_STATUS_ACCEPTED = 1;
@@ -2508,11 +2508,6 @@ export default class NetworkManager {
             if (pendingBaseToken && now - this.lastUpgradeAutoResyncAt >= UPGRADE_VERIFY_RESYNC_COOLDOWN_MS) {
                 this.lastUpgradeAutoResyncAt = now;
                 this.sendResyncRequest();
-                this.core.uiManager.addChatMessage(
-                    "System",
-                    "Upgrade update arrived before local base sync. Requesting server resync...",
-                    "#ffcc66"
-                );
             }
             return;
         }
@@ -2536,11 +2531,6 @@ export default class NetworkManager {
             if (pendingBaseToken && now - this.lastUpgradeAutoResyncAt >= UPGRADE_VERIFY_RESYNC_COOLDOWN_MS) {
                 this.lastUpgradeAutoResyncAt = now;
                 this.sendResyncRequest();
-                this.core.uiManager.addChatMessage(
-                    "System",
-                    "Upgrade mismatch detected locally. Requesting server resync...",
-                    "#ffcc66"
-                );
             }
         }
 
@@ -3329,11 +3319,6 @@ export default class NetworkManager {
         if (shouldResync && now - this.lastUpgradeAutoResyncAt >= UPGRADE_VERIFY_RESYNC_COOLDOWN_MS) {
             this.lastUpgradeAutoResyncAt = now;
             this.sendResyncRequest();
-            this.core.uiManager.addChatMessage(
-                "System",
-                "Upgrade sync check detected mismatch. Requesting server resync...",
-                "#ffcc66"
-            );
         }
 
         if (this.pendingBuildingUpgrades.size > 0) {
