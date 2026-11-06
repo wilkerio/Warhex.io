@@ -396,8 +396,9 @@ func startBotController() {
 		log.Println("Bot controller disabled (BOT_COUNT <= 0)")
 		return
 	}
+	humanLimit := getBotHumanLimit()
 
-	log.Printf("Bot controller started with target: %d", target)
+	log.Printf("Bot controller started with target: %d (bots leave when %d or more humans are online)", target, humanLimit)
 	if !isExternalPlannerEnabled() {
 		log.Println("Claude planner disabled; bots will only join and stay idle")
 	}
@@ -413,7 +414,12 @@ func startBotController() {
 			continue
 		}
 
-		syncBotPopulation(target, runtimes)
+		// Fill the room with bots while it is empty or has a single human; they leave once enough real players join.
+		desired := target
+		if humanLimit > 0 && countHumanPlayers() >= humanLimit {
+			desired = 0
+		}
+		syncBotPopulation(desired, runtimes)
 
 		now := time.Now()
 		if now.After(nextRotationAt) {
@@ -479,6 +485,33 @@ func startBotController() {
 			}(botID, rt)
 		}
 	}
+}
+
+// getBotHumanLimit: how many real players make the bots leave (BOT_HUMAN_LIMIT, default 2; 0 = bots never leave).
+func getBotHumanLimit() int {
+	raw := strings.TrimSpace(os.Getenv("BOT_HUMAN_LIMIT"))
+	if raw == "" {
+		return 2
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 2
+	}
+	return n
+}
+
+// countHumanPlayers counts connected real players (no bots, no bosses).
+func countHumanPlayers() int {
+	count := 0
+	State.RLock()
+	for _, player := range State.Players {
+		if player == nil || player.IsBot || player.IsBoss || player.IsMarkedForRemoval() || player.Conn == nil {
+			continue
+		}
+		count++
+	}
+	State.RUnlock()
+	return count
 }
 
 func getConfiguredBotCount() int {
