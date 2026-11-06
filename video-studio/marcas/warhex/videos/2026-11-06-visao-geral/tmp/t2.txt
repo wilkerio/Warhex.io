@@ -1,0 +1,1 @@
+GERADORES = AURA

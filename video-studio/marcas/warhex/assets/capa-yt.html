@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --violeta:#8F6BFF; --ciano:#60EAFF; --fundo:#0D0620; --texto:#F4F0FF; --brilho:#FF4B3E; }
+  * { margin:0; box-sizing:border-box; }
+  body { width:1280px; height:720px; overflow:hidden; background:var(--fundo); font-family:'Ubuntu',sans-serif; color:var(--texto); position:relative; }
+  .fundo { position:absolute; inset:0; background:
+    radial-gradient(620px 620px at 76% 52%, var(--brilho), transparent 68%),
+    radial-gradient(700px 500px at 8% 100%, rgba(143,107,255,.55), transparent 70%),
+    var(--fundo); opacity:.95; }
+  .hex { position:absolute; inset:0; opacity:.10;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='104' height='180' viewBox='0 0 104 180'><g fill='none' stroke='%2360EAFF' stroke-width='2'><path d='M52 0l52 30v60l-52 30-52-30V30z'/><path d='M0 120l52 30v30M104 120l-52 30'/></g></svg>"); }
+  .boss { position:absolute; right:-20px; top:50%; width:640px; height:640px; transform:translateY(-50%) rotate(var(--giro,0deg));
+          -webkit-mask-image:radial-gradient(circle closest-side, #000 90%, transparent 100%); mask-image:radial-gradient(circle closest-side, #000 90%, transparent 100%); }
+  .selo { position:absolute; left:56px; top:48px; font-weight:700; font-size:30px; letter-spacing:2px; padding:8px 22px; border-radius:10px; background:var(--ciano); color:var(--fundo); }
+  .texto { position:absolute; left:56px; top:50%; transform:translateY(-46%); max-width:760px; }
+  .h1 { font-weight:700; font-size:var(--tam,150px); line-height:.92; text-transform:uppercase; letter-spacing:-2px;
+        text-shadow:0 6px 0 rgba(0,0,0,.55), 0 0 40px rgba(0,0,0,.6); }
+  .h1 em { font-style:normal; color:var(--ciano); }
+  .sub { margin-top:22px; font-weight:700; font-size:44px; color:var(--ciano); text-shadow:0 4px 0 rgba(0,0,0,.6); }
+  .marca { position:absolute; left:56px; bottom:40px; font-weight:700; font-size:40px; text-shadow:0 3px 0 rgba(0,0,0,.6); }
+  .marca span { color:var(--ciano); }
+  .borda { position:absolute; inset:0; border:6px solid; border-image:linear-gradient(90deg,var(--violeta),var(--ciano)) 1; }
+</style></head>
+<body>
+  <div class="fundo"></div><div class="hex"></div>
+  <img class="boss" src="capturas/boss-pyros.png" alt="">
+  <div class="selo" id="selo"></div>
+  <div class="texto"><div class="h1" id="h1"></div><div class="sub" id="sub"></div></div>
+  <div class="marca">Warhex<span>.io</span></div>
+  <div class="borda"></div>
+<script>
+  const q = new URLSearchParams(location.search), r = document.documentElement.style;
+  document.getElementById('h1').innerHTML = q.get('h1');
+  document.getElementById('sub').textContent = q.get('sub') || '';
+  const s = document.getElementById('selo'); q.get('selo') ? s.textContent = q.get('selo') : s.remove();
+  if (q.get('tam')) r.setProperty('--tam', q.get('tam') + 'px');
+  if (q.get('giro')) r.setProperty('--giro', q.get('giro') + 'deg');
+  if (q.get('brilho')) r.setProperty('--brilho', '#' + q.get('brilho'));
+</script>
+</body></html>

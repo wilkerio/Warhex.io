@@ -1,0 +1,81 @@
+{
+ "voz": "pt-BR-AntonioNeural",
+ "velocidade": "+8%",
+ "musica": {
+  "bpm": 96,
+  "volume": 0.45
+ },
+ "final": 1.0,
+ "cenas": [
+  {
+   "id": "a",
+   "fala": "Glacius, Solaris e Pyros. Três chefes, um mapa. Quem derruba?",
+   "texto": "3 CHEFES. 1 MAPA.",
+   "src": "boss1",
+   "t0": 0
+  },
+  {
+   "id": "b",
+   "fala": "Cada chefe monta a própria fortaleza sozinho, cheia de torres.",
+   "texto": "A FORTALEZA DO CHEFE",
+   "src": "bossp",
+   "t0": 0
+  },
+  {
+   "id": "c",
+   "fala": "Glacius é nível três, o mais difícil, e vale quatro pontos de chefe.",
+   "texto": "GLACIUS · NÍVEL 3 · +4 PONTOS",
+   "src": "gp",
+   "t0": 20
+  },
+  {
+   "id": "d",
+   "fala": "Solaris é nível dois e vale três pontos. Pyros é nível um e vale dois pontos.",
+   "texto": "SOLARIS · NÍVEL 2   PYROS · NÍVEL 1",
+   "src": "gp",
+   "t0": 30
+  },
+  {
+   "id": "e",
+   "fala": "Força bruta não resolve. Eles têm escudo.",
+   "texto": "FORÇA BRUTA NÃO RESOLVE",
+   "src": "boss1",
+   "t0": 0
+  },
+  {
+   "id": "f",
+   "fala": "Derrube primeiro os geradores de escudo, os hexágonos ciano da fortaleza.",
+   "texto": "1º: GERADORES DE ESCUDO",
+   "src": "bossp",
+   "t0": 0
+  },
+  {
+   "id": "g",
+   "fala": "Só depois ataque o núcleo, no centro.",
+   "texto": "2º: O NÚCLEO",
+   "src": "bossp",
+   "t0": 0
+  },
+  {
+   "id": "h",
+   "fala": "Junte aliados. Quem ajuda também pontua um ponto.",
+   "texto": "QUEM AJUDA TAMBÉM PONTUA",
+   "src": "gp",
+   "t0": 60
+  },
+  {
+   "id": "i",
+   "fala": "Quem derrota o chefe ganha a tag Boss Slayer, visível para todos, e mais vinte por cento de power por dez minutos.",
+   "texto": "BOSS SLAYER · +20% POWER",
+   "src": "boss1",
+   "t0": 0
+  },
+  {
+   "id": "j",
+   "fala": "Jogue grátis em warhex ponto io. Entre no Discord. Projeto independente, sem afiliação ao bloble ponto io.",
+   "texto": "JOGUE GRÁTIS · warhex.io",
+   "src": "gp",
+   "t0": 85
+  }
+ ]
+}

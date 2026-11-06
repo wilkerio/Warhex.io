@@ -1,0 +1,39 @@
+{
+ "voz": "pt-BR-AntonioNeural",
+ "velocidade": "+12%",
+ "musica": {
+  "bpm": 96,
+  "volume": 0.45
+ },
+ "final": 1.0,
+ "cenas": [
+  {
+   "id": "a",
+   "fala": "Jogo de estratégia grátis. Sem cadastro.",
+   "texto": "GRÁTIS. SEM CADASTRO.",
+   "src": "gp",
+   "t0": 9
+  },
+  {
+   "id": "b",
+   "fala": "Direto no navegador. Constrói a base.",
+   "texto": "CONSTRÓI A BASE",
+   "src": "gp",
+   "t0": 20
+  },
+  {
+   "id": "c",
+   "fala": "Enfrenta chefes e sobe no ranking.",
+   "texto": "CHEFES + RANKING",
+   "src": "gp",
+   "t0": 45
+  },
+  {
+   "id": "d",
+   "fala": "Abre warhex ponto io e joga agora.",
+   "texto": "warhex.io",
+   "src": "gp",
+   "t0": 60
+  }
+ ]
+}

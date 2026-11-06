@@ -1,0 +1,39 @@
+{
+ "voz": "pt-BR-AntonioNeural",
+ "velocidade": "+12%",
+ "musica": {
+  "bpm": 96,
+  "volume": 0.45
+ },
+ "final": 1.0,
+ "cenas": [
+  {
+   "id": "a",
+   "fala": "Três chefes. Um mapa. Quem derruba?",
+   "texto": "3 CHEFES. 1 MAPA.",
+   "src": "boss1",
+   "t0": 0
+  },
+  {
+   "id": "b",
+   "fala": "Derruba o escudo primeiro. Depois o núcleo.",
+   "texto": "ESCUDO → NÚCLEO",
+   "src": "bossp",
+   "t0": 0
+  },
+  {
+   "id": "c",
+   "fala": "Ganha a tag Boss Slayer e sobe no ranking.",
+   "texto": "BOSS SLAYER",
+   "src": "gp",
+   "t0": 50
+  },
+  {
+   "id": "d",
+   "fala": "Joga grátis em warhex ponto io.",
+   "texto": "warhex.io",
+   "src": "gp",
+   "t0": 70
+  }
+ ]
+}

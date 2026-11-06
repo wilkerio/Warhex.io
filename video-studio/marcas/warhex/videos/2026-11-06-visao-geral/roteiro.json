@@ -1,0 +1,74 @@
+{
+ "voz": "pt-BR-AntonioNeural",
+ "velocidade": "+8%",
+ "musica": {
+  "bpm": 96,
+  "volume": 0.45
+ },
+ "final": 1.0,
+ "cenas": [
+  {
+   "id": "a",
+   "fala": "Warhex ponto io. Um jogo de estratégia grátis, direto no navegador. Sem baixar nada.",
+   "texto": "JOGO DE ESTRATÉGIA GRÁTIS\nNO NAVEGADOR",
+   "src": "gp",
+   "t0": 9
+  },
+  {
+   "id": "b",
+   "fala": "Você começa com uma base. Constrói geradores, torres e quartéis para crescer.",
+   "texto": "CONSTRUA SUA BASE",
+   "src": "gp",
+   "t0": 16
+  },
+  {
+   "id": "c",
+   "fala": "Os geradores produzem aura, e a aura paga tudo o que você constrói.",
+   "texto": "GERADORES = AURA",
+   "src": "gp",
+   "t0": 27
+  },
+  {
+   "id": "d",
+   "fala": "Treine tropas e ataque as bases de outros jogadores. Tem os modos FFA e Overdrive.",
+   "texto": "TROPAS · ATAQUE · FFA e OVERDRIVE",
+   "src": "gp",
+   "t0": 38
+  },
+  {
+   "id": "e",
+   "fala": "Três chefes sempre no mapa: Glacius, Solaris e Pyros. Cada um monta a própria fortaleza.",
+   "texto": "3 CHEFES NO MAPA",
+   "src": "boss1",
+   "t0": 0
+  },
+  {
+   "id": "f",
+   "fala": "Quem derrota um chefe ganha a tag Boss Slayer, visível para todos.",
+   "texto": "TAG BOSS SLAYER",
+   "src": "bossp",
+   "t0": 0
+  },
+  {
+   "id": "g",
+   "fala": "Suba de nível, entre no ranking, e os cargos de rank no Discord são atualizados sozinhos.",
+   "texto": "SUBA NO RANKING",
+   "src": "gp",
+   "t0": 50
+  },
+  {
+   "id": "h",
+   "fala": "Se você curte jogos parecidos com bloble ponto io, vale testar. Projeto independente, sem afiliação ao bloble ponto io.",
+   "texto": "FREE BROWSER RTS .IO GAME",
+   "src": "gp",
+   "t0": 70
+  },
+  {
+   "id": "i",
+   "fala": "Jogue grátis em warhex ponto io. Em breve novidades. Entre no Discord, o link está na descrição.",
+   "texto": "JOGUE GRÁTIS · warhex.io",
+   "src": "gp",
+   "t0": 85
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+node_modules/
+.env
+__pycache__/
+**/audio/
+*.mp4
+*.avi
+marcas/_entrada/
+client_secret*.json
+youtube-token.json
+*.token.json
+canal-*.json
