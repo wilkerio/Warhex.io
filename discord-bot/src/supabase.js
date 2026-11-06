@@ -53,6 +53,17 @@ async function fetchUsersRaw(limit = 200) {
 }
 
 async function fetchGlobalTop(limit = 10) {
+  // Order in the database: the old "first 250 rows, sort in JS" missed top players once the table grew.
+  const { data, error } = await supabase
+    .from("users")
+    .select("id,nickname,username,email,highscore,playtime,total_kills,xp,level,statistics,discord")
+    .gt("highscore", 0)
+    .order("highscore", { ascending: false, nullsFirst: false })
+    .order("total_kills", { ascending: false, nullsFirst: false })
+    .order("playtime", { ascending: false, nullsFirst: false })
+    .limit(limit);
+  if (!error && Array.isArray(data) && data.length) return data.map(normalizeUserStats);
+
   const rows = await fetchUsersRaw(250);
   return rows
     .map(normalizeUserStats)
@@ -62,6 +73,27 @@ async function fetchGlobalTop(limit = 10) {
       return b.playtime - a.playtime;
     })
     .slice(0, limit);
+}
+
+// Position of the account linked to a Discord user (null if no account is linked or it has no score).
+async function fetchPlayerPosition(discordId) {
+  if (!discordId) return null;
+  const { data: me, error } = await supabase
+    .from("users")
+    .select("id,nickname,highscore,total_kills,playtime")
+    .eq("discord->>id", String(discordId))
+    .order("highscore", { ascending: false, nullsFirst: false })
+    .limit(1);
+  if (error || !me?.length) return null;
+  const row = me[0];
+  const score = Number(row.highscore) || 0;
+  if (score <= 0) return { name: String(row.nickname || "Unknown"), score: 0, position: null };
+  const { count, error: countError } = await supabase
+    .from("users")
+    .select("id", { count: "exact", head: true })
+    .gt("highscore", score);
+  if (countError) return { name: String(row.nickname || "Unknown"), score, position: null };
+  return { name: String(row.nickname || "Unknown"), score, position: (count || 0) + 1 };
 }
 
 async function findProfileByQuery(query) {
@@ -86,5 +118,6 @@ module.exports = {
   supabase,
   normalizeUserStats,
   fetchGlobalTop,
+  fetchPlayerPosition,
   findProfileByQuery
 };

@@ -1,5 +1,5 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require("discord.js");
-const { fetchGlobalTop } = require("../supabase");
+const { fetchGlobalTop, fetchPlayerPosition } = require("../supabase");
 const { formatScore, formatPlaytime } = require("../utils/format");
 const { config } = require("../config");
 
@@ -127,6 +127,25 @@ async function execute(interaction) {
       )
       .setFooter({ text: mode === "atual" ? "warhex.io · rode /rank de novo para atualizar" : "warhex.io · ranking global por conta" })
       .setTimestamp();
+
+    // Own position for whoever linked their Discord account in the game.
+    try {
+      const callerId = interaction?.user?.id || interaction?.member?.user?.id;
+      const me = await fetchPlayerPosition(callerId);
+      if (me) {
+        embed.addFields({
+          name: "Sua posição",
+          value: me.position
+            ? `#${me.position} · ${shortName(me.name, 18)} · ${formatScore(me.score)} pts`
+            : `${shortName(me.name, 18)} · ainda sem pontuação`,
+          inline: false
+        });
+      } else if (callerId) {
+        embed.addFields({ name: "Sua posição", value: "Conecte sua conta do Discord no jogo (Account → Discord) para aparecer aqui.", inline: false });
+      }
+    } catch (error) {
+      console.warn("/rank: own position unavailable:", error.message);
+    }
 
     const avatar = interaction?.client?.user?.displayAvatarURL?.();
     if (avatar) embed.setThumbnail(avatar);

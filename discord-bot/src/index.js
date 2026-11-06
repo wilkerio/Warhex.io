@@ -115,6 +115,8 @@ function createTextCommandContext(message, commandName, args) {
 
   return {
     client,
+    user: message.author,
+    member: message.member,
     commandName,
     deferred,
     replied,
@@ -369,7 +371,7 @@ client.on(Events.MessageCreate, async (message) => {
     if (handled) return;
   }
 
-  const prefixMatch = content.match(/^w!rank(?:\s+(.+))?$/i);
+  const prefixMatch = content.match(/^(?:w!|!)rank(?:\s+(.+))?$/i);
   if (!prefixMatch) return;
 
   const raw = String(prefixMatch[1] || "").trim();
