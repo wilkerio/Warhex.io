@@ -13,7 +13,7 @@ printf '%s' "$URL" | ssh -i "$KEY" "$HOST" '
   read -r URL
   grep -v "^BOT_DB_URL=" /opt/warhex/game.env > /tmp/game.env.new
   printf "BOT_DB_URL=%s\n" "$URL" >> /tmp/game.env.new
-  install -m 600 -o root -g root /tmp/game.env.new /opt/warhex/game.env && rm /tmp/game.env.new
+  install -m 600 -o warhex -g warhex /tmp/game.env.new /opt/warhex/game.env && rm /tmp/game.env.new
   systemctl restart warhex-game@9090 warhex-game@9091
   sleep 15
   journalctl -u warhex-game@9090 -n 80 --no-pager | grep -i "bot db" | tail -3
