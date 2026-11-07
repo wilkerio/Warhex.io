@@ -106,6 +106,7 @@ const (
 	MessageTypePlayerFx                    byte = 91 // PlayerID: 1 byte, Effect index: 1 byte (0 = none)
 	MessageTypeNotice                      byte = 92 // JSON {t}: a short text for the player (server -> client)
 	MessageTypeClientInvite                byte = 89 // JSON {c}: invite code from the link the account opened
+	MessageTypeLeaderboardNames            byte = 93 // JSON {"<id>": name}: names of leaderboard players (server -> client), fallback for players the client cannot see
 	MessageTypeServerVersion               byte = 98
 	MessageTypeRebootAlertMessage          byte = 99
 	MessageTypeError                       byte = 100 // Error message type (ErrorCode: 1 byte)

@@ -1473,6 +1473,7 @@ export default class NetworkManager {
             [MessageTypes.CLAN_CHAT, () => this.handleClanChat(payload)],
             [MessageTypes.CLAN_TAG, () => this.handleClanTag(payload)],
             [MessageTypes.BOSS_DAMAGE, () => this.core.uiManager.setBossDamage(payload)],
+            [MessageTypes.LEADERBOARD_NAMES, () => this.core.leaderboard?.setKnownNames?.(payload)],
             [MessageTypes.SMOKE, () => this.core.uiManager.handleSmoke(payload)],
             [MessageTypes.PLAYER_LEVEL, () => this.handlePlayerLevel(payload)],
             [MessageTypes.UNITS_POSITION_UPDATE, () => this.handleUnitsPositionUpdate(payload)],

@@ -93,6 +93,7 @@ export const MessageTypes = {
     CLAN_TAG: 75,
     BOSS_DAMAGE: 79,
     SMOKE: 80,
+    LEADERBOARD_NAMES: 93,
     CLIENT_EGG: 81,
     PLAYER_LEVEL: 76,
     CLIENT_ACHIEVEMENTS: 77,

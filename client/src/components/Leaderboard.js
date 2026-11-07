@@ -8,6 +8,7 @@ export default class Leaderboard {
     constructor(core) {
         this.core = core;
         this.players = [];
+        this.knownNames = new Map(); // id -> name sent by the server for leaderboard players (message 93)
         this.currentPlayerScore = 0;
         this.container = document.getElementById("leaderboard-container");
         if (!this.container) {
@@ -95,6 +96,12 @@ export default class Leaderboard {
         }
 
         return `${score.integerPart}.${fractionalStr}${score.unit}`;
+    }
+
+    setKnownNames(names) {
+        if (!names) return;
+        Object.keys(names).forEach(id => this.knownNames.set(Number(id), names[id]));
+        this.renderEntries?.();
     }
 
     updateEntries(changes) {
@@ -208,7 +215,7 @@ export default class Leaderboard {
             nameSpan.classList.add('name');
             const clanTag = Player.clanTags.get(player.id);
             // The score update can arrive before the player itself: look the name up again when drawing
-            if (!player.name) player.name = this.core.gameManager.getPlayerById(player.id)?.name || "";
+            if (!player.name) player.name = this.core.gameManager.getPlayerById(player.id)?.name || this.knownNames.get(player.id) || "";
             const shownName = player.name || "...";
             nameSpan.textContent = clanTag ? `[${clanTag}] ${shownName}` : shownName;
             if (this.core?.networkManager?.isOwnerDisplayName?.(player.name)) {

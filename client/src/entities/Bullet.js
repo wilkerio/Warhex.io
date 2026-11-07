@@ -22,7 +22,7 @@ export default class Bullet extends Renderable {
 
         // Fading properties
         this.isFadingOut = false;
-        this.fadeDuration = 250; // Duration of fade-out in milliseconds
+        this.fadeDuration = 180; // Duration of fade-out in milliseconds
         this.fadeStartTime = 0;
         this.sizeIncrement = 20; // Size increment
         this.alpha = 1; // Full opacity
@@ -94,7 +94,8 @@ export default class Bullet extends Renderable {
                 const dx = this.targetPosition.x - this.position.x;
                 const dy = this.targetPosition.y - this.position.y;
                 const distance = Math.hypot(dx, dy);
-                const maxStep = this.speed * 0.5 * (deltaTime / 1000);
+                // Full speed: on a hit the bullet must reach the impact point (server removal target) before it fades, not stop short of it
+                const maxStep = this.speed * 1.5 * (deltaTime / 1000);
 
                 if (distance > 0) {
                     if (distance <= maxStep) {

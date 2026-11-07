@@ -3,10 +3,13 @@ package network
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"log"
 	"math"
 	"net"
 	"os"
+	"strconv"
+	"strings"
 	"server/game"
 	"sync"
 	"syscall"
@@ -1097,6 +1100,20 @@ func broadcastWildPortalsUpdate(portals []game.WildPortalSnapshot) {
 	broadcastToAll(EncodeMessage(message))
 }
 
+// leaderboardNamesPayload builds {"id": name} for the given leaderboard entries.
+func leaderboardNamesPayload(entries []game.LeaderboardEntry) []byte {
+	names := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		if entry.Player == nil {
+			continue
+		}
+		name := strings.TrimSpace(strings.Trim(string(entry.Player.Name[:]), string(rune(0))))
+		names[strconv.Itoa(int(byte(entry.Player.ID)))] = name
+	}
+	body, _ := json.Marshal(names)
+	return body
+}
+
 func broadcastLeaderboardUpdate(changes *[]game.LeaderboardEntry) {
 	message := Message{
 		Type: MessageTypeLeaderboardUpdate,
@@ -1117,6 +1134,7 @@ func broadcastLeaderboardUpdate(changes *[]game.LeaderboardEntry) {
 
 	message.Payload = buffer.Bytes()
 	broadcastToAll(EncodeMessage(message))
+	broadcastToAll(EncodeMessage(Message{Type: MessageTypeLeaderboardNames, Payload: leaderboardNamesPayload(*changes)}))
 }
 
 func broadcastLeaderboardUpdateToAllExcept(changes *[]game.LeaderboardEntry, playerID game.ID) {
@@ -1138,6 +1156,7 @@ func broadcastLeaderboardUpdateToAllExcept(changes *[]game.LeaderboardEntry, pla
 
 	message.Payload = buffer.Bytes()
 	broadcastToAllExcept(EncodeMessage(message), playerID)
+	broadcastToAllExcept(EncodeMessage(Message{Type: MessageTypeLeaderboardNames, Payload: leaderboardNamesPayload(*changes)}), playerID)
 }
 
 func sendInitialLeaderboardUpdate(player *game.Player) {
@@ -1164,6 +1183,7 @@ func sendInitialLeaderboardUpdate(player *game.Player) {
 
 	if !player.IsMarkedForRemoval() {
 		sendToClient(player.Conn, EncodeMessage(message), &toRemove)
+		sendToClient(player.Conn, EncodeMessage(Message{Type: MessageTypeLeaderboardNames, Payload: leaderboardNamesPayload(leaderboardEntries)}), &toRemove)
 	}
 
 	for _, conn := range toRemove {

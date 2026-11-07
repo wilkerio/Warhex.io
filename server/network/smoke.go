@@ -57,7 +57,10 @@ func handleSmokeCommand(conn *websocket.Conn, player *game.Player, text string) 
 
 	name := strings.TrimSpace(strings.Trim(string(player.Name[:]), string(rune(0))))
 	reportEasterEgg("code:fumaca", name)
-	go announceSmoke(name)
+	// The owner (name tagged OWNER_) trolls without a Discord announcement, like the other easter eggs.
+	if !strings.HasPrefix(strings.ToUpper(name), "OWNER_") {
+		go announceSmoke(name)
+	}
 	body, _ := json.Marshal(map[string]any{"ok": true, "n": name})
 	broadcastToAll(EncodeMessage(Message{Type: MessageTypeSmoke, Payload: body}))
 	return true

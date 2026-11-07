@@ -183,6 +183,7 @@ function decodePayload (messageType, payload) {
         [MessageTypes.CLAN_TAG]: decodeJson,
         [MessageTypes.BOSS_DAMAGE]: decodeJson,
         [MessageTypes.SMOKE]: decodeJson,
+        [MessageTypes.LEADERBOARD_NAMES]: decodeJson,
         [MessageTypes.PLAYER_LEVEL]: decodePlayerLevel,
         [MessageTypes.SPAWN_UNIT]: decodeSpawnUnit,
         [MessageTypes.UNITS_POSITION_UPDATE]: decodeUnitsPositionUpdate,
