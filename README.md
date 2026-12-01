@@ -149,6 +149,14 @@ npm start
 
 Environment configuration is required for authentication integrations.
 
+### Configuration & security
+
+- Copy `auth-server/.env.example` to `auth-server/.env` and fill in your own Discord credentials. Never commit the real `.env`.
+- For Firebase Admin, copy `auth-server/firebaseServiceAccountKey.example.json` to `firebaseServiceAccountKey.json` and paste your own service-account key. The real file is git-ignored.
+- Database policies and hardening scripts live in `docs/supabase_*.sql`.
+- Deployment through GitHub Actions is described in `docs/digitalocean-github-actions.md`. Host, user and SSH settings come from repository secrets and variables, never from the code.
+- Install dependencies with `npm install` in each service. `node_modules/` is not versioned.
+
 ---
 
 ## 🧠 Engineering model

@@ -13,3 +13,19 @@ warhexbonk/
 
 # pacote para portais (gerado por tools/portal/build_portal.py)
 portal-build/
+
+# Dependências e builds
+node_modules/
+**/node_modules/
+
+# Chaves e credenciais (nunca versionar)
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+Warhex.io
+Warhex.io.pub
+**/firebaseServiceAccountKey.json
+**/serviceAccount*.json
+.env.*
+!.env.example
