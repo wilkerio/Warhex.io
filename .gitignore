@@ -29,3 +29,6 @@ Warhex.io.pub
 **/serviceAccount*.json
 .env.*
 !.env.example
+
+# Binarios compilados
+*.exe

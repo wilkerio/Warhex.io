@@ -2,181 +2,131 @@
 
 # WARHEX.IO
 
-### Real-time multiplayer · Networking · Distributed game services
+### Jogo .io de estratégia multiplayer em tempo real, direto no navegador
+
+Grátis, sem download e sem cadastro. Construa uma base, produza Aura, defenda o que é seu e ataque quem vacilar.
 
 <p>
-  <img src="https://img.shields.io/badge/Go-1.22+-111827?style=for-the-badge&logo=go&logoColor=00ADD8" />
-  <img src="https://img.shields.io/badge/WebSocket-Real--time-111827?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Node.js-Services-111827?style=for-the-badge&logo=node.js&logoColor=5FA04E" />
-  <img src="https://img.shields.io/badge/Supabase-Data-111827?style=for-the-badge&logo=supabase&logoColor=3ECF8E" />
+  <img src="https://img.shields.io/badge/Go-1.22-111827?style=for-the-badge&logo=go&logoColor=00ADD8" />
+  <img src="https://img.shields.io/badge/WebSocket-tempo%20real-111827?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Node.js-servi%C3%A7os-111827?style=for-the-badge&logo=node.js&logoColor=5FA04E" />
+  <img src="https://img.shields.io/badge/Supabase-contas%20e%20dados-111827?style=for-the-badge&logo=supabase&logoColor=3ECF8E" />
+  <img src="https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-111827?style=for-the-badge" />
 </p>
 
-**A full-stack real-time game system spanning browser client, game servers, authentication and service distribution.**
+**[Jogar agora](https://warhex.io)** · **[Discord](https://discord.gg/CsVHA7R7Vx)**
+
+<img src="preview.png" alt="Prévia do Warhex.io" width="720" />
 
 </div>
 
 ---
 
-## ⚡ What this project demonstrates
+## O jogo
 
-| Area | Implementation |
+Cada partida começa com você e uma base protegida num mapa compartilhado com outros jogadores, bots e três chefes. A base gera **Aura**, o recurso que paga tudo: geradores, torretas, muros, quartéis e a armory. Você treina tropas, defende o território e ataca outros jogadores para subir no ranking.
+
+- **Chefes do mundo:** GLACIUS, SOLARIS e PYROS. Quebre os geradores de escudo primeiro e depois o núcleo para ganhar a tag *Boss Slayer* e bônus de poder.
+- **Clãs:** até 10 membros, chat privado, ranking semanal e também traição e espiões.
+- **Modos:** Overdrive e FFA.
+- **Progressão:** nível, conquistas, sequência diária (30 minutos por dia), temporadas e mais de 20 pacotes de skins.
+- **Contas:** login com Google ou Discord, com progresso salvo. Também dá para jogar sem login.
+- **Idiomas:** português, inglês e espanhol.
+
+> Projeto independente, sem afiliação ao bloble.io.
+
+## O que este projeto demonstra
+
+| Área | Implementação |
 |---|---|
-| **Real-time** | WebSocket client/server communication |
-| **Game server** | Go-based server and game-state components |
-| **Client** | JavaScript + Webpack + browser workers |
-| **Authentication** | Node.js + Express + Discord + Firebase Admin |
-| **Distribution** | Server discovery and load-balancing services |
-| **Infrastructure** | Nginx / reverse-proxy configuration |
+| **Tempo real** | Cliente e servidor por WebSocket, com o servidor como autoridade do estado |
+| **Servidor de jogo** | Go: entidades, construções, tropas, chefes, clãs, temporadas e bots |
+| **Cliente** | JavaScript, Webpack, SWC e Web Workers para a rede |
+| **Autenticação** | Node.js, Express, Discord e Firebase Admin |
+| **Contas e dados** | Supabase (PostgreSQL), com políticas de acesso por linha |
+| **Distribuição** | Balanceador que descobre e distribui jogadores entre servidores |
+| **Bot do Discord** | Ranking, atividade do jogo, avisos e sincronização de cargos com skins |
+| **Infra** | Nginx, GitHub Actions e deploy em VPS |
 
----
-
-## 🧩 Architecture
+## Arquitetura
 
 ~~~text
-                         ┌─────────────────┐
-                         │  Browser Client  │
-                         └────────┬────────┘
-                                  │
-                           WebSocket / API
-                                  │
+                         ┌──────────────────┐
+                         │ Cliente (browser)│
+                         └────────┬─────────┘
+                                  │ WebSocket / API
                                   ▼
-                    ┌──────────────────────────┐
-                    │ Discovery / Load Balancer│
-                    └────────────┬─────────────┘
+                    ┌───────────────────────────┐
+                    │ Descoberta / balanceador  │
+                    └────────────┬──────────────┘
+                 ┌───────────────┼───────────────┐
+                 ▼               ▼               ▼
+            Servidor Go     Servidor Go     Servidor Go
+                 └───────────────┼───────────────┘
                                  │
-                    ┌────────────┼────────────┐
-                    ▼            ▼            ▼
-               Game Server   Game Server   Game Server
-                    │            │            │
-                    └────────────┼────────────┘
-                                 │
-                         Game state / data
+                    Supabase (contas, ranking, skins)
 
-        ┌──────────────────────┐
-        │ Authentication Service│
-        └──────────┬───────────┘
-                   ├── Discord
-                   └── Firebase Admin
+        ┌───────────────────────┐        ┌──────────────────┐
+        │ Serviço de autenticação│        │ Bot do Discord   │
+        │ Discord + Firebase     │        │ ranking e avisos │
+        └───────────────────────┘        └──────────────────┘
 ~~~
 
-The repository separates the browser client from the real-time server and supporting services, allowing the system to be deployed as multiple cooperating components.
-
----
-
-## 🎮 Real-time gameplay
-
-The Go server contains dedicated components for gameplay state including:
-
-- health
-- resources
-- capacity
-- population
-- entities
-- networking workers
-
-The client contains a dedicated networking layer and Web Worker support for browser-side network processing.
-
----
-
-## 🔐 Authentication & services
-
-The authentication service is a Node.js application built around:
-
-- Express
-- Discord.js
-- Firebase Admin
-- Axios
-
-The repository also includes discovery/load-balancing services for distributing players across game-server instances.
-
----
-
-## 🛠️ Stack
-
-**Game server**  
-Go · Gorilla WebSocket · PostgreSQL driver · x/time
-
-**Client**  
-JavaScript · Webpack · SWC · Web Workers · Supabase JS
-
-**Services**  
-Node.js · Express · Discord.js · Firebase Admin
-
-**Infrastructure**  
-Nginx · Load balancing · Multi-server deployment
-
----
-
-## 📁 Repository
+## Estrutura do repositório
 
 ~~~text
 Warhex.io/
-├── server/          # Real-time Go game server
-├── client/          # Browser client
-├── auth-server/     # Authentication service
-├── loadbalancer/    # Server discovery / distribution
-└── nginx_default    # Reverse proxy configuration
+├── server/          # Servidor de jogo em Go
+├── client/          # Cliente web (jogo, páginas de guia e SEO em PT/EN/ES)
+├── auth-server/     # Serviço de autenticação (Node.js)
+├── loadbalancer/    # Descoberta e distribuição de servidores
+├── discord-bot/     # Bot do Discord
+├── docs/            # Estado do projeto, deploy e scripts SQL do Supabase
+├── scripts/         # Scripts de deploy
+└── nginx_default    # Configuração do proxy reverso
 ~~~
 
----
+## Como rodar localmente
 
-## 🚀 Development
-
-### Game server
+Você precisa de Go 1.22+, Node.js 20+ e um projeto no Supabase.
 
 ~~~bash
-cd server
-go run ./...
-~~~
+# Servidor de jogo
+cd server/main
+PORT=9090 go run .
 
-### Client
-
-~~~bash
+# Cliente
 cd client
 npm install
 npm run build
-~~~
+npx http-server . -p 3000 -c-1
 
-The client also contains dedicated build modes for its obfuscation pipeline.
-
-### Authentication
-
-~~~bash
+# Autenticação
 cd auth-server
 npm install
 npm start
 ~~~
 
-Environment configuration is required for authentication integrations.
+Abra `http://localhost:3000`. Cada serviço tem as próprias instruções de ambiente.
 
-### Configuration & security
+### Configuração e segurança
 
-- Copy `auth-server/.env.example` to `auth-server/.env` and fill in your own Discord credentials. Never commit the real `.env`.
-- For Firebase Admin, copy `auth-server/firebaseServiceAccountKey.example.json` to `firebaseServiceAccountKey.json` and paste your own service-account key. The real file is git-ignored.
-- Database policies and hardening scripts live in `docs/supabase_*.sql`.
-- Deployment through GitHub Actions is described in `docs/digitalocean-github-actions.md`. Host, user and SSH settings come from repository secrets and variables, never from the code.
-- Install dependencies with `npm install` in each service. `node_modules/` is not versioned.
+- Copie `auth-server/.env.example` para `auth-server/.env` e preencha com as suas credenciais do Discord. **Nunca** versione o `.env` real.
+- Para o Firebase Admin, copie `auth-server/firebaseServiceAccountKey.example.json` para `firebaseServiceAccountKey.json` e use a sua chave. O arquivo real fica no `.gitignore`.
+- A chave `service_role` do Supabase só pode existir no servidor ou no bot, nunca no cliente.
+- As políticas e o endurecimento do banco estão em `docs/supabase_*.sql`.
+- O deploy por GitHub Actions está em `docs/digitalocean-github-actions.md`. Host, usuário e chaves SSH vêm de secrets e variáveis do repositório, nunca do código.
+- As dependências são instaladas com `npm install` em cada serviço. A pasta `node_modules/` não é versionada.
 
----
+## Contribuindo
 
-## 🧠 Engineering model
+Sugestões e correções são bem-vindas por issue ou pull request. Para mudanças maiores, abra uma issue antes, para alinharmos a ideia.
 
-~~~text
-REAL-TIME SYSTEMS
-       ↓
-NETWORKING
-       ↓
-GAME STATE
-       ↓
-DISTRIBUTED SERVICES
-       ↓
-AUTHENTICATION
-       ↓
-DEPLOYMENT
-~~~
+## Licença
 
-<div align="center">
+Distribuído sob a licença **GNU AGPL-3.0**. Veja o arquivo [LICENSE](LICENSE). Quem rodar uma versão modificada como serviço de rede precisa disponibilizar o código-fonte dela.
 
-**Client → Server → Services → Infrastructure**
+## Autor
 
-</div>
+**Wilker Júnio**, desenvolvedor Full Stack em Brasília/DF.
+[wilkerdigital.com.br](https://wilkerdigital.com.br) · [GitHub](https://github.com/wilkerio) · [LinkedIn](https://www.linkedin.com/in/wilkerjunio)
